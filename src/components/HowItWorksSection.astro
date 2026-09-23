@@ -1,0 +1,127 @@
+---
+import { processSteps } from '../data/experience';
+---
+
+<section id="como-funciona" class="process" aria-labelledby="process-title">
+  <div class="container">
+    <header class="process__heading" data-reveal="up">
+      <h2 id="process-title">Como funciona?</h2>
+    </header>
+
+    <ol class="process__steps">
+      {processSteps.map((step, index) => (
+        <li class="process__step" data-reveal="up" data-reveal-delay={String(index)}>
+          <span class="process__number" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+          <p>{step}</p>
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>
+
+<style>
+  .process {
+    padding-block: 5.25rem;
+    background: var(--color-background);
+  }
+
+  .process__heading {
+    margin-block-end: 2.625rem;
+  }
+
+  .process__steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0;
+    padding: 0;
+    border-block-end: 1px solid var(--color-border);
+    list-style: none;
+  }
+
+  .process__step {
+    min-inline-size: 0;
+    min-block-size: 10.5rem;
+    padding: 1.25rem;
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .process__step:not(:nth-child(3n + 1)) {
+    border-inline-start: 1px solid var(--color-border);
+  }
+
+  .process__number {
+    position: relative;
+    display: block;
+    inline-size: max-content;
+    margin-block-end: var(--space-6);
+    padding-block-end: var(--space-2);
+    color: var(--color-accent);
+    font-size: var(--font-size-eyebrow);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: var(--letter-spacing-eyebrow);
+  }
+
+  .process__number::after {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline: 0;
+    block-size: 2px;
+    background: var(--color-accent);
+    content: '';
+    transform-origin: left;
+    transition: transform 620ms var(--ease-standard);
+  }
+
+  .process__step p {
+    max-inline-size: 28ch;
+    font-size: var(--font-size-h3);
+    font-weight: 600;
+    line-height: var(--line-height-heading);
+  }
+
+  @media (max-width: 63.999rem) {
+    .process__steps {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .process__step:not(:nth-child(3n + 1)) {
+      border-inline-start: 0;
+    }
+
+    .process__step:nth-child(even) {
+      border-inline-start: 1px solid var(--color-border);
+    }
+  }
+
+  @media (max-width: 40rem) {
+    .process {
+      padding-block: 3.5rem;
+    }
+
+    .process__heading {
+      margin-block-end: 1.75rem;
+    }
+
+    .process__steps {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .process__step {
+      display: grid;
+      grid-template-columns: 2.5rem minmax(0, 1fr);
+      align-items: start;
+      gap: var(--space-4);
+      min-block-size: 0;
+      padding: var(--space-6) 0;
+    }
+
+    .process__step:nth-child(even) {
+      border-inline-start: 0;
+    }
+
+    .process__number {
+      margin-block-end: 0;
+    }
+  }
+</style>

@@ -1,0 +1,179 @@
+---
+import { siteConfig } from '../config/site';
+import { getWhatsAppUrl } from '../lib/whatsapp';
+import Icon from './Icon.astro';
+
+function externalUrl(value: string): string | undefined {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const instagramUrl = externalUrl(siteConfig.instagram);
+const facebookUrl = externalUrl(siteConfig.facebook);
+const googleMapsUrl = externalUrl(siteConfig.googleMapsUrl);
+const year = new Date().getFullYear();
+---
+
+<footer class="site-footer">
+  <div class="container site-footer__inner">
+    <div class="site-footer__identity">
+      <strong>{siteConfig.name}</strong>
+      <p>Assistência técnica em {siteConfig.city} - {siteConfig.state}</p>
+      <address>
+        {siteConfig.street}, {siteConfig.number}<br />
+        {siteConfig.neighborhood}<br />
+        {siteConfig.city} - {siteConfig.state}
+      </address>
+    </div>
+
+    <nav aria-label="Navegação do rodapé">
+      <ul>
+        <li><a href="/">Início</a></li>
+        <li><a href="/#servicos">Serviços</a></li>
+        <li><a href="/#destaques">Destaques</a></li>
+        <li><a href="/#avaliacoes">Avaliações</a></li>
+        <li><a href="/#localizacao">Localização</a></li>
+        <li><a href="/#contato">Contato</a></li>
+      </ul>
+    </nav>
+
+    <div class="site-footer__contacts">
+      <strong>Fale com a Alpha</strong>
+      <ul>
+        <li><Icon name="whatsapp" /><div><span>WhatsApp</span><a href={getWhatsAppUrl()} target="_blank" rel="noopener noreferrer" data-analytics-event="whatsapp_footer">{siteConfig.phoneDisplay}<span class="sr-only"> (abre em nova aba)</span></a></div></li>
+        {instagramUrl && <li><Icon name="instagram" /><div><span>Instagram</span><a href={instagramUrl} target="_blank" rel="noopener noreferrer" data-analytics-event="instagram_click">{siteConfig.instagramUsername}<span class="sr-only"> (abre em nova aba)</span></a></div></li>}
+        {facebookUrl && <li><Icon name="facebook" /><div><span>Facebook</span><a href={facebookUrl} target="_blank" rel="noopener noreferrer">{siteConfig.name}<span class="sr-only"> (abre em nova aba)</span></a></div></li>}
+        <li><Icon name="email" /><div><span>E-mail</span><a href={`mailto:${siteConfig.email}`}>{siteConfig.email}</a></div></li>
+        {googleMapsUrl && <li><Icon name="google-maps" /><div><span>Google Maps</span><a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" data-analytics-event="maps_click">Como chegar <span class="sr-only">(abre em nova aba)</span></a></div></li>}
+      </ul>
+    </div>
+  </div>
+  <div class="container site-footer__bottom">
+    <small>© {year} Alpha Tecnologia.</small>
+    <nav class="site-footer__legal" aria-label="Informações legais">
+      <a href="/politica-de-privacidade">Política de Privacidade</a>
+      <a href="/termos-de-uso">Termos de Uso</a>
+    </nav>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    padding-block: var(--space-16) calc(var(--space-16) + env(safe-area-inset-bottom, 0px));
+    border-block-start: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  .site-footer__inner {
+    display: grid;
+    grid-template-columns: 1.2fr 0.75fr 1fr;
+    gap: clamp(var(--space-8), 5vw, var(--space-16));
+  }
+
+  .site-footer__identity strong,
+  .site-footer__contacts strong {
+    display: block;
+    margin-block-end: var(--space-4);
+    color: var(--color-text-primary);
+  }
+
+  .site-footer__identity p,
+  .site-footer__identity address,
+  .site-footer__bottom {
+    color: var(--color-text-secondary);
+  }
+
+  .site-footer__identity address {
+    margin-block-start: var(--space-6);
+    font-size: var(--font-size-small);
+    font-style: normal;
+    line-height: 1.7;
+  }
+
+  .site-footer ul {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .site-footer__contacts li {
+    display: grid;
+    grid-template-columns: 1.25rem minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-3);
+  }
+
+  .site-footer__contacts li > div {
+    display: grid;
+    min-inline-size: 0;
+  }
+
+  .site-footer__contacts li > div > span {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-small);
+  }
+
+  .site-footer a {
+    display: inline-flex;
+    align-items: center;
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
+    color: var(--color-text-secondary);
+    text-decoration: none;
+  }
+
+  .site-footer a:hover {
+    color: var(--color-accent);
+    text-decoration: underline;
+  }
+
+  .site-footer__contacts a {
+    color: var(--color-text-primary);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .site-footer__bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-8);
+    margin-block-start: var(--space-12);
+    padding-block-start: var(--space-4);
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .site-footer__legal {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-6);
+  }
+
+  @media (max-width: 48rem) {
+    .site-footer__inner {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-8);
+    }
+
+    .site-footer__identity {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 30rem) {
+    .site-footer__inner {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .site-footer__identity {
+      grid-column: auto;
+    }
+  }
+</style>

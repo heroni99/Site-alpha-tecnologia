@@ -1,0 +1,79 @@
+<section class="differentials" aria-label="Diferenciais da Alpha Tecnologia">
+  <div class="container">
+    <ul class="differentials__list">
+      <li data-reveal="up"><span class="differentials__number" aria-hidden="true">01</span><span>AGILIDADE</span></li>
+      <li data-reveal="up" data-reveal-delay="1"><span class="differentials__number" aria-hidden="true">02</span><span>BUSCAMOS E ENTREGAMOS</span></li>
+      <li data-reveal="up" data-reveal-delay="2"><span class="differentials__number" aria-hidden="true">03</span><span>GARANTIA</span></li>
+      <li data-reveal="up" data-reveal-delay="3"><span class="differentials__number" aria-hidden="true">04</span><span>ATENDIMENTO ESPECIALIZADO</span></li>
+    </ul>
+  </div>
+</section>
+
+<style>
+  .differentials {
+    border-block-end: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  .differentials__list {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .differentials__list li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-inline-size: 0;
+    min-block-size: var(--space-24);
+    padding: var(--space-4) var(--space-6);
+    color: var(--color-text-primary);
+    font-size: var(--font-size-small);
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: 0.045em;
+  }
+
+  .differentials__list li + li {
+    border-inline-start: 1px solid var(--color-border);
+  }
+
+  .differentials__number {
+    flex: none;
+    align-self: flex-start;
+    color: var(--color-accent);
+    font-size: var(--font-size-eyebrow);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.1em;
+  }
+
+  @media (max-width: 63.999rem) {
+    .differentials__list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .differentials__list li {
+      min-block-size: 5.5rem;
+      padding-inline: var(--space-3);
+    }
+
+    .differentials__list li:nth-child(3) {
+      border-inline-start: 0;
+    }
+
+    .differentials__list li:nth-child(n + 3) {
+      border-block-start: 1px solid var(--color-border);
+    }
+  }
+
+  @media (max-width: 25rem) {
+    .differentials__list li {
+      gap: var(--space-2);
+      padding-inline: var(--space-2);
+      font-size: var(--font-size-eyebrow);
+    }
+  }
+</style>

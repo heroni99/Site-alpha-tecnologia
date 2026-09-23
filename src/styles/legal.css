@@ -1,0 +1,68 @@
+.legal-page {
+  padding-block: var(--space-16) var(--space-24);
+}
+
+.legal-page__inner {
+  max-inline-size: 52rem;
+}
+
+.legal-page h1 {
+  margin-block: var(--space-4) var(--space-6);
+}
+
+.legal-page__lead {
+  color: var(--color-text-secondary);
+}
+
+.legal-page__pending {
+  margin-block: var(--space-8);
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-inline-start: 2px solid var(--color-accent);
+  background: var(--color-surface);
+}
+
+.legal-page__pending strong {
+  display: block;
+  margin-block-end: var(--space-2);
+}
+
+.legal-page section {
+  padding-block: var(--space-8);
+  border-block-start: 1px solid var(--color-border);
+}
+
+.legal-page section h2 {
+  margin-block-end: var(--space-4);
+}
+
+.legal-page section :is(p, li) {
+  color: var(--color-text-secondary);
+}
+
+.legal-page section p + p,
+.legal-page section p + ul {
+  margin-block-start: var(--space-4);
+}
+
+.legal-page section ul {
+  padding-inline-start: var(--space-6);
+}
+
+.legal-page section li + li {
+  margin-block-start: var(--space-2);
+}
+
+.legal-page section a {
+  color: var(--color-accent);
+}
+
+.legal-page section a:hover {
+  color: var(--color-accent-hover);
+}
+
+@media (max-width: 40rem) {
+  .legal-page {
+    padding-block: var(--space-12) var(--space-16);
+  }
+}

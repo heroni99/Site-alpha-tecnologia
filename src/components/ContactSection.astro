@@ -1,0 +1,112 @@
+---
+import Icon from './Icon.astro';
+import { siteConfig } from '../config/site';
+import { getWhatsAppUrl } from '../lib/whatsapp';
+
+function socialUrl(value: string, hosts: readonly string[]): string | undefined {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && hosts.includes(url.hostname) ? url.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const instagramUrl = socialUrl(siteConfig.instagram, ['instagram.com', 'www.instagram.com']);
+const facebookUrl = socialUrl(siteConfig.facebook, ['facebook.com', 'www.facebook.com']);
+---
+
+<section id="contato" class="contact" aria-labelledby="contact-title">
+  <div class="container" data-reveal="up">
+    <p class="text-eyebrow">FALE COM A ALPHA</p>
+    <h2 id="contact-title">Contato</h2>
+    <div class="contact__channels">
+      <div class="contact__channel">
+        <h3><Icon name="whatsapp" />WhatsApp</h3>
+        <a href={getWhatsAppUrl()} target="_blank" rel="noopener noreferrer">
+          {siteConfig.phoneDisplay}<span class="sr-only"> (abre em nova aba)</span>
+        </a>
+      </div>
+      {instagramUrl && (
+        <div class="contact__channel">
+          <h3><Icon name="instagram" />Instagram</h3>
+          <a href={instagramUrl} target="_blank" rel="noopener noreferrer" data-analytics-event="instagram_click">
+            {siteConfig.instagramUsername}<span class="sr-only"> (abre em nova aba)</span>
+          </a>
+        </div>
+      )}
+      {facebookUrl && (
+        <div class="contact__channel">
+          <h3><Icon name="facebook" />Facebook</h3>
+          <a href={facebookUrl} target="_blank" rel="noopener noreferrer">
+            {siteConfig.name}<span class="sr-only"> (abre em nova aba)</span>
+          </a>
+        </div>
+      )}
+      <div class="contact__channel">
+        <h3><Icon name="email" />E-mail</h3>
+        <a href={`mailto:${siteConfig.email}`}>{siteConfig.email}</a>
+      </div>
+      <div class="contact__channel">
+        <h3><Icon name="phone" />Telefone</h3>
+        <a href={`tel:+${siteConfig.whatsapp}`}>{siteConfig.phoneDisplay}</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .contact {
+    padding-block: var(--space-16);
+    border-block-start: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  .contact h2 {
+    margin-block-start: var(--space-3);
+  }
+
+  .contact__channels {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-8) var(--space-16);
+    margin-block-start: var(--space-8);
+  }
+
+  .contact__channel {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .contact__channel h3 {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-small);
+    font-weight: 600;
+  }
+
+  .contact__channel a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    color: var(--color-text-primary);
+    font-size: var(--font-size-h3);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+
+  .contact__channel a:hover {
+    color: var(--color-accent);
+  }
+
+  @media (max-width: 40rem) {
+    .contact__channels {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-6);
+    }
+  }
+</style>

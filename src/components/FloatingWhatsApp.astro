@@ -1,0 +1,124 @@
+---
+import { getWhatsAppUrl } from '../lib/whatsapp';
+
+const whatsappUrl = getWhatsAppUrl();
+---
+
+<a
+  class="floating-whatsapp floating-whatsapp--desktop"
+  href={whatsappUrl}
+  target="_blank"
+  rel="noopener noreferrer"
+  aria-label="Falar com a Alpha pelo WhatsApp (abre em nova aba)"
+>
+  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20 11.5a8 8 0 0 1-8 8 8.8 8.8 0 0 1-3.2-.6L4 20l1.2-4.6A8 8 0 1 1 20 11.5Z" />
+    <path d="M8.5 11.5h7" />
+  </svg>
+  <span aria-hidden="true">WhatsApp</span>
+</a>
+
+<a
+  class="floating-whatsapp floating-whatsapp--mobile"
+  href={whatsappUrl}
+  target="_blank"
+  rel="noopener noreferrer"
+  data-mobile-whatsapp
+  data-analytics-event="whatsapp_mobile_fixed"
+>
+  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20 11.5a8 8 0 0 1-8 8 8.8 8.8 0 0 1-3.2-.6L4 20l1.2-4.6A8 8 0 1 1 20 11.5Z" />
+    <path d="M8.5 11.5h7" />
+  </svg>
+  <span>Falar no WhatsApp</span><span class="sr-only"> (abre em nova aba)</span>
+</a>
+
+<script>
+  const mobileLink = document.querySelector<HTMLElement>('[data-mobile-whatsapp]');
+  const hero = document.querySelector<HTMLElement>('.hero');
+  const footer = document.querySelector<HTMLElement>('.site-footer');
+
+  if (mobileLink && 'IntersectionObserver' in window) {
+    let beyondHero = !hero;
+    let footerVisible = false;
+    const blockingLinks = new Set<Element>();
+    const update = () => mobileLink.toggleAttribute('data-visible', beyondHero && !footerVisible && blockingLinks.size === 0);
+
+    if (hero) {
+      new IntersectionObserver(([entry]) => {
+        if (!entry) return;
+        beyondHero = !entry.isIntersecting && entry.boundingClientRect.bottom < 0;
+        update();
+      }).observe(hero);
+    }
+
+    if (footer) {
+      new IntersectionObserver(([entry]) => {
+        footerVisible = Boolean(entry?.isIntersecting);
+        update();
+      }).observe(footer);
+    }
+
+    const bottomBand = Math.max(0, window.innerHeight - 104);
+    const buttonObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) blockingLinks.add(entry.target);
+        else blockingLinks.delete(entry.target);
+      });
+      update();
+    }, { rootMargin: `-${bottomBand}px 0px 0px 0px` });
+
+    document.querySelectorAll('main a.button-primary, main a.button-secondary, main a.button-text, main button').forEach((control) => buttonObserver.observe(control));
+    update();
+  }
+</script>
+
+<style>
+  .floating-whatsapp {
+    position: fixed;
+    inset-block-end: max(var(--space-4), calc(env(safe-area-inset-bottom, 0px) + var(--space-3)));
+    inset-inline-end: max(var(--space-4), calc(env(safe-area-inset-right, 0px) + var(--space-3)));
+    z-index: 90;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-block-size: 2.75rem;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-accent);
+    border-radius: var(--radius-small);
+    color: var(--color-background);
+    background: var(--color-accent);
+    font-size: var(--font-size-small);
+    font-weight: 700;
+    line-height: 1;
+    text-decoration: none;
+  }
+
+  .floating-whatsapp--desktop {
+    display: inline-flex;
+  }
+
+  .floating-whatsapp--mobile {
+    display: none;
+  }
+
+  .floating-whatsapp:hover {
+    background: var(--color-accent-hover);
+  }
+
+  .floating-whatsapp svg {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+  }
+
+  @media (max-width: 40rem) {
+    .floating-whatsapp--desktop {
+      display: none;
+    }
+
+    .floating-whatsapp--mobile[data-visible] {
+      display: inline-flex;
+      min-block-size: 3rem;
+    }
+  }
+</style>

@@ -1,0 +1,58 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { siteConfig } from '../config/site';
+import '../styles/legal.css';
+---
+
+<BaseLayout
+  title="Política de Privacidade | Alpha Tecnologia"
+  description="Informações sobre privacidade no site da Alpha Tecnologia e o uso de serviços externos."
+>
+  <article class="legal-page" aria-labelledby="privacy-title">
+    <div class="container legal-page__inner">
+      <p class="text-eyebrow">INFORMAÇÕES DO SITE</p>
+      <h1 id="privacy-title">Política de Privacidade</h1>
+      <p class="legal-page__lead">
+        Esta página explica como o site institucional da {siteConfig.name} funciona em relação a dados de navegação e serviços externos.
+      </p>
+
+      <div class="legal-page__pending">
+        <strong>Informações a completar antes da publicação</strong>
+        <p>Identificação jurídica do responsável pelo site, canal específico para solicitações de privacidade, detalhes de retenção de registros técnicos e data de atualização desta política.</p>
+      </div>
+
+      <section aria-labelledby="privacy-operator">
+        <h2 id="privacy-operator">Responsável pelo site</h2>
+        <p>O site apresenta a {siteConfig.name}, assistência técnica em {siteConfig.city}, {siteConfig.state}. A identificação jurídica completa e o canal específico para questões de privacidade ainda precisam ser informados.</p>
+      </section>
+
+      <section aria-labelledby="privacy-navigation">
+        <h2 id="privacy-navigation">Navegação e dados técnicos</h2>
+        <p>Para entregar as páginas, o navegador transmite dados técnicos à infraestrutura de hospedagem, como endereço IP e informações da requisição. Esses dados podem ser tratados pela infraestrutura para operar e proteger o site. A política de retenção desses registros ainda precisa ser confirmada.</p>
+        <p>Atualmente, o site não possui formulário próprio de cadastro ou pagamento.</p>
+      </section>
+
+      <section aria-labelledby="privacy-whatsapp">
+        <h2 id="privacy-whatsapp">Contato pelo WhatsApp</h2>
+        <p>Os links de contato podem abrir o WhatsApp com uma mensagem inicial preenchida. A conversa só é iniciada se você decidir prosseguir no serviço. As informações enviadas e os dados técnicos da interação seguem a <a href="https://www.whatsapp.com/legal/privacy-policy">Política de Privacidade do WhatsApp</a>.</p>
+        <p>No orçamento guiado, equipamento, problema e modelo opcional são usados no navegador para preparar essa mensagem. O site não envia esses campos a um servidor próprio antes de abrir o WhatsApp.</p>
+      </section>
+
+      <section aria-labelledby="privacy-instagram">
+        <h2 id="privacy-instagram">Instagram</h2>
+        <p>O site oferece um link para o perfil da Alpha no Instagram. Ao abrir o Instagram, aplicam-se as práticas de privacidade do serviço externo.</p>
+      </section>
+
+      <section aria-labelledby="privacy-google">
+        <h2 id="privacy-google">Avaliações do Google Maps</h2>
+        <p>O site apresenta a nota e a quantidade de avaliações informadas pela empresa e oferece um link para consultar os dados atuais diretamente no Google Maps. Não consulta a Google Places API.</p>
+        <p>Ao abrir o link, seu navegador se conecta ao serviço do Google, que pode receber dados técnicos da conexão conforme a <a href="https://policies.google.com/privacy?hl=pt-BR">Política de Privacidade do Google</a>.</p>
+      </section>
+
+      <section aria-labelledby="privacy-questions">
+        <h2 id="privacy-questions">Dúvidas e solicitações</h2>
+        <p>O canal específico para dúvidas e solicitações sobre privacidade será informado antes da publicação do site. Esta página também receberá uma data de atualização após essa revisão.</p>
+      </section>
+    </div>
+  </article>
+</BaseLayout>

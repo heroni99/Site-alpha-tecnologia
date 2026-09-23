@@ -1,0 +1,305 @@
+---
+import { getWhatsAppUrl } from '../lib/whatsapp';
+import { quoteEquipment, quoteProblems } from '../data/quote';
+---
+
+<dialog id="quote-dialog" class="quote-dialog" aria-labelledby="quote-title" aria-describedby="quote-description" aria-modal="true">
+  <div class="quote-dialog__panel">
+    <div class="quote-dialog__top">
+      <p class="text-eyebrow">SOLICITAR ORÇAMENTO</p>
+      <button class="quote-dialog__close" type="button" aria-label="Fechar orçamento" data-quote-close>×</button>
+    </div>
+    <p class="quote-dialog__progress" data-quote-progress>Etapa 1 de 3</p>
+    <h2 id="quote-title" data-quote-title>Como podemos ajudar?</h2>
+    <p id="quote-description" class="quote-dialog__description" data-quote-description>Selecione o equipamento que precisa de atendimento.</p>
+
+    <div class="quote-dialog__step" data-quote-step="equipment">
+      <div class="quote-dialog__equipment">
+        {quoteEquipment.map((equipment) => (
+          <button type="button" data-quote-equipment-option={equipment}>{equipment}</button>
+        ))}
+      </div>
+    </div>
+
+    <div class="quote-dialog__step" data-quote-step="problem" hidden>
+      {quoteEquipment.map((equipment) => (
+        <div class="quote-dialog__problems" data-quote-problem-group={equipment} hidden>
+          {quoteProblems[equipment].map((problem) => (
+            <button type="button" data-quote-problem-option={problem}>{problem}</button>
+          ))}
+        </div>
+      ))}
+      <button class="quote-dialog__skip" type="button" data-quote-skip hidden>Continuar sem especificar</button>
+    </div>
+
+    <div class="quote-dialog__step quote-dialog__model" data-quote-step="model" hidden>
+      <label for="quote-model">Modelo do equipamento <span>(opcional)</span></label>
+      <input id="quote-model" type="text" maxlength="100" autocomplete="off" placeholder="Ex.: Acer Aspire A515, PS5, iPhone 13..." data-quote-model />
+      <label class="quote-dialog__unknown" for="quote-model-unknown">
+        <input id="quote-model-unknown" type="checkbox" data-quote-model-unknown />
+        Não sei o modelo
+      </label>
+      <a class="button-primary quote-dialog__complete" href={getWhatsAppUrl()} target="_blank" rel="noopener noreferrer" data-quote-complete data-analytics-event="quote_completed">
+        Abrir WhatsApp <span class="sr-only">(abre em nova aba)</span>
+      </a>
+    </div>
+
+    <button class="quote-dialog__back" type="button" data-quote-back hidden>Voltar</button>
+  </div>
+</dialog>
+
+<script>
+  import { getQuoteWhatsAppUrl } from '../lib/whatsapp';
+  import { isQuoteEquipment, quoteProblems, type QuoteEquipment } from '../data/quote';
+
+  const dialog = document.querySelector<HTMLDialogElement>('#quote-dialog');
+
+  if (dialog && typeof dialog.showModal === 'function') {
+    const title = dialog.querySelector<HTMLElement>('[data-quote-title]');
+    const description = dialog.querySelector<HTMLElement>('[data-quote-description]');
+    const progress = dialog.querySelector<HTMLElement>('[data-quote-progress]');
+    const back = dialog.querySelector<HTMLButtonElement>('[data-quote-back]');
+    const close = dialog.querySelector<HTMLButtonElement>('[data-quote-close]');
+    const skip = dialog.querySelector<HTMLButtonElement>('[data-quote-skip]');
+    const modelInput = dialog.querySelector<HTMLInputElement>('[data-quote-model]');
+    const unknown = dialog.querySelector<HTMLInputElement>('[data-quote-model-unknown]');
+    const complete = dialog.querySelector<HTMLAnchorElement>('[data-quote-complete]');
+    const steps = Array.from(dialog.querySelectorAll<HTMLElement>('[data-quote-step]'));
+    const groups = Array.from(dialog.querySelectorAll<HTMLElement>('[data-quote-problem-group]'));
+
+    if (title && description && progress && back && close && skip && modelInput && unknown && complete) {
+      let equipment: QuoteEquipment | undefined;
+      let problem: string | undefined;
+      let currentStep: 'equipment' | 'problem' | 'model' = 'equipment';
+      let opener: HTMLAnchorElement | undefined;
+
+      const updateCompleteUrl = () => {
+        if (equipment) complete.href = getQuoteWhatsAppUrl(equipment, problem, unknown.checked ? undefined : modelInput.value);
+      };
+
+      const showStep = (step: typeof currentStep) => {
+        currentStep = step;
+        steps.forEach((element) => { element.hidden = element.dataset.quoteStep !== step; });
+        back.hidden = step === 'equipment';
+        progress.textContent = `Etapa ${step === 'equipment' ? 1 : step === 'problem' ? 2 : 3} de 3`;
+        title.textContent = step === 'equipment' ? 'Como podemos ajudar?' : step === 'problem' ? 'Qual é o problema?' : 'Sabe o modelo do equipamento?';
+        description.textContent = step === 'equipment'
+          ? 'Selecione o equipamento que precisa de atendimento.'
+          : step === 'problem'
+            ? 'Selecione a opção que melhor descreve o problema.'
+            : 'Se souber, informe o modelo. Você também pode continuar sem ele.';
+        groups.forEach((group) => { group.hidden = step !== 'problem' || group.dataset.quoteProblemGroup !== equipment; });
+        skip.hidden = step !== 'problem' || equipment !== 'Outro';
+        if (step === 'model') updateCompleteUrl();
+
+        requestAnimationFrame(() => {
+          if (!dialog.open) return;
+          const focusTarget = step === 'model'
+            ? modelInput
+            : step === 'problem'
+              ? groups.find((group) => !group.hidden)?.querySelector<HTMLButtonElement>('button')
+              : dialog.querySelector<HTMLButtonElement>('[data-quote-equipment-option]');
+          focusTarget?.focus();
+        });
+      };
+
+      for (const trigger of document.querySelectorAll<HTMLAnchorElement>('[data-quote-trigger]')) {
+        trigger.addEventListener('click', (event) => {
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          opener = trigger;
+          trigger.focus({ preventScroll: true });
+          modelInput.value = '';
+          modelInput.disabled = false;
+          unknown.checked = false;
+          const preset = trigger.dataset.quoteEquipment;
+          equipment = preset && isQuoteEquipment(preset) ? preset : undefined;
+          const presetProblem = trigger.dataset.quoteProblem;
+          problem = equipment && presetProblem && quoteProblems[equipment].includes(presetProblem) ? presetProblem : undefined;
+          showStep(problem ? 'model' : equipment ? 'problem' : 'equipment');
+          dialog.showModal();
+        });
+      }
+
+      dialog.querySelectorAll<HTMLButtonElement>('[data-quote-equipment-option]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const value = button.dataset.quoteEquipmentOption;
+          if (!value || !isQuoteEquipment(value)) return;
+          equipment = value;
+          problem = undefined;
+          showStep('problem');
+        });
+      });
+
+      dialog.querySelectorAll<HTMLButtonElement>('[data-quote-problem-option]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const value = button.dataset.quoteProblemOption;
+          if (!equipment || !value || !quoteProblems[equipment].includes(value)) return;
+          problem = value;
+          showStep('model');
+        });
+      });
+
+      skip.addEventListener('click', () => { problem = undefined; showStep('model'); });
+      back.addEventListener('click', () => showStep(currentStep === 'model' ? 'problem' : 'equipment'));
+      close.addEventListener('click', () => dialog.close());
+      unknown.addEventListener('change', () => { modelInput.disabled = unknown.checked; updateCompleteUrl(); });
+      modelInput.addEventListener('input', updateCompleteUrl);
+      complete.addEventListener('click', () => { updateCompleteUrl(); dialog.close(); });
+      dialog.addEventListener('close', () => {
+        const returnTarget = opener;
+        opener = undefined;
+        requestAnimationFrame(() => {
+          if (!dialog.open) returnTarget?.focus({ preventScroll: true });
+        });
+      });
+    }
+  }
+</script>
+
+<style>
+  .quote-dialog {
+    inline-size: min(34rem, calc(100vw - 2rem));
+    max-block-size: calc(100dvh - 2rem);
+    margin: auto;
+    padding: 0;
+    overflow: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-small);
+    color: var(--color-text-primary);
+    background: var(--color-surface);
+  }
+
+  .quote-dialog::backdrop {
+    background: rgb(0 0 0 / 0.78);
+  }
+
+  .quote-dialog__panel {
+    padding: clamp(var(--space-6), 4vw, var(--space-8));
+  }
+
+  .quote-dialog__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+
+  .quote-dialog__close,
+  .quote-dialog__back,
+  .quote-dialog__skip {
+    min-block-size: 2.75rem;
+    border: 0;
+    color: var(--color-text-secondary);
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .quote-dialog__close {
+    min-inline-size: 2.75rem;
+    font-size: 1.75rem;
+    line-height: 1;
+  }
+
+  .quote-dialog__progress {
+    margin-block-start: var(--space-4);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-small);
+  }
+
+  .quote-dialog h2 {
+    margin-block-start: var(--space-2);
+  }
+
+  .quote-dialog__description {
+    margin-block-start: var(--space-3);
+    color: var(--color-text-secondary);
+  }
+
+  .quote-dialog__step {
+    margin-block-start: var(--space-8);
+  }
+
+  .quote-dialog [hidden] {
+    display: none;
+  }
+
+  .quote-dialog__equipment,
+  .quote-dialog__problems {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .quote-dialog__equipment button,
+  .quote-dialog__problems button {
+    min-block-size: 3rem;
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-small);
+    color: var(--color-text-primary);
+    background: var(--color-surface-raised);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .quote-dialog__equipment button:hover,
+  .quote-dialog__problems button:hover {
+    border-color: var(--color-accent);
+  }
+
+  .quote-dialog__skip,
+  .quote-dialog__back {
+    padding-inline: 0;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .quote-dialog__model {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .quote-dialog__model > label:first-child {
+    font-weight: 600;
+  }
+
+  .quote-dialog__model > label:first-child span {
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-small);
+    font-weight: 400;
+  }
+
+  .quote-dialog__model > input {
+    min-inline-size: 0;
+    min-block-size: 2.75rem;
+    padding: var(--space-3);
+    border: 1px solid var(--alpha-gray);
+    border-radius: var(--radius-small);
+    color: var(--color-text-primary);
+    background: var(--color-background);
+  }
+
+  .quote-dialog__unknown {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: 2.75rem;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+  }
+
+  .quote-dialog__unknown input {
+    accent-color: var(--color-accent);
+  }
+
+  .quote-dialog__complete {
+    margin-block-start: var(--space-3);
+  }
+
+  @media (max-width: 40rem) {
+    .quote-dialog__problems {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

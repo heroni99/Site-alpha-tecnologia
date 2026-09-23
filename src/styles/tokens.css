@@ -1,0 +1,58 @@
+:root {
+  /* Paleta da marca */
+  --alpha-black: #050505;
+  --alpha-black-soft: #101010;
+  --alpha-surface: #151515;
+  --alpha-orange: #FB7401;
+  --alpha-orange-hover: #FF8A00;
+  --alpha-white: #FFFFFF;
+  --alpha-gray-light: #B7B7B7;
+  --alpha-gray: #747474;
+  --alpha-border: #292929;
+
+  /* Uso semântico das cores */
+  --color-background: var(--alpha-black);
+  --color-surface: var(--alpha-black-soft);
+  --color-surface-raised: var(--alpha-surface);
+  --color-text-primary: var(--alpha-white);
+  --color-text-secondary: var(--alpha-gray-light);
+  --color-border: var(--alpha-border);
+  --color-accent: var(--alpha-orange);
+  --color-accent-hover: var(--alpha-orange-hover);
+  --color-focus: var(--alpha-orange-hover);
+  --color-success: #3FAE78;
+  --color-error: #E46262;
+
+  /* Escala: 4, 8, 12, 16, 24, 32, 48, 64, 96 e 128 px */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-24: 6rem;
+  --space-32: 8rem;
+
+  --font-family-base: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-size-display: clamp(3rem, 1.75rem + 4vw, 5.5rem);
+  --font-size-h1: clamp(2.25rem, 1.7rem + 2.5vw, 4rem);
+  --font-size-h2: clamp(1.75rem, 1.4rem + 1.5vw, 2.75rem);
+  --font-size-h3: clamp(1.25rem, 1.1rem + 0.7vw, 1.75rem);
+  --font-size-body: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+  --font-size-small: 0.875rem;
+  --font-size-eyebrow: 0.8125rem;
+  --line-height-display: 1.05;
+  --line-height-heading: 1.2;
+  --line-height-body: 1.6;
+  --letter-spacing-eyebrow: 0.12em;
+
+  --container-max: 80rem;
+  --container-gutter: clamp(1rem, 3vw, 2rem);
+  --radius-small: 0.125rem;
+
+  --duration-fast: 120ms;
+  --duration-normal: 180ms;
+  --ease-standard: cubic-bezier(0.2, 0.7, 0.2, 1);
+}

@@ -1,0 +1,90 @@
+---
+import { frequentlyAskedQuestions } from '../data/faq';
+---
+
+<section id="duvidas" class="faq" aria-labelledby="faq-title">
+  <div class="container faq__inner">
+    <header data-reveal="up">
+      <h2 id="faq-title">Dúvidas frequentes</h2>
+      <p>Algumas informações antes de trazer seu equipamento.</p>
+    </header>
+    <div class="faq__list" data-reveal="up">
+      {frequentlyAskedQuestions.map(({ question, answer }) => (
+        <details>
+          <summary>{question}<span class="faq__symbol" aria-hidden="true"></span></summary>
+          <p>{answer}</p>
+        </details>
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  .faq {
+    padding-block: var(--space-24);
+    border-block-start: 1px solid var(--color-border);
+    background: var(--color-background);
+  }
+
+  .faq__inner {
+    max-inline-size: 60rem;
+  }
+
+  .faq header p {
+    margin-block-start: var(--space-3);
+    color: var(--color-text-secondary);
+  }
+
+  .faq__list {
+    margin-block-start: var(--space-8);
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .faq details {
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .faq summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    min-block-size: 3.5rem;
+    padding-block: var(--space-4);
+    color: var(--color-text-primary);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .faq summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .faq__symbol {
+    flex: none;
+    color: var(--color-accent);
+    font-size: 1.5rem;
+    line-height: 1;
+  }
+
+  .faq__symbol::before {
+    content: '+';
+  }
+
+  .faq details[open] .faq__symbol::before {
+    content: '−';
+  }
+
+  .faq details p {
+    max-inline-size: 70ch;
+    padding-block: 0 var(--space-6);
+    color: var(--color-text-secondary);
+  }
+
+  @media (max-width: 40rem) {
+    .faq {
+      padding-block: var(--space-16);
+    }
+  }
+</style>

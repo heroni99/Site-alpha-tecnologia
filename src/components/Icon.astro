@@ -1,0 +1,42 @@
+---
+import type { ImageMetadata } from 'astro';
+import whatsapp from '../assets/icons/whatsapp.svg';
+import instagram from '../assets/icons/instagram.svg';
+import facebook from '../assets/icons/facebook.svg';
+import email from '../assets/icons/email.svg';
+import phone from '../assets/icons/phone.svg';
+import location from '../assets/icons/location.svg';
+import clock from '../assets/icons/clock.svg';
+import googleMaps from '../assets/icons/google-maps.svg';
+
+type IconName = 'whatsapp' | 'instagram' | 'facebook' | 'email' | 'phone' | 'location' | 'clock' | 'google-maps';
+
+interface Props {
+  name: IconName;
+}
+
+const icons: Record<IconName, ImageMetadata> = {
+  whatsapp,
+  instagram,
+  facebook,
+  email,
+  phone,
+  location,
+  clock,
+  'google-maps': googleMaps,
+};
+
+const { name } = Astro.props;
+---
+
+<img src={icons[name].src} alt="" aria-hidden="true" width="20" height="20" decoding="async" />
+
+<style>
+  img {
+    display: block;
+    flex: none;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    filter: brightness(0) saturate(100%) invert(50%) sepia(99%) saturate(2593%) hue-rotate(359deg) brightness(102%) contrast(103%);
+  }
+</style>

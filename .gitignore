@@ -1,0 +1,13 @@
+# Segredos locais
+.env
+.env.*
+!.env.example
+
+# Saídas locais de desenvolvimento e build
+node_modules/
+dist/
+.astro/
+.vercel/
+
+# Instalador local, sem uso no site
+src/assets/icons/Git-2.55.0.5-64-bit.exe

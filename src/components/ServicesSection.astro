@@ -1,0 +1,163 @@
+---
+import { serviceCategories } from '../data/services';
+import { getWhatsAppUrl } from '../lib/whatsapp';
+import { serviceQuoteEquipment, serviceAnalyticsIds } from '../data/quote';
+---
+
+<section id="servicos" class="services" aria-labelledby="services-title">
+  <div class="container">
+    <header class="services__heading" data-reveal="up">
+      <h2 id="services-title">Serviços prestados</h2>
+    </header>
+
+    <div class="services__list">
+      {serviceCategories.map((category, index) => (
+        <article class="services__row" aria-labelledby={`service-${category.id}`} data-reveal="up" data-reveal-delay={String(Math.min(index, 4))}>
+          <span class="services__number" aria-hidden="true">
+            {String(index + 1).padStart(2, '0')}
+          </span>
+          <h3 id={`service-${category.id}`} class="services__name">{category.name}</h3>
+          <ul class="services__items">
+            {category.items.map((item) => <li>{item}</li>)}
+          </ul>
+          <a
+            class="button-text services__cta"
+            href={getWhatsAppUrl(category.name)}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-quote-trigger
+            data-quote-equipment={serviceQuoteEquipment[category.id]}
+            data-analytics-event="quote_start"
+            data-analytics-id={serviceAnalyticsIds[category.id]}
+          >
+            Solicitar orçamento
+            <span class="sr-only"> para {category.name}</span>
+          </a>
+        </article>
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  .services {
+    padding-block: var(--space-24);
+    background: var(--color-surface);
+  }
+
+  .services__heading {
+    margin-block-end: var(--space-12);
+  }
+
+  .services__list {
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .services__row {
+    display: grid;
+    grid-template-columns: 3rem minmax(10rem, 0.7fr) minmax(0, 1.5fr) auto;
+    align-items: start;
+    gap: var(--space-6);
+    padding: var(--space-8) var(--space-4);
+    border-block-start: 1px solid var(--color-border);
+    border-inline-start: 2px solid transparent;
+    transition:
+      background-color var(--duration-normal) var(--ease-standard),
+      border-color var(--duration-normal) var(--ease-standard);
+  }
+
+  .services__row:hover,
+  .services__row:focus-within {
+    border-inline-start-color: var(--color-accent);
+    background: var(--color-surface-raised);
+  }
+
+  .services__number {
+    color: var(--color-accent);
+    font-size: var(--font-size-eyebrow);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: var(--letter-spacing-eyebrow);
+  }
+
+  .services__name {
+    font-size: var(--font-size-h3);
+    letter-spacing: 0.035em;
+  }
+
+  .services__items {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-6);
+    row-gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .services__items li {
+    position: relative;
+    padding-inline-start: var(--space-4);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-small);
+    line-height: 1.5;
+  }
+
+  .services__items li::before {
+    position: absolute;
+    inset-block-start: 0.67em;
+    inset-inline-start: 0;
+    inline-size: var(--space-2);
+    block-size: 1px;
+    background: var(--color-accent);
+    content: '';
+  }
+
+  .services__cta {
+    justify-self: end;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 70rem) {
+    .services__row {
+      grid-template-columns: 3rem minmax(10rem, 0.6fr) minmax(0, 1.4fr);
+    }
+
+    .services__cta {
+      grid-column: 3;
+      justify-self: start;
+      margin-inline-start: calc(-1 * var(--space-6));
+    }
+  }
+
+  @media (max-width: 48rem) {
+    .services {
+      padding-block: var(--space-16);
+    }
+
+    .services__heading {
+      margin-block-end: var(--space-8);
+    }
+
+    .services__row {
+      grid-template-columns: 2rem minmax(0, 1fr);
+      gap: var(--space-4);
+      padding: var(--space-6) var(--space-2);
+    }
+
+    .services__items,
+    .services__cta {
+      grid-column: 2;
+    }
+
+    .services__cta {
+      margin-inline-start: calc(-1 * var(--space-6));
+    }
+  }
+
+  @media (max-width: 36rem) {
+    .services__items {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

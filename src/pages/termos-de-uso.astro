@@ -1,0 +1,46 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { siteConfig } from '../config/site';
+import '../styles/legal.css';
+---
+
+<BaseLayout
+  title="Termos de Uso | Alpha Tecnologia"
+  description="Condições de uso do site institucional da Alpha Tecnologia e informações sobre serviços externos."
+>
+  <article class="legal-page" aria-labelledby="terms-title">
+    <div class="container legal-page__inner">
+      <p class="text-eyebrow">INFORMAÇÕES DO SITE</p>
+      <h1 id="terms-title">Termos de Uso</h1>
+      <p class="legal-page__lead">
+        Estes termos descrevem o uso do site institucional da {siteConfig.name} e dos recursos externos acessíveis por ele.
+      </p>
+
+      <div class="legal-page__pending">
+        <strong>Informações a completar antes da publicação</strong>
+        <p>Identificação jurídica do responsável pelo site, canal para dúvidas sobre estes termos e data de atualização. O texto deve passar por revisão final após o preenchimento desses dados.</p>
+      </div>
+
+      <section aria-labelledby="terms-purpose">
+        <h2 id="terms-purpose">Finalidade do site</h2>
+        <p>O site apresenta a {siteConfig.name} e seus serviços de assistência técnica em {siteConfig.city}, {siteConfig.state}. As descrições têm caráter informativo; disponibilidade e detalhes de um atendimento devem ser confirmados diretamente com a empresa.</p>
+        <p>Atualmente, o site não oferece compra, cadastro de conta ou pagamento online.</p>
+      </section>
+
+      <section aria-labelledby="terms-contact">
+        <h2 id="terms-contact">Contato e serviços externos</h2>
+        <p>Os links de WhatsApp, Instagram e Google Maps levam a serviços operados por terceiros. Ao acessá-los, também se aplicam as condições e políticas desses serviços. Consulte a <a href="/politica-de-privacidade">Política de Privacidade do site</a> para entender o uso desses recursos.</p>
+      </section>
+
+      <section aria-labelledby="terms-google">
+        <h2 id="terms-google">Avaliações no Google Maps</h2>
+        <p>A seção mostra a nota e o total de avaliações informados pela empresa. As avaliações individuais podem ser consultadas pelo link para o Google Maps, serviço sujeito às condições de uso do Google. O site não consulta a Google Places API.</p>
+      </section>
+
+      <section aria-labelledby="terms-updates">
+        <h2 id="terms-updates">Atualizações e contato</h2>
+        <p>O canal para dúvidas sobre estes termos e a data de atualização serão informados antes da publicação do site.</p>
+      </section>
+    </div>
+  </article>
+</BaseLayout>

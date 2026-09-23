@@ -1,0 +1,37 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Página não encontrada | Alpha Tecnologia"
+  description="A página solicitada não foi encontrada no site da Alpha Tecnologia."
+>
+  <section class="not-found" aria-labelledby="not-found-title">
+    <div class="container">
+      <p class="text-eyebrow">ERRO 404</p>
+      <h1 id="not-found-title">Página não encontrada</h1>
+      <p>O endereço solicitado não está disponível.</p>
+      <a class="button-primary" href="/">Voltar ao início</a>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .not-found {
+    min-block-size: 55vh;
+    padding-block: var(--space-24);
+  }
+
+  .not-found h1 {
+    margin-block-start: var(--space-4);
+  }
+
+  .not-found p:not(.text-eyebrow) {
+    margin-block-start: var(--space-6);
+    color: var(--color-text-secondary);
+  }
+
+  .not-found a {
+    margin-block-start: var(--space-8);
+  }
+</style>

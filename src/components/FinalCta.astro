@@ -1,0 +1,62 @@
+---
+import { getWhatsAppUrl } from '../lib/whatsapp';
+---
+
+<section class="final-cta" aria-labelledby="final-cta-title">
+  <div class="container final-cta__inner">
+    <div data-reveal="up">
+      <h2 id="final-cta-title">Seu equipamento precisa de manutenção?</h2>
+      <p>Fale com a Alpha Tecnologia e conte o que aconteceu. Nossa equipe orienta você sobre o próximo passo.</p>
+    </div>
+    <a class="button-primary" href={getWhatsAppUrl()} target="_blank" rel="noopener noreferrer" data-reveal="right" data-reveal-delay="1" data-analytics-event="whatsapp_footer">
+      Chamar no WhatsApp <span class="sr-only">(abre em nova aba)</span>
+    </a>
+  </div>
+</section>
+
+<style>
+  .final-cta {
+    padding-block: var(--space-24);
+    border-block-start: 1px solid var(--color-border);
+    background: var(--color-background);
+  }
+
+  .final-cta__inner {
+    display: grid;
+    grid-template-columns: minmax(0, 46rem) max-content;
+    align-items: end;
+    gap: clamp(var(--space-8), 5vw, var(--space-16));
+  }
+
+  .final-cta h2 {
+    max-inline-size: 18ch;
+  }
+
+  .final-cta p {
+    max-inline-size: 62ch;
+    margin-block-start: var(--space-6);
+    color: var(--color-text-secondary);
+  }
+
+  .final-cta a {
+    flex: none;
+  }
+
+  @media (max-width: 48rem) {
+    .final-cta {
+      padding-block: var(--space-16);
+    }
+
+    .final-cta__inner {
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: start;
+      gap: var(--space-8);
+    }
+  }
+
+  @media (max-width: 40rem) {
+    .final-cta a {
+      inline-size: 100%;
+    }
+  }
+</style>

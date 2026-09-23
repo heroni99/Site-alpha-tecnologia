@@ -1,0 +1,331 @@
+---
+import { Image } from 'astro:assets';
+import { carouselPhotos } from '../data/carousel';
+
+const slides = carouselPhotos.length > 0 ? carouselPhotos : [null];
+const hasNavigation = slides.length > 1;
+---
+
+<section class="photo-carousel" aria-labelledby="photos-title" data-carousel>
+  <div class="container">
+    <div class="photo-carousel__heading" data-reveal="up">
+      <p class="text-eyebrow">ALPHA TECNOLOGIA</p>
+      <h2 id="photos-title">Fotos da Alpha Tecnologia</h2>
+    </div>
+
+    <ol
+      id="alpha-carousel-track"
+      class="photo-carousel__track"
+      data-carousel-track
+      tabindex={hasNavigation ? '0' : undefined}
+      aria-label="Fotos da Alpha Tecnologia"
+      data-reveal="fade"
+    >
+      {slides.map((photo) => (
+        <li class="photo-carousel__slide" data-carousel-slide>
+          {photo ? (
+            <Image
+              src={photo.src}
+              alt={photo.alt}
+              layout="full-width"
+              width={photo.src.width}
+              height={photo.src.height}
+              sizes="(max-width: 80rem) 100vw, 80rem"
+              loading="lazy"
+              decoding="async"
+            />
+          ) : (
+            <div class="photo-carousel__placeholder">
+              <span>Foto da Alpha Tecnologia</span>
+            </div>
+          )}
+        </li>
+      ))}
+    </ol>
+
+    {hasNavigation && (
+      <div class="photo-carousel__controls" role="group" aria-label="Controles do carrossel">
+        <button
+          class="photo-carousel__arrow"
+          type="button"
+          aria-label="Foto anterior"
+          aria-controls="alpha-carousel-track"
+          data-carousel-previous
+        >
+          Anterior
+        </button>
+        <div class="photo-carousel__indicators" role="group" aria-label="Selecionar foto">
+          {slides.map((_, index) => (
+            <button
+              class="photo-carousel__indicator"
+              type="button"
+              aria-label={`Ir para foto ${index + 1} de ${slides.length}`}
+              aria-controls="alpha-carousel-track"
+              aria-current={index === 0 ? 'true' : undefined}
+              data-carousel-indicator
+            >
+              <span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+            </button>
+          ))}
+        </div>
+        <button
+          class="photo-carousel__arrow"
+          type="button"
+          aria-label="Próxima foto"
+          aria-controls="alpha-carousel-track"
+          data-carousel-next
+        >
+          Próximo
+        </button>
+      </div>
+    )}
+    {hasNavigation && <p class="sr-only" aria-live="polite" data-carousel-status></p>}
+  </div>
+</section>
+
+<script>
+  const autoplayDelayMs = 15000;
+
+  for (const carousel of document.querySelectorAll<HTMLElement>('[data-carousel]')) {
+    if (carousel.dataset.carouselEnhanced === 'true') continue;
+
+    const track = carousel.querySelector<HTMLOListElement>('[data-carousel-track]');
+    const slides = Array.from(carousel.querySelectorAll<HTMLElement>('[data-carousel-slide]'));
+    const previous = carousel.querySelector<HTMLButtonElement>('[data-carousel-previous]');
+    const next = carousel.querySelector<HTMLButtonElement>('[data-carousel-next]');
+    const indicators = Array.from(carousel.querySelectorAll<HTMLButtonElement>('[data-carousel-indicator]'));
+    const status = carousel.querySelector<HTMLElement>('[data-carousel-status]');
+
+    if (!track || slides.length < 2 || !previous || !next || indicators.length !== slides.length) continue;
+    carousel.dataset.carouselEnhanced = 'true';
+
+    const listeners = new AbortController();
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let activeIndex = 0;
+    let isHovered = false;
+    let isFocused = false;
+    let autoplayTimer: number | undefined;
+    let scrollTimer: number | undefined;
+
+    const stopAutoplay = () => {
+      window.clearTimeout(autoplayTimer);
+      autoplayTimer = undefined;
+    };
+
+    const setActive = (index: number, announce = false) => {
+      activeIndex = index;
+      indicators.forEach((indicator, indicatorIndex) => {
+        if (indicatorIndex === index) indicator.setAttribute('aria-current', 'true');
+        else indicator.removeAttribute('aria-current');
+      });
+      if (announce && status) status.textContent = `Foto ${index + 1} de ${slides.length}`;
+    };
+
+    const scheduleAutoplay = () => {
+      stopAutoplay();
+      if (motionPreference.matches || isHovered || isFocused || document.visibilityState !== 'visible') return;
+
+      autoplayTimer = window.setTimeout(() => {
+        goTo((activeIndex + 1) % slides.length);
+      }, autoplayDelayMs);
+    };
+
+    const goTo = (index: number, announce = false) => {
+      const target = slides[index];
+      if (!target) return;
+      setActive(index, announce);
+      track.scrollTo({
+        left: track.scrollLeft + target.getBoundingClientRect().left - track.getBoundingClientRect().left,
+        behavior: motionPreference.matches ? 'auto' : 'smooth',
+      });
+      scheduleAutoplay();
+    };
+
+    previous.addEventListener('click', () => goTo((activeIndex - 1 + slides.length) % slides.length, true), { signal: listeners.signal });
+    next.addEventListener('click', () => goTo((activeIndex + 1) % slides.length, true), { signal: listeners.signal });
+    indicators.forEach((indicator, index) => {
+      indicator.addEventListener('click', () => goTo(index, true), { signal: listeners.signal });
+    });
+
+    track.addEventListener('keydown', (event) => {
+      let nextIndex: number;
+      switch (event.key) {
+        case 'ArrowLeft': nextIndex = (activeIndex - 1 + slides.length) % slides.length; break;
+        case 'ArrowRight': nextIndex = (activeIndex + 1) % slides.length; break;
+        case 'Home': nextIndex = 0; break;
+        case 'End': nextIndex = slides.length - 1; break;
+        default: return;
+      }
+      event.preventDefault();
+      goTo(nextIndex, true);
+    }, { signal: listeners.signal });
+
+    track.addEventListener('scroll', () => {
+      stopAutoplay();
+      window.clearTimeout(scrollTimer);
+      scrollTimer = window.setTimeout(() => {
+        const trackLeft = track.getBoundingClientRect().left;
+        const nearest = slides.reduce((best, slide, index) =>
+          Math.abs(slide.getBoundingClientRect().left - trackLeft) <
+          Math.abs(slides[best]!.getBoundingClientRect().left - trackLeft) ? index : best, 0);
+        setActive(nearest);
+        scheduleAutoplay();
+      }, 120);
+    }, { passive: true, signal: listeners.signal });
+
+    carousel.addEventListener('mouseenter', () => { isHovered = true; stopAutoplay(); }, { signal: listeners.signal });
+    carousel.addEventListener('mouseleave', () => { isHovered = false; scheduleAutoplay(); }, { signal: listeners.signal });
+    carousel.addEventListener('focusin', () => { isFocused = true; stopAutoplay(); }, { signal: listeners.signal });
+    carousel.addEventListener('focusout', (event) => {
+      if (event.relatedTarget instanceof Node && carousel.contains(event.relatedTarget)) return;
+      isFocused = false;
+      scheduleAutoplay();
+    }, { signal: listeners.signal });
+    document.addEventListener('visibilitychange', scheduleAutoplay, { signal: listeners.signal });
+    motionPreference.addEventListener('change', scheduleAutoplay, { signal: listeners.signal });
+    document.addEventListener('astro:before-swap', () => {
+      stopAutoplay();
+      window.clearTimeout(scrollTimer);
+      listeners.abort();
+      delete carousel.dataset.carouselEnhanced;
+    }, { once: true, signal: listeners.signal });
+
+    scheduleAutoplay();
+  }
+</script>
+
+<style>
+  .photo-carousel {
+    padding-block: var(--space-16);
+    background: var(--color-background);
+  }
+
+  .photo-carousel__heading {
+    display: grid;
+    gap: var(--space-2);
+    margin-block-end: var(--space-6);
+  }
+
+  .photo-carousel__track {
+    display: flex;
+    position: relative;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .photo-carousel__track::-webkit-scrollbar {
+    display: none;
+  }
+
+  .photo-carousel__slide {
+    flex: 0 0 100%;
+    min-inline-size: 0;
+    aspect-ratio: 16 / 9;
+    scroll-snap-align: start;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  .photo-carousel__slide :global(img) {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  .photo-carousel__placeholder {
+    display: grid;
+    position: relative;
+    place-items: center;
+    inline-size: 100%;
+    block-size: 100%;
+    padding: var(--space-6);
+    color: var(--color-text-secondary);
+    background: var(--color-surface);
+    font-size: var(--font-size-small);
+    text-align: center;
+  }
+
+  .photo-carousel__placeholder::before,
+  .photo-carousel__placeholder::after {
+    position: absolute;
+    inline-size: var(--space-8);
+    block-size: var(--space-8);
+    content: '';
+  }
+
+  .photo-carousel__placeholder::before {
+    inset-block-start: var(--space-4);
+    inset-inline-start: var(--space-4);
+    border-block-start: 1px solid var(--color-accent);
+    border-inline-start: 1px solid var(--color-accent);
+  }
+
+  .photo-carousel__placeholder::after {
+    inset-block-end: var(--space-4);
+    inset-inline-end: var(--space-4);
+    border-block-end: 1px solid var(--color-accent);
+    border-inline-end: 1px solid var(--color-accent);
+  }
+
+  .photo-carousel__controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-block-start: var(--space-4);
+  }
+
+  .photo-carousel__arrow,
+  .photo-carousel__indicator {
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-small);
+    color: var(--color-text-primary);
+    background: var(--color-surface);
+    font: inherit;
+    font-size: var(--font-size-small);
+    cursor: pointer;
+  }
+
+  .photo-carousel__arrow {
+    padding-inline: var(--space-4);
+  }
+
+  .photo-carousel__arrow:hover,
+  .photo-carousel__indicator:hover,
+  .photo-carousel__indicator[aria-current='true'] {
+    border-color: var(--color-accent);
+  }
+
+  .photo-carousel__indicator[aria-current='true'] {
+    color: var(--color-accent);
+  }
+
+  .photo-carousel__indicators {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2);
+  }
+
+  @media (max-width: 40rem) {
+    .photo-carousel {
+      padding-block: var(--space-12);
+    }
+
+    .photo-carousel__controls {
+      gap: var(--space-2);
+    }
+
+    .photo-carousel__arrow {
+      padding-inline: var(--space-2);
+    }
+  }
+</style>

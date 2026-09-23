@@ -1,0 +1,316 @@
+---
+import { Image } from 'astro:assets';
+import recepcaoLoja from '../assets/images/store/recepcao-loja-01.png';
+import Icon from './Icon.astro';
+import { siteConfig } from '../config/site';
+import { getWhatsAppUrl } from '../lib/whatsapp';
+
+let googleMapsUrl: string | undefined;
+let mapEmbedUrl: string | undefined;
+
+try {
+  const url = new URL(siteConfig.googleMapsUrl);
+  if (url.protocol === 'https:' && ['google.com', 'www.google.com', 'maps.google.com', 'maps.app.goo.gl', 'share.google'].includes(url.hostname)) {
+    googleMapsUrl = url.href;
+  }
+} catch {
+  // O CTA do mapa depende de uma URL válida.
+}
+
+try {
+  const url = new URL(siteConfig.mapEmbedUrl);
+  if (url.protocol === 'https:' && ['google.com', 'www.google.com'].includes(url.hostname) && url.pathname === '/maps/embed' && url.searchParams.has('pb') && !url.searchParams.has('key')) {
+    mapEmbedUrl = url.href;
+  }
+} catch {
+  // Sem embed real, aparece somente a área técnica com link externo.
+}
+---
+
+<section id="localizacao" class="location" aria-labelledby="location-title">
+  <div class="container location__inner">
+    <div class="location__content" data-reveal="left">
+      <p class="text-eyebrow">LOCALIZAÇÃO</p>
+      <h2 id="location-title">Onde estamos</h2>
+      <address>
+        <Icon name="location" />
+        <span class="location__address-lines">
+          <strong>{siteConfig.businessName}</strong>
+          <span>{siteConfig.street}, {siteConfig.number}</span>
+          <span>{siteConfig.neighborhood}</span>
+          <span>{siteConfig.city} - {siteConfig.state}</span>
+          <span>{siteConfig.zipCode}</span>
+        </span>
+      </address>
+      <p class="location__phone"><Icon name="phone" /><span>Telefone: <a href={`tel:+${siteConfig.whatsapp}`}>{siteConfig.phoneDisplay}</a></span></p>
+      <div class="location__hours">
+        <Icon name="clock" />
+        <div>
+          <strong>Horário</strong>
+          <span>Segunda a sexta: {siteConfig.openingHours.weekdays}</span>
+          <span>Sábado: {siteConfig.openingHours.saturday}</span>
+        </div>
+      </div>
+      <p class="location__status" data-opening-status hidden><span class="location__status-dot" aria-hidden="true"></span><span data-opening-label></span></p>
+      <p class="location__closed-note" data-opening-closed-note hidden>Você ainda pode enviar sua mensagem pelo WhatsApp. Respondemos no próximo horário de atendimento.</p>
+      <div class="location__actions">
+        {googleMapsUrl && <a class="button-primary" href={googleMapsUrl} target="_blank" rel="noopener noreferrer" data-analytics-event="maps_click">Como chegar <span class="sr-only">(abre em nova aba)</span></a>}
+        <a class="button-secondary" href={getWhatsAppUrl()} target="_blank" rel="noopener noreferrer">Falar no WhatsApp <span class="sr-only">(abre em nova aba)</span></a>
+      </div>
+    </div>
+
+    <div class="location__map" data-reveal="right" data-reveal-delay="1">
+      {mapEmbedUrl ? (
+        <iframe
+          src={mapEmbedUrl}
+          title={`Mapa da ${siteConfig.name} em ${siteConfig.city}`}
+          width="640"
+          height="400"
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"
+        ></iframe>
+      ) : (
+        <div class="location__map-fallback">
+          <Image
+            class="location__photo"
+            src={recepcaoLoja}
+            alt="Recepção da loja da Alpha Tecnologia em Araçatuba"
+            layout="full-width"
+            width={recepcaoLoja.width}
+            height={recepcaoLoja.height}
+            sizes="(max-width: 48rem) 100vw, 50vw"
+            loading="lazy"
+            decoding="async"
+          />
+          <div class="location__map-caption">
+            <span class="location__map-label">{siteConfig.name}</span>
+            <p>Consulte a localização da Alpha diretamente no Google Maps.</p>
+            {googleMapsUrl && <a href={googleMapsUrl} target="_blank" rel="noopener noreferrer" data-analytics-event="maps_click"><Icon name="google-maps" />Abrir no Google Maps <span class="sr-only">(abre em nova aba)</span></a>}
+          </div>
+        </div>
+      )}
+    </div>
+  </div>
+</section>
+
+<script>
+  import { getBusinessStatusAt } from '../lib/opening-hours';
+
+  const status = document.querySelector<HTMLElement>('[data-opening-status]');
+  const label = status?.querySelector<HTMLElement>('[data-opening-label]');
+  const closedNote = document.querySelector<HTMLElement>('[data-opening-closed-note]');
+
+  if (status && label && closedNote) {
+    const update = () => {
+      const businessStatus = getBusinessStatusAt();
+      status.hidden = false;
+      status.dataset.open = String(businessStatus === 'open');
+      label.textContent = businessStatus === 'open'
+        ? 'Aberto agora'
+        : businessStatus === 'closed'
+          ? 'Fechado no momento'
+          : 'Horário de domingo não informado';
+      closedNote.hidden = businessStatus !== 'closed';
+    };
+
+    update();
+    window.setInterval(update, 60_000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') update();
+    });
+  }
+</script>
+
+<style>
+  .location {
+    padding-block: var(--space-24);
+    border-block-start: 1px solid var(--color-border);
+    background: var(--color-background);
+  }
+
+  .location__inner {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    align-items: center;
+    gap: clamp(var(--space-8), 5vw, var(--space-24));
+  }
+
+  .location__content h2 {
+    margin-block-start: var(--space-3);
+  }
+
+  .location address {
+    display: grid;
+    grid-template-columns: 1.25rem minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-3);
+    margin-block-start: var(--space-8);
+    color: var(--color-text-secondary);
+    font-style: normal;
+  }
+
+  .location__address-lines,
+  .location__hours div {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  .location address strong {
+    margin-block-end: var(--space-2);
+    color: var(--color-text-primary);
+  }
+
+  .location__phone {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-block-start: var(--space-6);
+    color: var(--color-text-secondary);
+  }
+
+  .location__hours {
+    display: grid;
+    grid-template-columns: 1.25rem minmax(0, 1fr);
+    gap: var(--space-3);
+    margin-block-start: var(--space-6);
+    color: var(--color-text-secondary);
+  }
+
+  .location__hours strong {
+    color: var(--color-text-primary);
+    font-weight: 600;
+  }
+
+  .location__status {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-block-start: var(--space-4);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-small);
+    font-weight: 600;
+  }
+
+  .location__status[hidden],
+  .location__closed-note[hidden] {
+    display: none;
+  }
+
+  .location__status-dot {
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    border-radius: 50%;
+    background: var(--color-text-secondary);
+  }
+
+  .location__status[data-open='true'] .location__status-dot {
+    background: var(--color-success);
+  }
+
+  .location__closed-note {
+    max-inline-size: 42ch;
+    margin-block-start: var(--space-2);
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-small);
+  }
+
+  .location__phone a,
+  .location__map-fallback a {
+    color: var(--color-accent);
+  }
+
+  .location__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-block-start: var(--space-8);
+  }
+
+  .location__map {
+    min-inline-size: 0;
+    aspect-ratio: 8 / 5;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  .location__map iframe {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    border: 0;
+  }
+
+  .location__map-fallback {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: flex-start;
+    gap: var(--space-4);
+    inline-size: 100%;
+    block-size: 100%;
+    isolation: isolate;
+  }
+
+  .location__map-fallback::after {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(to top, rgb(5 5 5 / 0.96), rgb(5 5 5 / 0.68) 68%, rgb(5 5 5 / 0.08));
+    content: '';
+  }
+
+  .location__map-fallback :global(img.location__photo) {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  .location__map-caption {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-4);
+    padding: clamp(var(--space-6), 4vw, var(--space-12));
+  }
+
+  .location__map-label {
+    color: var(--color-accent);
+    font-size: var(--font-size-eyebrow);
+    font-weight: 700;
+    letter-spacing: var(--letter-spacing-eyebrow);
+  }
+
+  .location__map-fallback p {
+    max-inline-size: 29ch;
+    color: var(--color-text-primary);
+    font-size: var(--font-size-h3);
+    line-height: var(--line-height-heading);
+  }
+
+  .location__map-fallback a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  @media (max-width: 48rem) {
+    .location {
+      padding-block: var(--space-16);
+    }
+
+    .location__inner {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 40rem) {
+    .location__actions {
+      flex-direction: column;
+      align-items: stretch;
+    }
+  }
+</style>

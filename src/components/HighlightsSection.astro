@@ -1,0 +1,190 @@
+---
+import { Image } from 'astro:assets';
+import { highlights } from '../data/highlights';
+import { getWhatsAppUrl } from '../lib/whatsapp';
+import { highlightAnalyticsIds, highlightQuotePresets } from '../data/quote';
+---
+
+<section id="destaques" class="highlights" aria-labelledby="highlights-title">
+  <div class="container">
+    <header class="highlights__heading" data-reveal="up">
+      <h2 id="highlights-title">Destaques da Alpha</h2>
+    </header>
+
+    <div class="highlights__list">
+      {highlights.map((highlight, index) => (
+        <article class="highlights__feature" aria-labelledby={`highlight-${highlight.id}`}>
+          <div class="highlights__content" data-reveal={index % 2 === 0 ? 'right' : 'left'} data-reveal-delay="1">
+            <span class="highlights__number" aria-hidden="true">
+              {String(index + 1).padStart(2, '0')}
+            </span>
+            <h3 id={`highlight-${highlight.id}`}>{highlight.title}</h3>
+            <p>{highlight.description}</p>
+            <a
+              class="button-secondary highlights__cta"
+              href={getWhatsAppUrl(highlight.title)}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-quote-trigger
+              data-quote-equipment={highlightQuotePresets[highlight.id]?.equipment}
+              data-quote-problem={highlightQuotePresets[highlight.id]?.problem}
+              data-analytics-event="quote_start"
+              data-analytics-id={highlightAnalyticsIds[highlight.id]}
+            >
+              Solicitar orçamento
+              <span class="sr-only"> para {highlight.title}</span>
+            </a>
+          </div>
+
+          <div class:list={['highlights__media', { 'highlights__media--square': highlight.photo?.square }]} data-reveal={index % 2 === 0 ? 'left' : 'right'}>
+            {highlight.photo ? (
+              <Image
+                src={highlight.photo.src}
+                alt={highlight.photo.alt}
+                layout="full-width"
+                width={highlight.photo.src.width}
+                height={highlight.photo.src.height}
+                sizes="(max-width: 48rem) 100vw, (max-width: 80rem) 50vw, 40rem"
+                loading="lazy"
+                decoding="async"
+              />
+            ) : (
+              <div class="highlights__placeholder">
+                <span>Área reservada para foto real</span>
+              </div>
+            )}
+          </div>
+        </article>
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  .highlights {
+    padding-block: var(--space-24);
+    background: var(--color-background);
+  }
+
+  .highlights__heading {
+    padding-block-end: var(--space-8);
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .highlights__feature {
+    display: grid;
+    grid-template-areas: 'media content';
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: clamp(var(--space-8), 6vw, var(--space-24));
+    padding-block: var(--space-12);
+    border-block-end: 1px solid var(--color-border);
+  }
+
+  .highlights__feature:nth-child(even) {
+    grid-template-areas: 'content media';
+  }
+
+  .highlights__content {
+    grid-area: content;
+    max-inline-size: 40rem;
+  }
+
+  .highlights__number {
+    display: block;
+    inline-size: max-content;
+    margin-block-end: var(--space-4);
+    padding-block-end: var(--space-2);
+    border-block-end: 2px solid var(--color-accent);
+    color: var(--color-accent);
+    font-size: var(--font-size-eyebrow);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: var(--letter-spacing-eyebrow);
+  }
+
+  .highlights__content h3 {
+    max-inline-size: 18ch;
+    font-size: clamp(1.625rem, 1.2rem + 1.4vw, 2.5rem);
+    line-height: 1.15;
+  }
+
+  .highlights__content p {
+    max-inline-size: 48ch;
+    margin-block-start: var(--space-6);
+    color: var(--color-text-secondary);
+  }
+
+  .highlights__cta {
+    margin-block-start: var(--space-8);
+  }
+
+  .highlights__media {
+    grid-area: media;
+    position: relative;
+    min-inline-size: 0;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  .highlights__media--square {
+    aspect-ratio: 1;
+    inline-size: min(100%, 34rem);
+    justify-self: center;
+  }
+
+  .highlights__media::after {
+    position: absolute;
+    inset-block-start: -1px;
+    inset-inline-start: var(--space-6);
+    inline-size: var(--space-12);
+    border-block-start: 2px solid var(--color-accent);
+    content: '';
+  }
+
+  .highlights__media :global(img) {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+
+  .highlights__placeholder {
+    display: grid;
+    place-items: center;
+    inline-size: 100%;
+    block-size: 100%;
+    padding: var(--space-6);
+    color: var(--color-text-secondary);
+    background-image:
+      linear-gradient(to right, rgb(255 255 255 / 0.025) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.025) 1px, transparent 1px);
+    background-size: var(--space-8) var(--space-8);
+    font-size: var(--font-size-small);
+    text-align: center;
+  }
+
+  @media (max-width: 48rem) {
+    .highlights {
+      padding-block: var(--space-16);
+    }
+
+    .highlights__feature,
+    .highlights__feature:nth-child(even) {
+      grid-template-areas: 'content' 'media';
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-8);
+      padding-block: var(--space-8);
+    }
+
+    .highlights__content p {
+      margin-block-start: var(--space-4);
+    }
+
+    .highlights__cta {
+      margin-block-start: var(--space-6);
+    }
+  }
+</style>

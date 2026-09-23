@@ -1,0 +1,143 @@
+---
+import { Image } from 'astro:assets';
+import { heroPhoto } from '../data/hero';
+import { getWhatsAppUrl } from '../lib/whatsapp';
+---
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class:list={['container', 'hero__inner', { 'hero__inner--with-photo': heroPhoto }]}>
+    <div class="hero__content">
+      <p class="text-eyebrow hero__eyebrow" data-reveal="up">ASSISTÊNCIA TÉCNICA EM ARAÇATUBA</p>
+      <h1 id="hero-title" class="hero__title" data-reveal="up" data-reveal-delay="1">
+        <span>Seu equipamento deu problema?</span>
+        <span>A Alpha <em>resolve.</em></span>
+      </h1>
+      <p class="hero__description" data-reveal="up" data-reveal-delay="2">
+        Manutenção de celulares, notebooks, computadores, consoles e controles, com atendimento ágil e transparente.
+      </p>
+      <div class="hero__actions" data-reveal="up" data-reveal-delay="3">
+        <a
+          class="button-primary"
+          href={getWhatsAppUrl()}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-quote-trigger
+          data-analytics-event="quote_start"
+          data-analytics-id="whatsapp_hero"
+        >
+          Solicitar orçamento
+        </a>
+        <a class="button-secondary" href="/#servicos">Conhecer serviços</a>
+      </div>
+    </div>
+
+    {heroPhoto && (
+      <div class="hero__media" data-reveal="fade" data-reveal-delay="2">
+        <Image
+          src={heroPhoto.src}
+          alt={heroPhoto.alt}
+          layout="full-width"
+          width={heroPhoto.src.width}
+          height={heroPhoto.src.height}
+          sizes="(max-width: 40rem) 100vw, 34rem"
+          loading="eager"
+          fetchpriority="high"
+          decoding="async"
+        />
+      </div>
+    )}
+  </div>
+</section>
+
+<style>
+  .hero {
+    border-block-end: 1px solid var(--color-border);
+    background: var(--color-background);
+  }
+
+  .hero__inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    align-items: center;
+    gap: clamp(var(--space-8), 4vw, var(--space-16));
+    padding-block: clamp(var(--space-16), 7vw, var(--space-24));
+  }
+
+  .hero__content {
+    min-inline-size: 0;
+  }
+
+  .hero__inner:not(.hero__inner--with-photo) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hero__eyebrow {
+    margin-block-end: var(--space-6);
+  }
+
+  .hero__title {
+    max-inline-size: 18ch;
+    font-size: clamp(2.375rem, 1.55rem + 2.2vw, 4.25rem);
+    line-height: 1.1;
+    letter-spacing: -0.035em;
+  }
+
+  .hero__title span {
+    display: block;
+  }
+
+  .hero__title em {
+    color: var(--color-accent);
+    font-style: normal;
+  }
+
+  .hero__description {
+    max-inline-size: 58ch;
+    margin-block-start: var(--space-6);
+    color: var(--color-text-secondary);
+  }
+
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-block-start: var(--space-8);
+  }
+
+  .hero__media {
+    min-inline-size: 0;
+    inline-size: min(100%, 34rem);
+    justify-self: center;
+  }
+
+  .hero__media :global(img) {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+    object-fit: contain;
+  }
+
+  @media (max-width: 63.999rem) {
+    .hero__inner {
+      grid-template-columns: minmax(0, 1fr);
+      padding-block: var(--space-16) var(--space-12);
+    }
+
+  }
+
+  @media (max-width: 40rem) {
+    .hero__eyebrow {
+      margin-block-end: var(--space-4);
+    }
+
+    .hero__description {
+      margin-block-start: var(--space-4);
+    }
+
+    .hero__actions {
+      flex-direction: column;
+      align-items: stretch;
+      margin-block-start: var(--space-6);
+    }
+  }
+</style>
