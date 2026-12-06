@@ -2,6 +2,7 @@
 export const prerender = false;
 import StaffLayout from '../../layouts/StaffLayout.astro';
 const staff = Astro.locals.staff!;
+const { data: overview } = await Astro.locals.staffClient!.rpc('alpha_order_overview');
 const { error: customersError } = await Astro.locals.staffClient!.rpc('alpha_find_customers', { search_text: '' });
 ---
 <StaffLayout title="Painel interno">
@@ -9,10 +10,22 @@ const { error: customersError } = await Astro.locals.staffClient!.rpc('alpha_fin
   <p>Olá, {staff.display_name}.</p>
   {!customersError && <a class="button-text" href="/painel/clientes">Clientes</a>}
   <a class="button-text" href="/painel/ordens">Ordens de serviço</a>
+  {overview && (
+    <section class="staff-card">
+      <h2>Ordens em andamento</h2>
+      <dl>
+        <dt>Em aberto</dt><dd>{overview.open}</dd>
+        <dt>Com prazo vencido</dt><dd>{overview.late}</dd>
+        <dt>Recebidas hoje e em aberto</dt><dd>{overview.today}</dd>
+      </dl>
+      <ul>{overview.statuses.map(item => <li>{item.label} · {item.total}</li>)}</ul>
+    </section>
+  )}
   {staff.owner && (
     <section class="staff-card">
       <h2>Acessos da equipe</h2>
       <p>Gerencie funções, permissões individuais e desligamentos.</p>
+      <a class="button-text" href="/painel/status">Configurar status</a>
       <a class="button-text" href="/painel/checklists">Configurar checklists</a>
       <a class="button-text" href="/painel/funcionarios">Gerenciar acessos</a>
     </section>

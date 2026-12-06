@@ -1,0 +1,46 @@
+---
+export const prerender = false;
+import StaffLayout from '../../layouts/StaffLayout.astro';
+if (!Astro.locals.staff?.owner) return new Response('Acesso não autorizado.',{status:403});
+const client = Astro.locals.staffClient!;
+const {data: statuses} = await client.rpc('alpha_status_catalog');
+if (!statuses) return new Response('Configuração indisponível.',{status:503});
+const palette = { neutral:'Neutra',blue:'Azul',amber:'Âmbar',green:'Verde',red:'Vermelha' };
+let message = '';
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData().catch(() => null);
+  const code = form?.get('status');
+  const label = form?.get('label');
+  const color = form?.get('color');
+  const sort = form?.get('sort');
+  if (!statuses.some(item => item.code === code) || typeof code !== 'string' ||
+      typeof label !== 'string' || label.trim().length < 2 || label.length > 100 ||
+      typeof color !== 'string' || !Object.hasOwn(palette,color) || typeof sort !== 'string' || !/^\d{1,3}$/.test(sort)) {
+    Astro.response.status=400;
+    message='Confira o nome, a cor e a posição.';
+  } else {
+    const {error} = await client.rpc('alpha_status_settings',{status_code:code,new_label:label,new_color:color,new_sort:Number(sort)});
+    if (!error) return Astro.redirect('/painel/status?salvo=1',303);
+    Astro.response.status=503;
+    message='Não foi possível salvar a configuração.';
+  }
+}
+---
+<StaffLayout title="Status das ordens">
+  <h1>Status das ordens</h1>
+  <p>O nome, a cor e a posição mudam a apresentação. As transições continuam seguindo o fluxo da OS.</p>
+  {message && <p role="alert">{message}</p>}
+  {!message && Astro.url.searchParams.get('salvo') === '1' && <p role="status">Configuração atualizada.</p>}
+  {statuses.map(item => (
+    <form class="staff-card" method="post" action="/painel/status">
+      <h2>{item.label}</h2>
+      <input type="hidden" name="status" value={item.code} />
+      <label>Nome <input name="label" maxlength="100" minlength="2" required value={item.label} /></label>
+      <label>Posição <input name="sort" type="number" min="0" max="999" step="1" required value={item.sort_order} /></label>
+      <label>Cor <select name="color">
+        {Object.entries(palette).map(([code,label]) => <option value={code} selected={code===item.color}>{label}</option>)}
+      </select></label>
+      <button class="button-primary">Salvar status</button>
+    </form>
+  ))}
+</StaffLayout>
