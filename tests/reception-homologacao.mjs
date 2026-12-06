@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+const { ALPHA_RECEPTION_EMAIL:email,ALPHA_RECEPTION_PASSWORD:password }=process.env;
+assert.ok(email?.endsWith('@example.invalid') && password);
+const base=process.env.ALPHA_RECEPTION_ORIGIN??'http://127.0.0.1:4317';
+assert.equal(new URL(base).hostname,'127.0.0.1');
+const jar=new Map();
+async function request(path,method='GET',body){
+ const headers={cookie:[...jar].map(([k,v])=>k+'='+v).join('; ')};
+ if(method==='POST')headers.origin=base;
+ const response=await fetch(base+path,{method,body,headers,redirect:'manual'});
+ for(const cookie of response.headers.getSetCookie()){
+  const [pair]=cookie.split(';'); const i=pair.indexOf('=');
+  if(pair.slice(i+1))jar.set(pair.slice(0,i),pair.slice(i+1));else jar.delete(pair.slice(0,i));
+ }
+ return response;
+}
+const post=(path,data)=>request(path,'POST',new URLSearchParams(data));
+const check=(response,status,name)=>assert.equal(response.status,status,name);
+check(await post('/login',{email,password}),303,'login');
+const name='Recebimento E2E '+email.split('@')[0];
+check(await post('/painel/clientes',{name,phone:'+55 18 00000-9172'}),303,'cliente');
+const search=await request('/painel/clientes?q='+encodeURIComponent(name));
+const customer=(await search.text()).match(/nova\?cliente=([a-f0-9-]+)/i)?.[1];
+assert.ok(customer,'cliente selecionável');
+const formPath='/painel/ordens/nova?cliente='+customer;
+const form=await request(formPath);
+const nonce=(await form.text()).match(/name="request" value="([a-f0-9-]+)"/i)?.[1];
+assert.ok(nonce,'identificador da solicitação');
+const input={request:nonce,category:'notebook',brand:'Marca de teste',model:'Modelo fictício',issue:'Não liga',accessories:'Fonte de teste',priority:'normal'};
+const created=await post(formPath,input);check(created,303,'abrir OS');
+const orderPath=created.headers.get('location');assert.match(orderPath,/^\/painel\/ordens\/[a-f0-9-]+$/);
+assert.equal((await post(formPath,input)).headers.get('location'),orderPath);
+const order=orderPath.split('/').at(-1);
+const checklist='/painel/ordens/checklist?os='+order;
+check(await request(checklist),200,'checklist');
+check(await post(checklist,{revision:'0','item-0':'untested',...Object.fromEntries(Array.from({length:13},(_,i)=>['item-'+(i+1),'untested']))}),303,'salvar checklist');
+const photo='/painel/ordens/fotos?os='+order;
+const evidence=new FormData();
+const bytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRuoAAAAASUVORK5CYII=','base64');
+evidence.set('photo',new Blob([bytes],{type:'image/png'}),'fixture.png');evidence.set('description','Imagem fictícia');
+check(await request(photo,'POST',evidence),303,'upload na OS');
+const photoView=await request(photo);const href=(await photoView.text()).match(/\/painel\/ordens\/imagem\?os=[a-f0-9-]+(?:&amp;|&)foto=[a-f0-9-]+/i)?.[0].replace('&amp;','&');
+assert.ok(href,'imagem registrada');
+const secured=await request(href);check(secured,200,'ler foto');assert.deepEqual(Buffer.from(await secured.arrayBuffer()),bytes);
+assert.equal((await fetch(base+href,{redirect:'manual'})).status,303,'visitante bloqueado');
+const receipt='/painel/ordens/comprovante?os='+order;
+check(await post(receipt,{}),303,'emissão de comprovante');
+const document=await request(receipt);assert.match(await document.text(),/Fonte de teste/);
+const stats=await request('/painel');assert.match(await stats.text(),/Ordens em andamento/);
+check(await post('/sair',{}),303,'logout');
+console.log('PASS: login, cliente, OS idempotente, checklist, foto privada, comprovante e dashboard via HTTP real');
