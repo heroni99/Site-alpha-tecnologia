@@ -3,9 +3,38 @@ export const prerender = false;
 import StaffLayout from '../../../layouts/StaffLayout.astro';
 const id = Astro.params.id;
 if (!id || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) return new Response('Ordem não encontrada.', { status: 404 });
-const { data, error } = await Astro.locals.staffClient!.rpc('alpha_find_orders', { search_text: '', order_id: id });
+const client = Astro.locals.staffClient!;
+const { data, error } = await client.rpc('alpha_find_orders', { search_text: '', order_id: id });
 const order = data?.[0];
 if (!order) return new Response(error ? 'Consulta indisponível.' : 'Ordem não encontrada.', { status: error ? 503 : 404 });
+const { data: operations } = await client.rpc('alpha_order_operations', { target: id });
+let feedback = '';
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData().catch(() => null);
+  const expected = form?.get('revision');
+  const operation = form?.get('operation');
+  const technician = form?.get('technician');
+  const status = form?.get('status');
+  const reason = form?.get('reason');
+  if (!operations || typeof expected !== 'string' || !/^\d{1,9}$/.test(expected) ||
+      (operation !== 'assign' && operation !== 'status')) {
+    Astro.response.status = 400;
+    feedback = 'Solicitação inválida.';
+  } else {
+    const result = await client.rpc('alpha_change_order', {
+      target: id, expected: Number(expected), operation,
+      technician: typeof technician === 'string' && technician ? technician : null,
+      next_status: typeof status === 'string' ? status : '',
+      reason: typeof reason === 'string' ? reason : '',
+    });
+    if (!result.error) return Astro.redirect('/painel/ordens/' + id, 303);
+    const code = result.error.code;
+    Astro.response.status = code === 'PT409' ? 409 : code === '42501' ? 403 : 400;
+    feedback = code === 'PT409' ? 'A OS mudou. Confira os dados atuais antes de tentar novamente.'
+      : code === '42501' ? 'Seu acesso não permite essa mudança.'
+      : 'Confira o técnico, o status e o motivo informado.';
+  }
+}
 const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
 ---
 <StaffLayout title={order.number}>
@@ -25,4 +54,40 @@ const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', d
       <dt>Estado físico</dt><dd>{order.condition_notes || 'Sem registro'}</dd>
     </dl>
   </section>
+  {feedback && <p role="alert">{feedback}</p>}
+  {operations?.can_assign && (
+    <form class="staff-card" method="post">
+      <h2>Atribuição</h2>
+      <input type="hidden" name="operation" value="assign" />
+      <input type="hidden" name="revision" value={operations.revision} />
+      <label>Técnico <select name="technician">
+        <option value="">Sem técnico atribuído</option>
+        {operations.technicians.map(item => <option value={item.id} selected={item.id === operations.assigned}>{item.name}</option>)}
+      </select></label>
+      <button class="button-secondary">Salvar atribuição</button>
+    </form>
+  )}
+  {operations && operations.transitions.length > 0 && (
+    <form class="staff-card" method="post">
+      <h2>Andamento</h2>
+      <input type="hidden" name="operation" value="status" />
+      <input type="hidden" name="revision" value={operations.revision} />
+      <label>Novo status <select name="status" required>
+        <option value="">Selecione</option>
+        {operations.transitions.map(item => <option value={item.code}>{item.label}{item.reason_required ? ' (exige motivo)' : ''}</option>)}
+      </select></label>
+      <label>Motivo <textarea name="reason" maxlength="500"></textarea></label>
+      <button class="button-primary">Atualizar status</button>
+    </form>
+  )}
+  {operations && (
+    <section class="staff-card">
+      <h2>Histórico</h2>
+      <ul>{operations.history.map(event => (
+        <li>{date.format(new Date(event.occurred_at))} · {event.actor} · {event.after_value.label ?? 'Equipamento recebido'}
+          {event.after_value.reason && <p>{event.after_value.reason}</p>}
+        </li>
+      ))}</ul>
+    </section>
+  )}
 </StaffLayout>
