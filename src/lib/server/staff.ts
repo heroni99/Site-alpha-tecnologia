@@ -104,6 +104,19 @@ export type StaffDatabase = {
         Args: { customer: string };
         Returns: { categories: { code: string; label: string }[]; devices: { id: string; brand: string; model: string }[] };
       };
+      alpha_reception_fields: { Args: Record<never, never>; Returns: {
+        code: string; label: string; fields: { id: string; label: string; kind: string; active: boolean }[];
+      }[] };
+      alpha_manage_device_configuration: { Args: {
+        action: string; target_category: string; field_label: string; field_kind: string; field_id: string | null;
+      }; Returns: undefined };
+      alpha_order_device_fields: { Args: { target: string }; Returns: { label: string; value: string }[] };
+      alpha_receive_order_configured: { Args: {
+        request_id: string; customer: string; existing_device: string | null; device_category: string;
+        device_brand: string; device_model: string; device_serial: string; issue: string;
+        accessories: string; condition_notes: string; priority: string; due_on: string | null;
+        custom_values: Record<string,string>;
+      }; Returns: string };
       alpha_receive_order: {
         Args: {
           request_id: string; customer: string; existing_device: string | null; device_category: string;

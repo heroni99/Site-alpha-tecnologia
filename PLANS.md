@@ -27,4 +27,5 @@ A OS vincula os módulos. O cadastro inicial exige nome e WhatsApp, sem importa�
 - Comprovante interno imprimível em A4 ou PDF pelo navegador. A emissão congela os dados de recebimento e o checklist. O teste SQL verificou emissão única e preservação depois de alterações no checklist.
 - Dashboard operacional com totais de ordens abertas, vencidas e recebidas no dia, respeitando a visibilidade do perfil. Proprietários podem configurar nomes, cores e posições dos status, com auditoria.
 - Lista e Kanban pesquisam no servidor antes de limitar a resposta. Os filtros combinam status, prioridade e atraso. A validação SQL confirmou filtros combinados e isolamento por atribuição.
+- Proprietários podem criar categorias e campos técnicos de texto ou número. O recebimento mostra os campos da categoria e preserva os dados dos equipamentos se um campo for desativado.
 - Domínio Resend verificado, proteção contra senhas vazadas, alerta de `tar` e condições de uso comercial da hospedagem seguem pendentes para produção.

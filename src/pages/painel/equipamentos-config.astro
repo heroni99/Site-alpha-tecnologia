@@ -1,0 +1,61 @@
+---
+export const prerender = false;
+import StaffLayout from '../../layouts/StaffLayout.astro';
+if (!Astro.locals.staff?.owner) return new Response('Acesso não autorizado.',{status:403});
+const client = Astro.locals.staffClient!;
+const {data: categories} = await client.rpc('alpha_reception_fields');
+if (!categories) return new Response('Configuração indisponível.',{status:503});
+let message = '';
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData().catch(() => null);
+  const value = (key: string) => String(form?.get(key) ?? '').trim();
+  const action = value('action');
+  const category = value('category');
+  const label = value('label');
+  const fieldId = value('field');
+  if (!['category','field','toggle'].includes(action) || !/^[a-z][a-z0-9_-]{1,39}$/.test(category) ||
+      (action !== 'toggle' && (label.length < 2 || label.length > 90))) {
+    Astro.response.status=400;
+    message='Confira o código da categoria e o rótulo.';
+  } else {
+    const {error} = await client.rpc('alpha_manage_device_configuration',{
+      action,target_category:category,field_label:label,field_kind:value('kind'),field_id:fieldId || null,
+    });
+    if (!error) return Astro.redirect('/painel/equipamentos-config?salvo=1',303);
+    Astro.response.status=error.code === '23505' ? 409 : error.code === '42501' ? 403 : 400;
+    message=error.code === '23505' ? 'Já existe uma configuração com esse código ou rótulo.' : 'Não foi possível salvar.';
+  }
+}
+---
+<StaffLayout title="Configurar equipamentos">
+  <h1>Configurar equipamentos</h1>
+  {message && <p role="alert">{message}</p>}
+  {!message && Astro.url.searchParams.get('salvo')==='1' && <p role="status">Configuração salva.</p>}
+  <form class="staff-card" method="post" action="/painel/equipamentos-config">
+    <h2>Nova categoria</h2>
+    <input type="hidden" name="action" value="category" />
+    <label>Código <input name="category" pattern="[a-z][a-z0-9_\-]{1,39}" maxlength="40" required /></label>
+    <label>Nome da categoria <input name="label" minlength="2" maxlength="90" required /></label>
+    <button class="button-primary">Criar categoria</button>
+  </form>
+  <form class="staff-card" method="post" action="/painel/equipamentos-config">
+    <h2>Novo campo técnico</h2>
+    <input type="hidden" name="action" value="field" />
+    <label>Categoria <select name="category">{categories.map(c => <option value={c.code}>{c.label}</option>)}</select></label>
+    <label>Rótulo <input name="label" minlength="2" maxlength="90" required /></label>
+    <label>Tipo <select name="kind"><option value="text">Texto</option><option value="number">Número</option></select></label>
+    <button class="button-primary">Criar campo</button>
+  </form>
+  {categories.filter(c => c.fields.length).map(c => (
+    <section class="staff-card">
+      <h2>{c.label}</h2>
+      {c.fields.map(f => <form class="staff-actions" method="post" action="/painel/equipamentos-config">
+        <input type="hidden" name="action" value="toggle" />
+        <input type="hidden" name="category" value={c.code} />
+        <input type="hidden" name="field" value={f.id} />
+        <span>{f.label} · {f.active ? 'Ativo' : 'Inativo'}</span>
+        <button class="button-secondary">{f.active ? 'Desativar' : 'Ativar'}</button>
+      </form>)}
+    </section>
+  ))}
+</StaffLayout>

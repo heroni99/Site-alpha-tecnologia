@@ -8,6 +8,7 @@ const { data, error } = await client.rpc('alpha_find_orders', { search_text: '',
 const order = data?.[0];
 if (!order) return new Response(error ? 'Consulta indisponível.' : 'Ordem não encontrada.', { status: error ? 503 : 404 });
 const { data: operations } = await client.rpc('alpha_order_operations', { target: id });
+const {data: deviceFields} = await client.rpc('alpha_order_device_fields',{target:id});
 let feedback = '';
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData().catch(() => null);
@@ -49,6 +50,7 @@ const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', d
       <dt>Entrada</dt><dd>{date.format(new Date(order.received_at))}</dd>
       <dt>Cliente</dt><dd>{order.customer_name}</dd>
       <dt>Equipamento</dt><dd>{order.equipment}</dd>
+      {deviceFields?.map(field => <><dt>{field.label}</dt><dd>{field.value}</dd></>)}
       <dt>Status</dt><dd>{order.status_label}</dd>
       <dt>Prioridade</dt><dd>{order.priority === 'high' ? 'Alta' : 'Normal'}</dd>
       <dt>Prazo</dt><dd>{order.due_on?.split('-').reverse().join('/') ?? 'Sem prazo informado'}</dd>
