@@ -1,0 +1,40 @@
+---
+export const prerender = false;
+import StaffLayout from '../../layouts/StaffLayout.astro';
+
+if (!Astro.locals.staff?.owner) return new Response('Acesso não autorizado.', { status: 403 });
+const { data, error } = await Astro.locals.staffClient!.rpc('alpha_staff_history');
+if (error) Astro.response.status = error.code === '42501' ? 403 : 503;
+const date = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short',
+});
+const labels: Record<string, string> = {
+  access_updated: 'Acesso alterado', registered: 'Funcionário cadastrado', sessions_revoked: 'Sessões revogadas',
+};
+function describe(value: unknown) {
+  const access = value as { active?: boolean; roles?: string[]; permissions?: Record<string, boolean> };
+  if (access.active === undefined) return 'Sem configuração anterior';
+  const roles = (access.roles ?? []).map((role) => ({ attendant: 'Atendente', technician: 'Técnico' })[role] ?? role);
+  const overrides = Object.entries(access.permissions ?? {}).map(([code, allowed]) =>
+    (code === 'panel.access' ? 'Acessar o painel' : code) + (allowed ? ' permitido' : ' bloqueado'));
+  return [access.active ? 'Ativo' : 'Inativo', roles.join(', '), overrides.join(', ')].filter(Boolean).join(' · ');
+}
+---
+<StaffLayout title="Histórico de acessos">
+  <h1>Histórico de acessos</h1>
+  <a href="/painel/funcionarios">Voltar aos acessos</a>
+  {error && <p role="alert">Não foi possível carregar o histórico.</p>}
+  {data?.length === 0 && <p>Nenhuma alteração registrada.</p>}
+  {data?.map((event) => (
+    <article class="staff-card">
+      <h2>{labels[event.action] ?? event.action}</h2>
+      <p>{event.subject} · {event.actor} · {date.format(new Date(event.recorded_at))}</p>
+      {event.action !== 'sessions_revoked' && (
+        <dl>
+          <dt>Antes</dt><dd>{describe(event.before_access)}</dd>
+          <dt>Depois</dt><dd>{describe(event.after_access)}</dd>
+        </dl>
+      )}
+    </article>
+  ))}
+</StaffLayout>

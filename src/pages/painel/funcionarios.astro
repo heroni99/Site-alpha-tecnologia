@@ -1,0 +1,121 @@
+---
+export const prerender = false;
+import StaffLayout from '../../layouts/StaffLayout.astro';
+import { staffAdmin, staffEmail, staffPasswordUrl, takeAuthAttempt } from '../../lib/server/staff-admin';
+const client = Astro.locals.staffClient!;
+if (!Astro.locals.staff?.owner) return new Response('Acesso não autorizado.', { status: 403 });
+
+const { data: directory, error: directoryError } = await client.rpc('alpha_staff_directory');
+let error = '';
+if (directoryError || !directory) {
+  Astro.response.status = directoryError?.code === '42501' ? 403 : 503;
+  error = 'Não foi possível carregar os acessos.';
+} else if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData().catch(() => null);
+  const member = directory.staff.find(({ id }) => id === form?.get('member'));
+  const revision = form?.get('revision');
+  if (form?.get('action') === 'invite') {
+    const email = staffEmail(form.get('email'));
+    const name = form.get('name');
+    const admin = staffAdmin();
+    const redirectTo = staffPasswordUrl();
+    if (!email || typeof name !== 'string' || !name.trim() || name.trim().length > 120) {
+      Astro.response.status = 400;
+      error = 'Informe o nome e um e-mail válido.';
+    } else if (!admin || !redirectTo) {
+      Astro.response.status = 503;
+      error = 'Envio de convites indisponível.';
+    } else {
+      const allowed = await takeAuthAttempt('invite', Astro.locals.staff.display_name + ':' + Astro.clientAddress);
+      if (allowed !== true) {
+        Astro.response.status = allowed === null ? 503 : 429;
+        error = 'Aguarde antes de enviar outro convite.';
+      } else {
+        const sent = await admin.auth.admin.inviteUserByEmail(email, { redirectTo });
+        const registered = await client.rpc('alpha_register_invited_staff', {
+          email_address: email, full_name: name.trim(),
+        });
+        if (!sent.error && !registered.error) return Astro.redirect('/painel/funcionarios?salvo=convite', 303);
+        Astro.response.status = 409;
+        error = registered.error
+          ? 'Não foi possível completar o cadastro. Revise o e-mail antes de tentar novamente.'
+          : 'O cadastro está disponível. Confirme com o funcionário se ele recebeu o convite. Uma conta já confirmada pode usar a recuperação de senha.';
+      }
+    }
+  } else if (form?.get('action') === 'revoke' && member) {
+    const { error: revokeError } = await client.rpc('alpha_revoke_staff_sessions', { subject: member.id });
+    if (!revokeError) return Astro.redirect('/painel/funcionarios?salvo=sessoes', 303);
+    Astro.response.status = revokeError.code === '42501' ? 403 : 503;
+    error = 'Não foi possível revogar as sessões.';
+  } else if (!form || !member || typeof revision !== 'string' || !/^\d{1,10}$/.test(revision)) {
+    Astro.response.status = 400;
+    error = 'Selecione um cadastro válido.';
+  } else {
+    const roles = directory.roles.filter(({ code }) => form.has('role:' + code)).map(({ code }) => code);
+    const permissions: Record<string, boolean> = {};
+    for (const { code } of directory.permissions) {
+      const value = form.get('permission:' + code);
+      if (value === 'allow' || value === 'deny') permissions[code] = value === 'allow';
+    }
+    const { error: updateError } = await client.rpc('alpha_update_staff_access', {
+      subject: member.id,
+      expected_revision: Number(revision),
+      enabled: form.has('active'),
+      assigned_roles: roles,
+      overrides: permissions,
+    });
+    if (!updateError) return Astro.redirect('/painel/funcionarios?salvo=1', 303);
+    Astro.response.status = updateError.code === 'PT409' ? 409 : updateError.code === '42501' ? 403 : 503;
+    error = Astro.response.status === 409
+      ? 'O cadastro mudou desde que a página foi aberta. Confira as permissões e tente novamente.'
+      : 'Não foi possível salvar os acessos.';
+  }
+}
+---
+<StaffLayout title="Acessos da equipe">
+  <h1>Acessos da equipe</h1>
+  {error && <p class="staff-error" role="alert">{error}</p>}
+  {!error && Astro.url.searchParams.get('salvo') === '1' && <p class="staff-success" role="status">Acesso atualizado.</p>}
+  {!error && Astro.url.searchParams.get('salvo') === 'convite' && <p role="status">Convite solicitado. O cadastro começa inativo.</p>}
+  {!error && Astro.url.searchParams.get('salvo') === 'sessoes' && <p role="status">Sessões revogadas.</p>}
+  <a href="/painel/historico">Consultar histórico de acessos</a>
+  {directory && (
+    <form class="staff-card" action="/painel/funcionarios" method="post">
+      <h2>Cadastrar funcionário</h2>
+      <label>Nome <input name="name" required maxlength="120" autocomplete="off" /></label>
+      <label>E-mail <input name="email" type="email" required maxlength="254" autocomplete="off" /></label>
+      <button class="button-primary" name="action" value="invite">Enviar convite</button>
+    </form>
+  )}
+  {directory?.staff.length === 0 && <p>Nenhum funcionário cadastrado.</p>}
+  {directory?.staff.map((member) => (
+    <form class="staff-card" action="/painel/funcionarios" method="post">
+      <h2>{member.name}</h2>
+      <input type="hidden" name="member" value={member.id} />
+      <input type="hidden" name="revision" value={member.revision} />
+      <label><input type="checkbox" name="active" checked={member.active} /> Acesso ativo</label>
+      <fieldset>
+        <legend>Funções</legend>
+        {directory.roles.map(({ code, label }) => (
+          <label><input type="checkbox" name={'role:' + code} checked={member.roles.includes(code)} /> {label}</label>
+        ))}
+      </fieldset>
+      <fieldset>
+        <legend>Permissões individuais</legend>
+        {directory.permissions.map(({ code, label }) => (
+          <label>{label}
+            <select name={'permission:' + code}>
+              <option value="inherit" selected={member.permissions[code] === undefined}>Herdar das funções</option>
+              <option value="allow" selected={member.permissions[code] === true}>Permitir</option>
+              <option value="deny" selected={member.permissions[code] === false}>Bloquear</option>
+            </select>
+          </label>
+        ))}
+      </fieldset>
+      <div class="staff-actions">
+        <button class="button-primary">Salvar acesso</button>
+        <button class="button-secondary" name="action" value="revoke">Revogar sessões</button>
+      </div>
+    </form>
+  ))}
+</StaffLayout>

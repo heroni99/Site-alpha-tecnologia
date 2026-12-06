@@ -1,0 +1,34 @@
+---
+import '../styles/global.css';
+import '../styles/staff.css';
+const { title } = Astro.props as { title: string };
+const staff = Astro.locals.staff;
+---
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" href="/favicon.png" />
+    <title>{title} | Alpha Tecnologia</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Pular para o conteúdo</a>
+    <header class="staff-header">
+      <div class="container">
+        <a class="staff-brand" href={staff ? '/painel' : '/'}>Alpha <span>Tecnologia</span></a>
+        {staff && (
+          <nav aria-label="Área interna">
+            <a href="/painel">Painel</a>
+            {staff.owner && <a href="/painel/funcionarios">Acessos</a>}
+            <form action="/sair" method="post"><button class="button-secondary">Sair</button></form>
+          </nav>
+        )}
+      </div>
+    </header>
+    <main id="main-content" class="container staff-main" tabindex="-1">
+      <slot />
+    </main>
+  </body>
+</html>

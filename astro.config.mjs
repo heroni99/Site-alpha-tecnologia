@@ -21,7 +21,7 @@ const developmentCsp = {
 
 export default defineConfig({
   site,
-  integrations: site ? [sitemap(), developmentCsp] : [developmentCsp],
+  integrations: site ? [sitemap({ filter: (page) => !/^\/(?:login|sair|painel|acesso)(?:\/|$)/.test(new URL(page).pathname) }), developmentCsp] : [developmentCsp],
   markdown: { syntaxHighlight: false },
   security: {
     csp: {

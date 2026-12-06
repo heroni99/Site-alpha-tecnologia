@@ -4,6 +4,10 @@ Site institucional da Alpha Tecnologia, assistência técnica em Araçatuba, SP.
 
 **Estado atual:** página institucional com endereço, horário, telefone, WhatsApp, Instagram, Facebook, e-mail e resumo de avaliações informados pela empresa. As avaliações abrem diretamente o Google Maps, sem API ou credenciais. O Hero usa o símbolo da águia; as fotos reais estão no carrossel, nos destaques e em Localização. Logo pequena final e domínio oficial ainda não foram fornecidos. Nenhum deploy foi realizado.
 
+## Sistema de assistência
+
+A Fase 1 acrescenta a área interna com Astro e Supabase. Consulte [Fundação do sistema de assistência](docs/fase-1-fundacao.md) para arquitetura, homologação, administração de acessos, testes e recuperação.
+
 ## Princípios e stack
 
 Simples agora, preparado para crescer depois. As prioridades, nesta ordem, são segurança, performance, acessibilidade, responsividade, SEO, manutenção simples, aparência profissional e facilidade de evolução. Leia [AGENTS.md](AGENTS.md) integralmente antes de qualquer alteração.

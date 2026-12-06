@@ -1,0 +1,61 @@
+---
+export const prerender = false;
+import StaffLayout from '../../layouts/StaffLayout.astro';
+import { currentStaff } from '../../lib/server/staff';
+
+const client = Astro.locals.staffClient;
+if (!client) return new Response('Área interna indisponível.', { status: 503 });
+const { data: { user } } = await client.auth.getUser();
+if (!user) return Astro.redirect('/login', 303);
+const staff = await currentStaff(client);
+if (!staff.data?.owner) return new Response('Acesso não autorizado.', { status: staff.error ? 503 : 403 });
+const level = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+if (level.data?.currentLevel === 'aal2') return Astro.redirect('/painel', 303);
+
+const verified = user.factors?.find((factor) => factor.factor_type === 'totp' && factor.status === 'verified');
+let factorId = verified?.id;
+let secret: string | undefined;
+let feedback = '';
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData().catch(() => null);
+  if (form?.get('action') === 'enroll' && !verified) {
+    for (const factor of user.factors ?? []) {
+      if (factor.factor_type === 'totp' && factor.status === 'unverified') {
+        await client.auth.mfa.unenroll({ factorId: factor.id });
+      }
+    }
+    const { data } = await client.auth.mfa.enroll({ factorType: 'totp', issuer: 'Alpha Tecnologia' });
+    factorId = data?.id;
+    secret = data?.totp.secret;
+    if (!factorId) feedback = 'Não foi possível configurar o autenticador.';
+  } else {
+    const code = form?.get('code');
+    const submittedId = form?.get('factor');
+    if (typeof submittedId === 'string' && /^[a-f0-9-]{36}$/i.test(submittedId) &&
+      (!verified || verified.id === submittedId) && typeof code === 'string' && /^\d{6}$/.test(code)) {
+      const { error } = await client.auth.mfa.challengeAndVerify({ factorId: submittedId, code });
+      if (!error) return Astro.redirect('/painel', 303);
+      factorId = submittedId;
+    }
+    feedback = 'Código inválido. Confira o aplicativo autenticador e tente novamente.';
+  }
+}
+---
+<StaffLayout title="Verificação em duas etapas">
+  <h1>Verificação em duas etapas</h1>
+  {feedback && <p role="alert">{feedback}</p>}
+  {secret && <p>Adicione esta chave manualmente ao aplicativo autenticador <code>{secret}</code>.</p>}
+  {factorId && (
+    <form class="staff-card staff-login" method="post">
+      <input type="hidden" name="factor" value={factorId} />
+      <label>Código do autenticador <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required /></label>
+      <button class="button-primary">Verificar código</button>
+    </form>
+  )}
+  {!verified && (
+    <form class="staff-card staff-login" method="post">
+      <button class="button-secondary" name="action" value="enroll">Configurar autenticador</button>
+    </form>
+  )}
+  <form method="post" action="/sair"><button class="button-text">Sair</button></form>
+</StaffLayout>

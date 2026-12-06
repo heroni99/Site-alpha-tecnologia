@@ -1,0 +1,37 @@
+---
+export const prerender = false;
+import StaffLayout from '../../layouts/StaffLayout.astro';
+import { staffEmail, staffPasswordUrl, takeAuthAttempt } from '../../lib/server/staff-admin';
+
+const client = Astro.locals.staffClient;
+const redirectTo = staffPasswordUrl();
+let feedback = '';
+if (!client || !redirectTo) Astro.response.status = 503;
+else if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData().catch(() => null);
+  const email = staffEmail(form?.get('email'));
+  if (!email) {
+    Astro.response.status = 400;
+    feedback = 'Informe um e-mail válido.';
+  } else {
+    const allowed = await takeAuthAttempt('recovery', Astro.clientAddress);
+    if (allowed === null) Astro.response.status = 503;
+    else {
+      if (allowed) await client.auth.resetPasswordForEmail(email, { redirectTo });
+      feedback = 'Se houver uma conta para esse e-mail, você receberá as instruções.';
+    }
+  }
+}
+---
+<StaffLayout title="Recuperar senha">
+  <h1>Recuperar senha</h1>
+  {Astro.response.status === 503 && <p role="alert">Recuperação indisponível no momento.</p>}
+  {feedback && <p role="status">{feedback}</p>}
+  {Astro.response.status !== 503 && (
+    <form class="staff-card staff-login" method="post">
+      <label>E-mail <input name="email" type="email" autocomplete="username" required maxlength="254" /></label>
+      <button class="button-primary">Solicitar recuperação</button>
+    </form>
+  )}
+  <a href="/login">Voltar ao login</a>
+</StaffLayout>

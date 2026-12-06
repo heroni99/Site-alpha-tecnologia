@@ -1,0 +1,60 @@
+---
+export const prerender = false;
+import StaffLayout from '../../layouts/StaffLayout.astro';
+import { takeAuthAttempt } from '../../lib/server/staff-admin';
+
+const client = Astro.locals.staffClient;
+const post = Astro.request.method === 'POST';
+const form = post ? await Astro.request.formData().catch(() => null) : null;
+const token = post ? form?.get('token_hash') : Astro.url.searchParams.get('token_hash');
+const type = post ? form?.get('type') : Astro.url.searchParams.get('type');
+const valid = typeof token === 'string' && /^[a-zA-Z0-9_-]{20,256}$/.test(token) &&
+  (type === 'invite' || type === 'recovery');
+let feedback = '';
+
+if (!client) Astro.response.status = 503;
+else if (!valid) {
+  Astro.response.status = 400;
+  feedback = 'Link inválido. Solicite um novo e-mail.';
+} else if (post) {
+  const password = form?.get('password');
+  if (typeof password !== 'string' || password.length < 12 ||
+    new TextEncoder().encode(password).length > 72 || password !== form?.get('confirm')) {
+    Astro.response.status = 400;
+    feedback = 'Use pelo menos 12 caracteres, até 72 bytes, e confirme a mesma senha.';
+  } else {
+    const allowed = await takeAuthAttempt('password', Astro.clientAddress);
+    if (allowed !== true) {
+      Astro.response.status = allowed === null ? 503 : 429;
+      feedback = 'Tente novamente mais tarde.';
+    } else {
+      const { error } = await client.auth.verifyOtp({ token_hash: token, type });
+      if (error) {
+        Astro.response.status = 400;
+        feedback = 'Link inválido ou expirado. Solicite um novo e-mail.';
+      } else {
+        const result = await client.auth.updateUser({ password });
+        const signOut = await client.auth.signOut({ scope: 'global' });
+        if (!result.error && !signOut.error) return Astro.redirect('/login?senha=1', 303);
+        await client.auth.signOut({ scope: 'local' });
+        Astro.response.status = 400;
+        feedback = 'Não foi possível concluir com este link. Solicite uma nova recuperação.';
+      }
+    }
+  }
+}
+---
+<StaffLayout title="Definir senha">
+  <h1>Definir senha</h1>
+  {feedback && <p role="alert">{feedback}</p>}
+  {client && valid && (
+    <form class="staff-card staff-login" action="/acesso/senha" method="post">
+      <input type="hidden" name="token_hash" value={token} />
+      <input type="hidden" name="type" value={type} />
+      <label>Nova senha <input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="72" /></label>
+      <label>Confirme a senha <input name="confirm" type="password" autocomplete="new-password" required minlength="12" maxlength="72" /></label>
+      <button class="button-primary">Salvar senha</button>
+    </form>
+  )}
+  <a href="/acesso/recuperar">Solicitar recuperação</a>
+</StaffLayout>

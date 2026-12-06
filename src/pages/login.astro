@@ -1,0 +1,64 @@
+---
+export const prerender = false;
+import StaffLayout from '../layouts/StaffLayout.astro';
+import { currentStaff } from '../lib/server/staff';
+import { staffEmail, takeAuthAttempt } from '../lib/server/staff-admin';
+
+const client = Astro.locals.staffClient;
+let message = '';
+if (!client) {
+  Astro.response.status = 503;
+  message = 'A área interna está indisponível no momento.';
+} else if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData().catch(() => null);
+  const email = staffEmail(form?.get('email'));
+  const password = form?.get('password');
+
+  if (!email ||
+      typeof password !== 'string' || !password || password.length > 256) {
+    Astro.response.status = 400;
+    message = 'Confira o e-mail e a senha.';
+  } else {
+    const ipAllowed = await takeAuthAttempt('login_ip', Astro.clientAddress);
+    const accountAllowed = ipAllowed === true ? await takeAuthAttempt('login_account', email) : ipAllowed;
+    if (accountAllowed !== true) {
+      Astro.response.status = accountAllowed === null ? 503 : 429;
+      message = accountAllowed === null
+        ? 'A área interna está indisponível no momento.'
+        : 'Muitas tentativas. Aguarde e tente novamente.';
+    } else {
+      const { error } = await client.auth.signInWithPassword({ email, password });
+      if (!error) {
+        const staff = await currentStaff(client);
+        if (staff.data) return Astro.redirect('/painel', 303);
+        await client.auth.signOut({ scope: 'local' });
+        Astro.response.status = staff.error ? 503 : 403;
+        message = staff.error ? 'A área interna está indisponível no momento.' : 'O acesso não pôde ser autorizado.';
+      } else {
+        Astro.response.status = error.status === 429 ? 429 : (error.status === 0 || (error.status ?? 0) >= 500 ? 503 : 403);
+        message = Astro.response.status === 429
+          ? 'Muitas tentativas. Aguarde e tente novamente.'
+          : Astro.response.status === 503
+            ? 'A área interna está indisponível no momento.'
+            : 'O acesso não pôde ser autorizado.';
+      }
+    }
+  }
+}
+---
+<StaffLayout title="Acesso interno">
+  <h1>Acesso interno</h1>
+  {message && <p class="staff-error" role="alert">{message}</p>}
+  {client && (
+    <form class="staff-card staff-login" action="/login" method="post">
+      <label>E-mail <input type="email" name="email" autocomplete="username" required maxlength="254" /></label>
+      <label>Senha <input type="password" name="password" autocomplete="current-password" required maxlength="256" /></label>
+      <button class="button-primary">Entrar</button>
+    </form>
+  )}
+  {Astro.url.searchParams.get('senha') === '1' && <p role="status">Senha definida. Entre para continuar.</p>}
+  <div class="staff-actions">
+    <a class="button-text" href="/acesso/recuperar">Esqueci minha senha</a>
+    <a class="button-text" href="/">Voltar ao site</a>
+  </div>
+</StaffLayout>

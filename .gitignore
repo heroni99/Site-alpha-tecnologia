@@ -11,3 +11,6 @@ dist/
 
 # Instalador local, sem uso no site
 src/assets/icons/Git-2.55.0.5-64-bit.exe
+
+# Metadados locais da CLI do Supabase
+supabase/.temp/

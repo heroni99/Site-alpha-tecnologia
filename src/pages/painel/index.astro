@@ -1,0 +1,16 @@
+---
+export const prerender = false;
+import StaffLayout from '../../layouts/StaffLayout.astro';
+const staff = Astro.locals.staff!;
+---
+<StaffLayout title="Painel interno">
+  <h1>Painel interno</h1>
+  <p>Olá, {staff.display_name}.</p>
+  {staff.owner && (
+    <section class="staff-card">
+      <h2>Acessos da equipe</h2>
+      <p>Gerencie funções, permissões individuais e desligamentos.</p>
+      <a class="button-text" href="/painel/funcionarios">Gerenciar acessos</a>
+    </section>
+  )}
+</StaffLayout>
