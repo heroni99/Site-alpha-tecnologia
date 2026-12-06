@@ -1,0 +1,44 @@
+---
+export const prerender = false;
+import StaffLayout from '../../../layouts/StaffLayout.astro';
+import { orderIdentifier } from '../../../lib/server/order-photos';
+const target = Astro.url.searchParams.get('os');
+if (!target || !orderIdentifier.test(target)) return new Response('Ordem não encontrada.',{status:404});
+const client = Astro.locals.staffClient!;
+const { data: options } = await client.rpc('alpha_pickup_options',{target});
+if (!options) return new Response('Retirada indisponível.',{status:403});
+let message = '';
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData().catch(() => null);
+  const recipient = form?.get('recipient');
+  const expected = form?.get('revision');
+  if (typeof recipient!=='string' || typeof expected!=='string' || !/^\d{1,9}$/.test(expected) ||
+      form?.get('verified')!=='on' || !/^(?:customer|authorized:.+)$/.test(recipient)) {
+    Astro.response.status=400;
+    message='Selecione o destinatário e confirme a identidade.';
+  } else {
+    const result = await client.rpc('alpha_record_pickup',{
+      target,expected:Number(expected),recipient_type:recipient==='customer' ? 'customer' : 'authorized',
+      recipient_name:recipient==='customer' ? '' : recipient.slice('authorized:'.length),verified:true,
+    });
+    if (!result.error) return Astro.redirect('/painel/ordens/' + target,303);
+    Astro.response.status=result.error.code==='PT409' ? 409 : result.error.code==='42501' ? 403 : 400;
+    message='Não foi possível registrar. Confirme o estado da ordem e a autorização do destinatário.';
+  }
+}
+---
+<StaffLayout title="Registrar retirada">
+  <a href={'/painel/ordens/' + target}>Voltar à ordem</a>
+  <h1>Registrar retirada</h1>
+  {message && <p role="alert">{message}</p>}
+  <form class="staff-card" method="post">
+    <input type="hidden" name="revision" value={options.revision} />
+    <label>Pessoa que retirou <select name="recipient" required>
+      <option value="">Selecione</option>
+      <option value="customer">{options.customer} · Cliente</option>
+      {options.authorized.map(person => <option value={'authorized:' + person}>{person} · Autorizado</option>)}
+    </select></label>
+    <label><input name="verified" type="checkbox" required /> Conferi a identidade da pessoa presente</label>
+    <button class="button-primary">Confirmar entrega</button>
+  </form>
+</StaffLayout>

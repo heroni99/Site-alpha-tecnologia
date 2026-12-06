@@ -104,6 +104,8 @@ export type StaffDatabase = {
         Args: { customer: string };
         Returns: { categories: { code: string; label: string }[]; devices: { id: string; brand: string; model: string }[] };
       };
+      alpha_pickup_options: { Args: { target: string }; Returns: { revision: number; customer: string; authorized: string[] } };
+      alpha_record_pickup: { Args: { target: string; expected: number; recipient_type: string; recipient_name: string; verified: boolean }; Returns: undefined };
       alpha_reception_numbering: { Args: Record<never, never>; Returns: { prefix: string; include_year: boolean; padding: number; revision: number } };
       alpha_update_reception_numbering: { Args: { expected: number; new_prefix: string; show_year: boolean; minimum_digits: number }; Returns: undefined };
       alpha_reception_fields: { Args: Record<never, never>; Returns: {

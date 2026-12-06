@@ -10,7 +10,7 @@ if (!profile) return new Response('Cliente indisponível.',{status:error?.code =
 const labels = {
   cpf:'CPF', cnpj:'CNPJ', email:'E-mail', address:'Endereço', city:'Cidade', cep:'CEP',
   company:'Empresa', source:'Origem do atendimento', contact_preference:'Preferências de comunicação',
-  authorized_pickup:'Pessoas autorizadas a retirar', notes:'Observações internas',
+  authorized_pickup:'Pessoas autorizadas a retirar (um nome completo por linha)', notes:'Observações internas',
 };
 let message = '';
 if (Astro.request.method === 'POST') {
