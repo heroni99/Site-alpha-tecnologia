@@ -1,0 +1,39 @@
+---
+export const prerender = false;
+import StaffLayout from '../../layouts/StaffLayout.astro';
+if (!Astro.locals.staff?.owner) return new Response('Acesso não autorizado.',{status:403});
+const client = Astro.locals.staffClient!;
+const {data: config} = await client.rpc('alpha_reception_numbering');
+if (!config) return new Response('Configuração indisponível.',{status:503});
+let message = '';
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData().catch(() => null);
+  const prefix = String(form?.get('prefix') ?? '').trim().toUpperCase();
+  const expected = String(form?.get('revision') ?? '');
+  const digits = String(form?.get('digits') ?? '');
+  if (!/^[A-Z][A-Z0-9]{1,11}$/.test(prefix) || !/^\d{1,9}$/.test(expected) || !/^(?:[4-9]|10)$/.test(digits)) {
+    Astro.response.status=400;
+    message='Confira o prefixo e a quantidade de dígitos.';
+  } else {
+    const {error} = await client.rpc('alpha_update_reception_numbering',{
+      expected:Number(expected),new_prefix:prefix,show_year:form?.has('year') ?? false,minimum_digits:Number(digits),
+    });
+    if (!error) return Astro.redirect('/painel/numeracao?salvo=1',303);
+    Astro.response.status=error.code==='PT409' ? 409 : 503;
+    message=error.code==='PT409' ? 'A numeração mudou. Confira a configuração atual.' : 'Não foi possível salvar.';
+  }
+}
+---
+<StaffLayout title="Numeração das ordens">
+  <h1>Numeração das ordens</h1>
+  <p>As novas ordens usam o formato configurado. Os números emitidos permanecem no histórico.</p>
+  {message && <p role="alert">{message}</p>}
+  {!message && Astro.url.searchParams.get('salvo')==='1' && <p role="status">Numeração atualizada.</p>}
+  <form class="staff-card" method="post" action="/painel/numeracao">
+    <input type="hidden" name="revision" value={config.revision} />
+    <label>Prefixo <input name="prefix" minlength="2" maxlength="12" value={config.prefix} required /></label>
+    <label>Dígitos mínimos <input name="digits" type="number" min="4" max="10" step="1" value={config.padding} required /></label>
+    <label><input name="year" type="checkbox" checked={config.include_year} /> Incluir o ano</label>
+    <button class="button-primary">Salvar formato</button>
+  </form>
+</StaffLayout>

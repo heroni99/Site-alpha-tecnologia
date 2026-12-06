@@ -29,4 +29,5 @@ A OS vincula os módulos. O cadastro inicial exige nome e WhatsApp, sem importa�
 - Lista e Kanban pesquisam no servidor antes de limitar a resposta. Os filtros combinam status, prioridade e atraso. A validação SQL confirmou filtros combinados e isolamento por atribuição.
 - Proprietários podem criar categorias e campos técnicos de texto ou número. O recebimento mostra os campos da categoria e preserva os dados dos equipamentos se um campo for desativado.
 - Fichas de clientes permitem dados complementares, histórico, pessoas autorizadas a retirar e arquivamento protegido. O arquivo mantém o histórico e bloqueia o arquivamento enquanto houver OS abertas.
+- A numeração permite editar prefixo, ano e tamanho mínimo; a sequência permanece única e os números antigos ficam preservados.
 - Domínio Resend verificado, proteção contra senhas vazadas, alerta de `tar` e condições de uso comercial da hospedagem seguem pendentes para produção.
