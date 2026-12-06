@@ -2,10 +2,12 @@
 export const prerender = false;
 import StaffLayout from '../../layouts/StaffLayout.astro';
 const staff = Astro.locals.staff!;
+const { error: customersError } = await Astro.locals.staffClient!.rpc('alpha_find_customers', { search_text: '' });
 ---
 <StaffLayout title="Painel interno">
   <h1>Painel interno</h1>
   <p>Olá, {staff.display_name}.</p>
+  {!customersError && <a class="button-text" href="/painel/clientes">Clientes</a>}
   {staff.owner && (
     <section class="staff-card">
       <h2>Acessos da equipe</h2>

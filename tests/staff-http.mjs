@@ -53,6 +53,8 @@ globalThis.fetch = async (input, init) => {
       return Response.json(user);
     case '/rest/v1/rpc/alpha_current_staff':
       return Response.json(active ? [{ display_name: 'Pessoa de teste', owner }] : []);
+    case '/rest/v1/rpc/alpha_find_customers':
+      return Response.json([]);
     case '/rest/v1/rpc/alpha_staff_directory':
       return Response.json({ staff: [], roles: [], permissions: [] });
     case '/auth/v1/logout':

@@ -58,6 +58,8 @@ export type StaffDatabase = {
       alpha_revoke_staff_sessions: { Args: { subject: string }; Returns: undefined };
       alpha_take_auth_attempt: { Args: { operation: string; fingerprint: string }; Returns: boolean };
       alpha_staff_history: { Args: Record<never, never>; Returns: StaffEvent[] };
+      alpha_find_customers: { Args: { search_text: string }; Returns: { id: string; display_name: string; whatsapp: string }[] };
+      alpha_create_customer: { Args: { customer_name: string; phone: string }; Returns: string };
       alpha_current_staff: { Args: Record<never, never>; Returns: StaffMember[] };
       alpha_staff_directory: { Args: Record<never, never>; Returns: StaffDirectory };
       alpha_update_staff_access: {

@@ -1,0 +1,23 @@
+# Plano mestre da Alpha Tecnologia
+
+A autorização vigente abrange o Bloco 2, em ordem. O institucional, a autenticação da Fase 1 e a homologação separada são a base. Cada fase exige testes reais, regressão e commit próprio. A publicação e o Bloco 3 exigem autorização.
+
+| Fase | Resultado esperado |
+| --- | --- |
+| 2 | Clientes, equipamentos, recebimento, checklist configurável, fotos privadas, OS, comprovantes, status, atribuição, histórico e dashboard |
+| 3 | Diagnósticos, modelos técnicos, catálogo interno, motor visual de regras, simulação, regras com vigência, orçamento imutável por versão, PDF e permissões |
+| 4 | Consulta por link, QR Code e número mais código, documentos autorizados e aceite de versões com expiração e revogação |
+| 5 | Fornecedores, compras, cotações, peças e estoque |
+| 6 | Pagamentos, estornos, caixa, entrega e garantias |
+| 7 | Indicadores rastreáveis e gestão |
+| 8 | WhatsApp manual, CRM, mensagens e automações |
+| 9 | Catálogo público e administração do conteúdo |
+| 10 | Homologação geral, documentação operacional, treinamento e preparação da publicação |
+
+A OS vincula os módulos. O cadastro inicial exige nome e WhatsApp, sem importação. Equipamentos têm identidade própria e podem retornar em novas OS. Status usam códigos estáveis e nomes configuráveis. Checklists, termos e regras de preço exigem versões históricas. A política de preços deve distinguir margem e markup, resolver conflitos de forma determinística e preservar os componentes congelados de cada orçamento. Os testes devem cobrir R$ 200,00 e R$ 200,01 na regra de telas Android. Serviços históricos e preços ausentes aguardam a tabela da empresa. Prazo de orçamento e acesso do cliente partem de valores configuráveis. Arquivos e diagnósticos internos são privados.
+
+## Andamento
+
+- Fundação preservada no commit `2dcebc7`. A varredura por formatos conhecidos de chaves no índice, no histórico Git acessível e nas cópias locais encontrou a chave ativa apenas no arquivo de ambiente ignorado. A chave divulgada anteriormente foi rejeitada com HTTP 401 na homologação.
+- Fase 2 iniciada pelo cadastro rápido e pela pesquisa de clientes. Os demais critérios da fase seguem pendentes até implementação e testes.
+- Domínio Resend verificado, proteção contra senhas vazadas, alerta de `tar` e condições de uso comercial da hospedagem seguem pendentes para produção.
