@@ -58,6 +58,14 @@ export type StaffDatabase = {
       alpha_revoke_staff_sessions: { Args: { subject: string }; Returns: undefined };
       alpha_take_auth_attempt: { Args: { operation: string; fingerprint: string }; Returns: boolean };
       alpha_staff_history: { Args: Record<never, never>; Returns: StaffEvent[] };
+      alpha_order_board: {
+        Args: { search_text: string; filter_status: string; filter_priority: string; only_overdue: boolean };
+        Returns: {
+          rows: { id: string; number: string; customer_name: string; equipment: string; status: string;
+            status_label: string; color: string; sort_order: number; overdue: boolean | null }[];
+          statuses: { code: string; label: string }[];
+        };
+      };
       alpha_order_overview: { Args: Record<never, never>; Returns: {
         open: number; late: number; today: number; statuses: { code: string; label: string; color: string; sort_order: number; total: number }[];
       } };

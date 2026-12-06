@@ -2,37 +2,60 @@
 export const prerender = false;
 import StaffLayout from '../../../layouts/StaffLayout.astro';
 const client = Astro.locals.staffClient!;
-const search = (Astro.url.searchParams.get('q') ?? '').slice(0, 120);
-const { data: orders, error } = await client.rpc('alpha_find_orders', { search_text: search, order_id: null });
+const query = Astro.url.searchParams;
+const search = (query.get('q') ?? '').slice(0, 120);
+const filterStatus = (query.get('status') ?? '').slice(0,40);
+const priority = (query.get('priority') ?? '').slice(0,10);
+const onlyOverdue = query.get('late') === '1';
+const { data, error } = await client.rpc('alpha_order_board', {
+  search_text: search, filter_status: filterStatus, filter_priority: priority, only_overdue: onlyOverdue,
+});
 if (error) Astro.response.status = 503;
-const board = Astro.url.searchParams.get('view') === 'kanban';
-const columns = Map.groupBy(orders ?? [], order => order.status_label);
+const orders = data?.rows ?? [];
+const board = query.get('view') === 'kanban';
+const columns = Map.groupBy(orders, order => order.status);
+const groups = [...columns.values()].sort((a,b) => a[0].sort_order-b[0].sort_order);
+const viewQuery = new URLSearchParams(query);
+viewQuery.set('view',board ? 'list' : 'kanban');
 ---
 <StaffLayout title="Ordens de serviço">
   <h1>Ordens de serviço</h1>
   <div class="staff-actions">
     <a href="/painel/clientes">Selecionar cliente para recebimento</a>
-    <a href={'/painel/ordens?' + new URLSearchParams({ q: search, view: board ? 'list' : 'kanban' })}>{board ? 'Ver lista' : 'Ver Kanban'}</a>
+    <a href={'/painel/ordens?' + viewQuery}>{board ? 'Ver lista' : 'Ver Kanban'}</a>
   </div>
   <form class="staff-card" method="get">
     <input type="hidden" name="view" value={board ? 'kanban' : 'list'} />
     <label>Buscar por OS, cliente ou equipamento <input name="q" type="search" value={search} maxlength="120" /></label>
+    <label>Status <select name="status"><option value="">Todos</option>
+      {data?.statuses.map(s => <option value={s.code} selected={s.code===filterStatus}>{s.label}</option>)}
+    </select></label>
+    <label>Prioridade <select name="priority">
+      <option value="">Todas</option><option value="normal" selected={priority==='normal'}>Normal</option>
+      <option value="high" selected={priority==='high'}>Alta</option>
+    </select></label>
+    <label><input type="checkbox" name="late" value="1" checked={onlyOverdue} /> Apenas com prazo vencido</label>
     <button class="button-secondary">Buscar</button>
   </form>
   {error && <p role="alert">Não foi possível consultar as ordens.</p>}
-  {!error && orders?.length === 0 && <p>Nenhuma ordem encontrada.</p>}
+  {!error && orders.length === 0 && <p>Nenhuma ordem encontrada.</p>}
   {board ? (
     <div class="order-board">
-      {[...columns].map(([status, items]) => (
-        <section class="staff-card"><h2>{status}</h2><ul>{items.map(o => (
-          <li><a href={'/painel/ordens/' + o.id}>{o.number}</a> · {o.customer_name} · {o.equipment}</li>
+      {groups.map(items => (
+        <section class="staff-card status-column" data-color={items[0].color}><h2>{items[0].status_label}</h2><ul>{items.map(o => (
+          <li><a href={'/painel/ordens/' + o.id}>{o.number}</a> · {o.customer_name} · {o.equipment}{o.overdue && ' · Prazo vencido'}</li>
         ))}</ul></section>
       ))}
     </div>
-  ) : <ul>{orders?.map(o => (
-    <li><a href={'/painel/ordens/' + o.id}>{o.number}</a> · {o.customer_name} · {o.equipment} · {o.status_label}</li>
+  ) : <ul>{orders.map(o => (
+    <li><a href={'/painel/ordens/' + o.id}>{o.number}</a> · {o.customer_name} · {o.equipment} · {o.status_label}{o.overdue && ' · Prazo vencido'}</li>
   ))}</ul>}
 </StaffLayout>
 <style>
   .order-board { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,18rem),1fr)); gap: 1rem; }
+  .status-column { border-top: solid 3px var(--color-border); }
+  [data-color="blue"] { border-top-color: #6dafff; }
+  [data-color="amber"] { border-top-color: #ffa640; }
+  [data-color="green"] { border-top-color: #43ba84; }
+  [data-color="red"] { border-top-color: #ef7676; }
 </style>
