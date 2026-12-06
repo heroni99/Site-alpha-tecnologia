@@ -58,6 +58,12 @@ export type StaffDatabase = {
       alpha_revoke_staff_sessions: { Args: { subject: string }; Returns: undefined };
       alpha_take_auth_attempt: { Args: { operation: string; fingerprint: string }; Returns: boolean };
       alpha_staff_history: { Args: Record<never, never>; Returns: StaffEvent[] };
+      alpha_order_checklist: { Args: { target: string }; Returns: {
+        items: string[]; responses: Record<string,string>; version: number; revision: number; editable: boolean;
+      } };
+      alpha_save_order_checklist: { Args: { target: string; expected: number; values_by_item: Record<string,string> }; Returns: undefined };
+      alpha_checklist_catalog: { Args: Record<never, never>; Returns: { code: string; label: string; version: number; items: string[] }[] };
+      alpha_publish_checklist: { Args: { target: string; expected: number; items: string[] }; Returns: undefined };
       alpha_order_operations: {
         Args: { target: string };
         Returns: {

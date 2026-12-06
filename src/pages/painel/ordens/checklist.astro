@@ -1,0 +1,41 @@
+---
+export const prerender = false;
+import StaffLayout from '../../../layouts/StaffLayout.astro';
+const target = Astro.url.searchParams.get('os');
+if (!target || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(target)) return new Response('Ordem não encontrada.',{status:404});
+const client = Astro.locals.staffClient!;
+const {data: checklist,error:readError} = await client.rpc('alpha_order_checklist',{target});
+if (!checklist) return new Response(readError?.code === '42501' ? 'Ordem não encontrada.' : 'Checklist indisponível.',{status:readError?.code === '42501' ? 404 : 503});
+const choices = [
+  {value:'untested',label:'Não testado'}, {value:'ok',label:'Funcionando'},
+  {value:'fault',label:'Com defeito'}, {value:'na',label:'Não aplicável'},
+];
+let message = '';
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData().catch(() => null);
+  const expected = form?.get('revision');
+  if (!form || typeof expected !== 'string' || !/^\d{1,9}$/.test(expected)) {
+    Astro.response.status = 400;
+    message = 'Solicitação inválida.';
+  } else {
+    const values = Object.fromEntries(checklist.items.map((item, i) => [item,String(form.get('item-' + i) ?? '')]));
+    const {error} = await client.rpc('alpha_save_order_checklist',{target,expected:Number(expected),values_by_item:values});
+    if (!error) return Astro.redirect('/painel/ordens/' + target,303);
+    Astro.response.status = error.code === 'PT409' ? 409 : error.code === '42501' ? 403 : 400;
+    message = error.code === 'PT409' ? 'A OS foi atualizada. Confira o checklist atual.' : 'Não foi possível salvar o checklist.';
+  }
+}
+---
+<StaffLayout title="Checklist de equipamento">
+  <a href={'/painel/ordens/' + target}>Voltar à ordem</a>
+  <h1>Checklist de equipamento</h1>
+  <p>Versão {checklist.version}. Mantenha como não testado o item que ainda não foi verificado.</p>
+  {message && <p role="alert">{message}</p>}
+  <form class="staff-card" method="post">
+    <input type="hidden" name="revision" value={checklist.revision} />
+    {checklist.items.map((item,i) => <label>{item}<select name={'item-' + i} disabled={!checklist.editable}>
+      {choices.map(c => <option value={c.value} selected={(checklist.responses[item] ?? 'untested') === c.value}>{c.label}</option>)}
+    </select></label>)}
+    {checklist.editable && <button class="button-primary">Salvar checklist</button>}
+  </form>
+</StaffLayout>

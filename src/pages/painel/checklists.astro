@@ -1,0 +1,41 @@
+---
+export const prerender = false;
+import StaffLayout from '../../layouts/StaffLayout.astro';
+if (!Astro.locals.staff?.owner) return new Response('Acesso não autorizado.', {status:403});
+const client = Astro.locals.staffClient!;
+const {data: templates} = await client.rpc('alpha_checklist_catalog');
+if (!templates) return new Response('Configuração indisponível.', {status:503});
+let message = '';
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData().catch(() => null);
+  const target = form?.get('category');
+  const version = form?.get('version');
+  const source = form?.get('items');
+  if (typeof target !== 'string' || typeof version !== 'string' || !/^\d{1,9}$/.test(version) ||
+      typeof source !== 'string' || source.length > 4200) {
+    Astro.response.status = 400;
+    message = 'Confira a categoria e os itens.';
+  } else {
+    const items = source.split(/\r?\n/).map(item => item.trim()).filter(Boolean);
+    const {error} = await client.rpc('alpha_publish_checklist', {target, expected:Number(version), items});
+    if (!error) return Astro.redirect('/painel/checklists?salvo=1',303);
+    Astro.response.status = error.code === 'PT409' ? 409 : error.code === '42501' ? 403 : 400;
+    message = error.code === 'PT409' ? 'Já existe uma versão mais recente. Confira os itens atuais.' : 'Use entre 1 e 40 itens distintos, com 2 a 100 caracteres por item.';
+  }
+}
+---
+<StaffLayout title="Configuração de checklists">
+  <h1>Configuração de checklists</h1>
+  <p>Digite um item por linha. A nova versão será usada nas próximas ordens da categoria.</p>
+  {message && <p role="alert">{message}</p>}
+  {!message && Astro.url.searchParams.get('salvo') === '1' && <p role="status">Versão publicada.</p>}
+  {templates.map(t => (
+    <form class="staff-card" method="post" action="/painel/checklists">
+      <h2>{t.label}</h2>
+      <input type="hidden" name="category" value={t.code} />
+      <input type="hidden" name="version" value={t.version} />
+      <label>Itens da versão {t.version}<textarea name="items" rows="8" maxlength="4200" required>{t.items.join('\n')}</textarea></label>
+      <button class="button-primary">Publicar nova versão</button>
+    </form>
+  ))}
+</StaffLayout>
