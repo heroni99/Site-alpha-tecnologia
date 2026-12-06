@@ -1,0 +1,65 @@
+---
+export const prerender = false;
+import { randomUUID } from 'node:crypto';
+import StaffLayout from '../../../layouts/StaffLayout.astro';
+import { staffAdmin } from '../../../lib/server/staff-admin';
+import { orderPhotoBucket, orderIdentifier, orderPhotoLimit, orderPhotoMime } from '../../../lib/server/order-photos';
+
+const target = Astro.url.searchParams.get('os');
+if (!target || !orderIdentifier.test(target)) return new Response('Ordem não encontrada.',{status:404});
+const client = Astro.locals.staffClient!;
+const {data: evidence,error: readError} = await client.rpc('alpha_order_photos',{target});
+if (!evidence) return new Response('Fotografias indisponíveis.',{status:readError?.code === '42501' ? 404 : 503});
+let feedback = '';
+const photoPage = '/painel/ordens/fotos?os=' + target;
+if (Astro.request.method === 'POST') {
+  const admin = staffAdmin();
+  const length = Number(Astro.request.headers.get('content-length'));
+  if (!evidence.can_add || !admin) {
+    Astro.response.status = admin ? 403 : 503;
+    feedback = 'Envio indisponível.';
+  } else if (!length || length > orderPhotoLimit + 16384) {
+    Astro.response.status = 413;
+    feedback = 'Envie uma fotografia de até 3 MB.';
+  } else {
+    const form = await Astro.request.formData().catch(() => null);
+    const photo = form?.get('photo');
+    const description = form?.get('description');
+    const bytes = photo instanceof File && photo.size > 0 && photo.size <= orderPhotoLimit
+      ? new Uint8Array(await photo.arrayBuffer()) : null;
+    const mime = bytes ? orderPhotoMime(bytes) : null;
+    if (!bytes || !mime || typeof description !== 'string' || description.length > 200) {
+      Astro.response.status = 400;
+      feedback = 'Escolha um arquivo JPEG, PNG ou WebP de até 3 MB e confira a descrição.';
+    } else {
+      const id = randomUUID();
+      const path = target + '/' + id;
+      const bucket = admin.storage.from(orderPhotoBucket);
+      const uploaded = await bucket.upload(path,bytes,{contentType:mime,upsert:false});
+      if (!uploaded.error) {
+        const registered = await client.rpc('alpha_register_order_photo',{target,photo:id,mime,description});
+        if (!registered.error) return Astro.redirect(photoPage,303);
+        if (['42501','P0002','23514'].includes(registered.error.code)) await bucket.remove([path]);
+      }
+      Astro.response.status = 503;
+      feedback = 'Não foi possível confirmar o envio. Confira as fotos na ordem antes de repetir.';
+    }
+  }
+}
+---
+<StaffLayout title="Fotografias da ordem">
+  <a href={'/painel/ordens/' + target}>Voltar à ordem</a>
+  <h1>Fotografias da ordem</h1>
+  {feedback && <p role="alert">{feedback}</p>}
+  {evidence.can_add && <form class="staff-card" enctype="multipart/form-data" method="post">
+    <label>Fotografia de até 3 MB <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required /></label>
+    <label>Descrição <input name="description" maxlength="200" /></label>
+    <button class="button-primary">Anexar foto privada</button>
+  </form>}
+  {evidence.photos.length === 0 && <p>Nenhuma fotografia anexada.</p>}
+  {evidence.photos.map(photo => {
+    const url = '/painel/ordens/imagem?' + new URLSearchParams({os:target,foto:photo.id});
+    return <figure class="staff-card"><a href={url}><img src={url} loading="lazy" alt={photo.caption || 'Evidência fotográfica da ordem'} /></a>
+      {photo.caption && <figcaption>{photo.caption}</figcaption>}</figure>;
+  })}
+</StaffLayout>

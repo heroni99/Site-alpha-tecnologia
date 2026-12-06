@@ -10,7 +10,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
     if (context.request.method === 'POST') {
       const contentType = context.request.headers.get('content-type')?.split(';')[0];
       if (context.request.headers.get('origin') !== context.url.origin ||
-          contentType !== 'application/x-www-form-urlencoded') {
+          (contentType !== 'application/x-www-form-urlencoded' &&
+           !(path === '/painel/ordens/fotos' && contentType === 'multipart/form-data'))) {
         return new Response('Solicitação inválida.', { status: 403 });
       }
     }
