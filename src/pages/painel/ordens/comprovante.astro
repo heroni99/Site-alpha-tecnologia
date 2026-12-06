@@ -1,0 +1,51 @@
+---
+export const prerender = false;
+import StaffLayout from '../../../layouts/StaffLayout.astro';
+import { orderIdentifier } from '../../../lib/server/order-photos';
+const target = Astro.url.searchParams.get('os');
+if (!target || !orderIdentifier.test(target)) return new Response('Ordem não encontrada.',{status:404});
+const issue = Astro.request.method === 'POST';
+const {data,error} = await Astro.locals.staffClient!.rpc('alpha_order_receipt',{target,issue_document:issue});
+if (!data) return new Response('Comprovante indisponível.',{status:error?.code === '42501' ? 403 : 503});
+if (issue && data.document) return Astro.redirect('/painel/ordens/comprovante?os=' + target,303);
+const doc = data.document;
+const label: Record<string,string> = {ok:'Funcionando',fault:'Com defeito',untested:'Não testado',na:'Não aplicável'};
+const date = new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
+---
+<StaffLayout title="Comprovante de recebimento">
+  <a class="print-hidden" href={'/painel/ordens/' + target}>Voltar à ordem</a>
+  <h1>Comprovante de recebimento</h1>
+  {doc ? (
+    <article class="receipt">
+      <h2>{doc.number}</h2>
+      <dl>
+        <dt>Cliente</dt><dd>{doc.customer}</dd>
+        <dt>Equipamento</dt><dd>{doc.equipment}</dd>
+        <dt>Recebimento</dt><dd>{date.format(new Date(doc.received_at))} · {doc.receiver}</dd>
+        <dt>Emissão</dt><dd>{data.issued_at && date.format(new Date(data.issued_at))}</dd>
+        <dt>Defeito relatado</dt><dd>{doc.issue}</dd>
+        <dt>Acessórios</dt><dd>{doc.accessories || 'Sem registro'}</dd>
+        <dt>Condições físicas</dt><dd>{doc.condition || 'Sem registro'}</dd>
+      </dl>
+      <h2>Checklist</h2>
+      <ul>{doc.checklist.map(item => <li>{item.item} · {label[item.result] ?? 'Não testado'}</li>)}</ul>
+      <p class="print-hidden">Use o comando Imprimir do navegador para imprimir ou salvar em PDF.</p>
+    </article>
+  ) : (
+    <>
+      <p>O comprovante registra os dados e as condições do equipamento na primeira emissão.</p>
+      {data.can_issue && <form class="staff-card" method="post"><button class="button-primary">Emitir comprovante</button></form>}
+    </>
+  )}
+</StaffLayout>
+<style>
+  .receipt { max-width: 48rem; }
+  dt { font-weight: bold; margin-top: .7rem; }
+  dd { margin: .15rem 0; }
+  @media print {
+    :global(body) { background: #fff !important; color: #000 !important; }
+    :global(.staff-header nav), :global(.skip-link), .print-hidden { display: none !important; }
+    :global(.staff-header) { background: #fff !important; color: #000 !important; }
+    .receipt { max-width: none; }
+  }
+</style>
