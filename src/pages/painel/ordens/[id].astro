@@ -1,0 +1,28 @@
+---
+export const prerender = false;
+import StaffLayout from '../../../layouts/StaffLayout.astro';
+const id = Astro.params.id;
+if (!id || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) return new Response('Ordem não encontrada.', { status: 404 });
+const { data, error } = await Astro.locals.staffClient!.rpc('alpha_find_orders', { search_text: '', order_id: id });
+const order = data?.[0];
+if (!order) return new Response(error ? 'Consulta indisponível.' : 'Ordem não encontrada.', { status: error ? 503 : 404 });
+const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
+---
+<StaffLayout title={order.number}>
+  <a href="/painel/ordens">Ordens de serviço</a>
+  <h1>{order.number}</h1>
+  <section class="staff-card">
+    <h2>Recebimento</h2>
+    <dl>
+      <dt>Entrada</dt><dd>{date.format(new Date(order.received_at))}</dd>
+      <dt>Cliente</dt><dd>{order.customer_name}</dd>
+      <dt>Equipamento</dt><dd>{order.equipment}</dd>
+      <dt>Status</dt><dd>{order.status_label}</dd>
+      <dt>Prioridade</dt><dd>{order.priority === 'high' ? 'Alta' : 'Normal'}</dd>
+      <dt>Prazo</dt><dd>{order.due_on?.split('-').reverse().join('/') ?? 'Sem prazo informado'}</dd>
+      <dt>Defeito relatado</dt><dd>{order.issue}</dd>
+      <dt>Acessórios entregues</dt><dd>{order.accessories || 'Sem registro'}</dd>
+      <dt>Estado físico</dt><dd>{order.condition_notes || 'Sem registro'}</dd>
+    </dl>
+  </section>
+</StaffLayout>

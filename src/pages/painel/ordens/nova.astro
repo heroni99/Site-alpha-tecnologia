@@ -1,0 +1,80 @@
+---
+export const prerender = false;
+import { randomUUID } from 'node:crypto';
+import StaffLayout from '../../../layouts/StaffLayout.astro';
+const client = Astro.locals.staffClient!;
+const customer = Astro.url.searchParams.get('cliente');
+const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+if (!customer || !uuid.test(customer)) return Astro.redirect('/painel/clientes', 303);
+const { data: options, error } = await client.rpc('alpha_reception_options', { customer });
+if (!options) return new Response('Recebimento indisponível.', { status: error?.code === '42501' ? 403 : 503 });
+
+let message = '';
+const isPost = Astro.request.method === 'POST';
+const form = isPost ? await Astro.request.formData().catch(() => null) : null;
+const fields = (key: string) => {
+  const value = form?.get(key);
+  return typeof value === 'string' ? value.trim() : '';
+};
+const requestId = fields('request');
+if (isPost) {
+  const device = fields('device');
+  const category = fields('category');
+  const brand = fields('brand');
+  const model = fields('model');
+  const serial = fields('serial');
+  const issue = fields('issue');
+  const accessories = fields('accessories');
+  const condition = fields('condition');
+  const priority = fields('priority');
+  const deadline = fields('due_on');
+  const equipmentValid = device
+    ? options.devices.some(item => item.id === device)
+    : options.categories.some(item => item.code === category) && brand.length > 0 && model.length > 0;
+  if (!uuid.test(requestId) || !equipmentValid || brand.length > 100 || model.length > 120 ||
+      serial.length > 100 || issue.length < 2 || issue.length > 2000 || accessories.length > 1000 ||
+      condition.length > 2000 || !['normal','high'].includes(priority) ||
+      (deadline && !/^\d{4}-\d{2}-\d{2}$/.test(deadline))) {
+    Astro.response.status = 400;
+    message = 'Confira o equipamento, o defeito relatado e os demais campos.';
+  } else {
+    const result = await client.rpc('alpha_receive_order', {
+      request_id: requestId, customer, existing_device: device || null, device_category: category,
+      device_brand: brand, device_model: model, device_serial: serial, issue, accessories,
+      condition_notes: condition, priority, due_on: deadline || null,
+    });
+    if (result.data) return Astro.redirect('/painel/ordens/' + result.data, 303);
+    const code = result.error?.code ?? '';
+    Astro.response.status = code === '42501' ? 403 : code.startsWith('22') || code.startsWith('23') ? 400 : 503;
+    message = 'Não foi possível abrir a ordem. Confira o cadastro e tente novamente.';
+  }
+}
+---
+<StaffLayout title="Recebimento">
+  <h1>Recebimento</h1>
+  <a href="/painel/clientes">Trocar cliente</a>
+  {message && <p role="alert">{message}</p>}
+  <form class="staff-card" method="post">
+    <input type="hidden" name="request" value={uuid.test(requestId) ? requestId : randomUUID()} />
+    <label>Equipamento <select name="device">
+      <option value="">Cadastrar novo</option>
+      {options.devices.map(d => <option value={d.id} selected={fields('device') === d.id}>{d.brand} {d.model}</option>)}
+    </select></label>
+    <fieldset>
+      <legend>Dados para equipamento novo</legend>
+      <label>Categoria <select name="category"><option value="">Selecione</option>
+        {options.categories.map(c => <option value={c.code} selected={fields('category') === c.code}>{c.label}</option>)}
+      </select></label>
+      <label>Marca <input name="brand" maxlength="100" value={fields('brand')} /></label>
+      <label>Modelo <input name="model" maxlength="120" value={fields('model')} /></label>
+      <label>Número de série <input name="serial" maxlength="100" value={fields('serial')} /></label>
+    </fieldset>
+    <label>Defeito relatado <textarea name="issue" minlength="2" maxlength="2000" required>{fields('issue')}</textarea></label>
+    <label>Acessórios entregues <textarea name="accessories" maxlength="1000">{fields('accessories')}</textarea></label>
+    <label>Estado físico e avarias <textarea name="condition" maxlength="2000">{fields('condition')}</textarea></label>
+    <p>Use os campos de recebimento apenas para dados técnicos. Credenciais do aparelho devem ficar fora da OS.</p>
+    <label>Prioridade <select name="priority"><option value="normal">Normal</option><option value="high" selected={fields('priority') === 'high'}>Alta</option></select></label>
+    <label>Prazo <input name="due_on" type="date" value={fields('due_on')} /></label>
+    <button class="button-primary">Abrir ordem</button>
+  </form>
+</StaffLayout>

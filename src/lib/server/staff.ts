@@ -58,6 +58,26 @@ export type StaffDatabase = {
       alpha_revoke_staff_sessions: { Args: { subject: string }; Returns: undefined };
       alpha_take_auth_attempt: { Args: { operation: string; fingerprint: string }; Returns: boolean };
       alpha_staff_history: { Args: Record<never, never>; Returns: StaffEvent[] };
+      alpha_reception_options: {
+        Args: { customer: string };
+        Returns: { categories: { code: string; label: string }[]; devices: { id: string; brand: string; model: string }[] };
+      };
+      alpha_receive_order: {
+        Args: {
+          request_id: string; customer: string; existing_device: string | null; device_category: string;
+          device_brand: string; device_model: string; device_serial: string; issue: string;
+          accessories: string; condition_notes: string; priority: string; due_on: string | null;
+        };
+        Returns: string;
+      };
+      alpha_find_orders: {
+        Args: { search_text: string; order_id: string | null };
+        Returns: {
+          id: string; number: string; customer_name: string; equipment: string; status: string;
+          status_label: string; priority: string; due_on: string | null; received_at: string;
+          issue: string; accessories: string; condition_notes: string;
+        }[];
+      };
       alpha_find_customers: { Args: { search_text: string }; Returns: { id: string; display_name: string; whatsapp: string }[] };
       alpha_create_customer: { Args: { customer_name: string; phone: string }; Returns: string };
       alpha_current_staff: { Args: Record<never, never>; Returns: StaffMember[] };

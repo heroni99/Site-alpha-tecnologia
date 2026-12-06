@@ -20,4 +20,5 @@ A OS vincula os módulos. O cadastro inicial exige nome e WhatsApp, sem importa�
 
 - Fundação preservada no commit `2dcebc7`. A varredura por formatos conhecidos de chaves no índice, no histórico Git acessível e nas cópias locais encontrou a chave ativa apenas no arquivo de ambiente ignorado. A chave divulgada anteriormente foi rejeitada com HTTP 401 na homologação.
 - Fase 2 iniciada pelo cadastro rápido e pela pesquisa de clientes. Os demais critérios da fase seguem pendentes até implementação e testes.
+- Recebimento disponível em Clientes → Receber equipamento. A OS registra equipamento novo ou já cadastrado, condições, acessórios, prioridade e prazo em uma transação. Há lista, busca, Kanban de consulta e detalhe. A homologação SQL verificou a repetição da solicitação, o vínculo cliente–equipamento e o isolamento de técnicos e anônimos.
 - Domínio Resend verificado, proteção contra senhas vazadas, alerta de `tar` e condições de uso comercial da hospedagem seguem pendentes para produção.
