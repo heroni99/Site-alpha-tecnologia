@@ -133,6 +133,13 @@ export type StaffDatabase = {
           issue: string; accessories: string; condition_notes: string;
         }[];
       };
+      alpha_customer_profile: { Args: { target: string }; Returns: {
+        name: string; whatsapp: string; revision: number; fields: Record<string,string>; archived: boolean;
+        can_edit: boolean; can_archive: boolean; device_count: number; order_count: number;
+        orders: { id: string; number: string; received_at: string }[];
+      } };
+      alpha_update_customer: { Args: { target: string; expected: number; action: string;
+        customer_name: string; phone: string; fields: Record<string,string> }; Returns: undefined };
       alpha_find_customers: { Args: { search_text: string }; Returns: { id: string; display_name: string; whatsapp: string }[] };
       alpha_create_customer: { Args: { customer_name: string; phone: string }; Returns: string };
       alpha_current_staff: { Args: Record<never, never>; Returns: StaffMember[] };

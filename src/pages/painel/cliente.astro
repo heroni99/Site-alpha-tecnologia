@@ -1,0 +1,82 @@
+---
+export const prerender = false;
+import StaffLayout from '../../layouts/StaffLayout.astro';
+import { orderIdentifier } from '../../lib/server/order-photos';
+const target = Astro.url.searchParams.get('id');
+if (!target || !orderIdentifier.test(target)) return new Response('Cliente não encontrado.',{status:404});
+const client = Astro.locals.staffClient!;
+const {data: profile,error} = await client.rpc('alpha_customer_profile',{target});
+if (!profile) return new Response('Cliente indisponível.',{status:error?.code === '42501' ? 403 : error ? 503 : 404});
+const labels = {
+  cpf:'CPF', cnpj:'CNPJ', email:'E-mail', address:'Endereço', city:'Cidade', cep:'CEP',
+  company:'Empresa', source:'Origem do atendimento', contact_preference:'Preferências de comunicação',
+  authorized_pickup:'Pessoas autorizadas a retirar', notes:'Observações internas',
+};
+let message = '';
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData().catch(() => null);
+  const action = form?.get('action');
+  const revision = form?.get('revision');
+  if (!form || (action!=='edit' && action!=='archive') || typeof revision!=='string' || !/^\d{1,9}$/.test(revision) ||
+      (action==='archive' && form.get('confirm')!=='on')) {
+    Astro.response.status=400;
+    message='Confira os dados e confirme a operação.';
+  } else {
+    const fields: Record<string,string> = {};
+    for (const key of ['type',...Object.keys(labels)]) {
+      const value = form.get(key);
+      if (typeof value === 'string' && value.trim()) fields[key]=value.trim();
+    }
+    const name = String(form.get('name') ?? '').trim();
+    const phone = String(form.get('phone') ?? '').trim();
+    const result = await client.rpc('alpha_update_customer',{
+      target,expected:Number(revision),action,customer_name:name,phone,fields,
+    });
+    if (!result.error) return Astro.redirect(action==='archive' ? '/painel/clientes' : '/painel/cliente?id=' + target + '&salvo=1',303);
+    Astro.response.status=result.error.code==='PT409' ? 409 : result.error.code==='42501' ? 403 : 400;
+    message=result.error.code==='PT409' ? 'O cadastro mudou ou possui ordens abertas. Confira os dados atuais.'
+      : result.error.code==='23505' ? 'Já existe cadastro ativo com o mesmo nome e telefone.'
+      : 'Não foi possível salvar. Confira os dados e permissões.';
+  }
+}
+---
+<StaffLayout title={profile.name}>
+  <a href="/painel/clientes">Voltar aos clientes</a>
+  <h1>{profile.name}</h1>
+  <p>+{profile.whatsapp} · {profile.device_count} equipamento(s) · {profile.order_count} ordem(ns)</p>
+  {profile.archived && <p>Cadastro arquivado.</p>}
+  {message && <p role="alert">{message}</p>}
+  {!message && Astro.url.searchParams.get('salvo')==='1' && <p role="status">Cadastro atualizado.</p>}
+  {profile.can_edit ? (
+    <form class="staff-card" method="post">
+      <h2>Cadastro</h2>
+      <input type="hidden" name="action" value="edit" />
+      <input type="hidden" name="revision" value={profile.revision} />
+      <label>Nome <input name="name" required minlength="2" maxlength="120" value={profile.name} /></label>
+      <label>WhatsApp <input name="phone" type="tel" required maxlength="40" value={'+' + profile.whatsapp} /></label>
+      <label>Tipo <select name="type"><option value="individual">Pessoa física</option><option value="company" selected={profile.fields.type==='company'}>Pessoa jurídica</option></select></label>
+      {Object.entries(labels).map(([key,label]) => (
+        <label>{label}{key==='notes' || key==='authorized_pickup'
+          ? <textarea name={key} maxlength={key==='notes' ? 1000 : 240}>{profile.fields[key]}</textarea>
+          : <input name={key} type={key==='email' ? 'email' : 'text'} maxlength="240" value={profile.fields[key]} />}
+        </label>
+      ))}
+      <button class="button-primary">Salvar cadastro</button>
+    </form>
+  ) : (
+    <dl>{Object.entries(labels).filter(([key]) => profile.fields[key]).map(([key,label]) => <><dt>{label}</dt><dd>{profile.fields[key]}</dd></>)}</dl>
+  )}
+  <section class="staff-card">
+    <h2>Histórico de ordens</h2>
+    {profile.orders.length ? <ul>{profile.orders.map(item => <li><a href={'/painel/ordens/' + item.id}>{item.number}</a></li>)}</ul> : <p>Nenhuma ordem disponível.</p>}
+  </section>
+  {profile.can_archive && (
+    <form class="staff-card" method="post">
+      <h2>Arquivar cadastro</h2>
+      <input type="hidden" name="action" value="archive" />
+      <input type="hidden" name="revision" value={profile.revision} />
+      <label><input type="checkbox" name="confirm" required /> Confirmo o arquivamento</label>
+      <button class="button-secondary">Arquivar</button>
+    </form>
+  )}
+</StaffLayout>

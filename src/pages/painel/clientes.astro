@@ -44,7 +44,7 @@ if (listError) {
         <button class="button-primary">Cadastrar</button>
       </form>
       {customers?.length ? (
-        <ul>{customers.map((customer) => <li>{customer.display_name} · +{customer.whatsapp} · <a href={'/painel/ordens/nova?cliente=' + customer.id}>Receber equipamento</a></li>)}</ul>
+        <ul>{customers.map((customer) => <li><a href={'/painel/cliente?id=' + customer.id}>{customer.display_name}</a> · +{customer.whatsapp} · <a href={'/painel/ordens/nova?cliente=' + customer.id}>Receber equipamento</a></li>)}</ul>
       ) : <p>Nenhum cliente encontrado.</p>}
     </>
   )}
