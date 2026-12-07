@@ -2,7 +2,7 @@
 
 ## Estado vigente
 
-Blocos 2–4 aprovados. Revisão do Bloco 5 na branch `bloco-5-publicacao`, com correções e testes em homologação. Relatório completo e roteiro manual: `docs/bloco-5-homologacao.md`. Operação/backup/custos: `docs/operacao-publicacao.md`. `tar` corrigido; npm audit sem vulnerabilidades conhecidas. Proteção nativa contra senhas vazadas e demais bloqueios externos continuam explicitamente pendentes. A conta Vercel foi autorizada e inspecionada: projeto existente `alphatecnologia`, plano Hobby. Publicação solicitada após a revisão, mas bloqueada para uso comercial nesse plano, sem permissão para contratar serviços. Site online anterior preservado; nenhum deployment realizado nesta entrega.
+Blocos 2–4 aprovados. Revisão do Bloco 5 na branch `bloco-5-publicacao`, com correções e testes em homologação. Relatório completo e roteiro manual: `docs/bloco-5-homologacao.md`. Operação/backup/custos: `docs/operacao-publicacao.md`. `tar` corrigido; npm audit sem vulnerabilidades conhecidas. Proteção nativa contra senhas vazadas e demais bloqueios externos continuam explicitamente pendentes. A conta Vercel foi autorizada e inspecionada: projeto existente `alphatecnologia`, plano Hobby. Publicação solicitada após a revisão, mas bloqueada para uso comercial nesse plano, sem permissão para contratar serviços. Site online anterior preservado. Após nova solicitação expressa, a branch foi enviada ao GitHub e publicada como Preview protegido, exclusivamente para homologação, em https://alphatecnologia-git-bloco-5-publicacao-heroni99s-projects.vercel.app. Login, rastreio e saúde retornaram HTTP 200; navegação real do menu/rodapé foi conferida. Produção comercial permanece bloqueada.
 
 ## Histórico do institucional — 23/09/2026
 

@@ -6,7 +6,7 @@ Data: 07/12/2026, America/Sao_Paulo. Branch `bloco-5-publicacao`, baseada em `2e
 
 A revisão interna e os cenários descritos abaixo passaram. O sistema permanece disponível localmente para a última homologação. **Isso não representa liberação irrestrita para produção**: existem bloqueios externos de segurança, hospedagem, identidade jurídica e recuperação completa. Os controles estão enumerados em `release-gates.json`; `scripts/preflight.mjs` retorna falha enquanto qualquer requisito estiver pendente. Não marcar esses requisitos como concluídos apenas para liberar um deploy.
 
-Durante a execução, Nicolas também autorizou preparar a publicação na Vercel após a revisão. O acesso ao conector foi autorizado novamente. Existe o projeto `alphatecnologia`, equipe `heroni99s-projects`, Node 24.x, com uma publicação institucional anterior e proteção Vercel Authentication. A interface autenticada confirmou o plano **Hobby**, incompatível com operação comercial conforme os termos consultados. Nenhum deployment foi realizado nem assinatura alterada. Essa publicação existente não foi substituída pela revisão local; o acesso online do sistema completo continua pendente da escolha de hospedagem compatível e dos bloqueios de segurança.
+Durante a execução, Nicolas também autorizou preparar a publicação na Vercel após a revisão. O acesso ao conector foi autorizado novamente. Existe o projeto `alphatecnologia`, equipe `heroni99s-projects`, Node 24.x, com uma publicação institucional anterior e proteção Vercel Authentication. A interface autenticada confirmou o plano **Hobby**, incompatível com operação comercial conforme os termos consultados. Nenhuma assinatura foi alterada e a publicação existente foi preservada. Posteriormente, por nova solicitação expressa de enviar a branch e disponibilizar acesso, foi criado Preview protegido, restrito à homologação. A operação comercial de produção continua pendente da escolha de hospedagem compatível e dos bloqueios de segurança.
 
 ## Funcionalidades preservadas e revistas
 
@@ -113,3 +113,17 @@ Procedimentos de implantação, custos, backup e incidente: [operação e public
 ## Conferência dos links de entrada
 
 Após o relato de ausência dos acessos em `alphatecnologia.vercel.app`, o histórico da Vercel confirmou que a produção ainda usa o commit inicial `29464e8` da branch main. A versão dos blocos implementados não foi implantada. No código atual, o menu passou a identificar explicitamente **Rastrear OS**, e o rodapé oferece **Rastrear ordem de serviço** e **Acesso dos funcionários** (`/login`). O link para login não existia no rodapé; sua inclusão facilita encontrar o acesso, sem alterar autenticação ou permissões. Os bloqueios de implantação permanecem registrados; não se trata de cache do navegador.
+
+## Publicação da prévia protegida
+
+Branch enviada ao GitHub: [bloco-5-publicacao](https://github.com/heroni99/Site-alpha-tecnologia/tree/bloco-5-publicacao). Artefato de aplicação inicial: commit a274ec8, deployment dpl_3GvBtsEPG7iyukUjg29pG3dYxaND, estado READY, target Preview. O alias estável acompanha os próximos commits desta branch.
+
+Acesso: [homologação online](https://alphatecnologia-git-bloco-5-publicacao-heroni99s-projects.vercel.app/), [funcionários](https://alphatecnologia-git-bloco-5-publicacao-heroni99s-projects.vercel.app/login), [rastreio](https://alphatecnologia-git-bloco-5-publicacao-heroni99s-projects.vercel.app/acompanhar). Vercel Authentication mantido; não compartilhar links temporários de bypass.
+
+Variáveis do Supabase configuradas como sensíveis somente no target Preview e na branch de homologação. STAFF_APP_ORIGIN aponta ao alias estável; webhook WhatsApp desabilitado. Nenhuma variável de Production foi alterada.
+
+Verificações remotas: /saude, /login, /acompanhar e página inicial retornaram 200; banco respondeu ok; menu Rastrear OS e rodapé Acesso dos funcionários conferidos em navegador autenticado na Vercel; chave administrativa ausente no HTML público conferido. O login com a senha pessoal do proprietário fica a cargo dele; não foi solicitada nem inserida sua senha.
+
+Supabase de homologação: acrescentado somente o redirect exato https://alphatecnologia-git-bloco-5-publicacao-heroni99s-projects.vercel.app/acesso/senha, sem wildcard e preservando localhost. Templates de convite/recuperação foram corrigidos para remover prefixo padrão em inglês e HTML anterior incompleto; usam RedirectTo e TokenHash, com tipo invite/recovery. Nenhum e-mail foi enviado. SMTP continua sujeito à restrição de destinatários do domínio Resend de testes.
+
+A publicação comercial definitiva e todos os bloqueios do relatório continuam pendentes. Não usar dados reais de clientes nesta prévia.

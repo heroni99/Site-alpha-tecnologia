@@ -6,9 +6,17 @@ Sistema integrado de assistência técnica e site institucional da Alpha Tecnolo
 
 ## Sistema de assistência
 
-Blocos 2, 3 e 4 aprovados. Bloco 5 revisado na branch `bloco-5-publicacao`: [relatório, testes e homologação manual](docs/bloco-5-homologacao.md), [operação, custos e recuperação](docs/operacao-publicacao.md). Painel local: `http://localhost:4321/painel`. A publicação foi solicitada após a revisão, mas permanece bloqueada pelas pendências registradas, inclusive plano Hobby da Vercel e proteção nativa contra senhas vazadas. Nenhum custo, mensagem real ou substituição do site online foi autorizado por presunção. A [auditoria V4](docs/precificacao-v4-auditoria.md) permanece válida, com 140 propostas pendentes.
+Blocos 2, 3 e 4 aprovados. Bloco 5 revisado na branch `bloco-5-publicacao`: [relatório, testes e homologação manual](docs/bloco-5-homologacao.md), [operação, custos e recuperação](docs/operacao-publicacao.md). Painel local: `http://localhost:4321/painel`. A publicação comercial definitiva permanece bloqueada pelas pendências registradas, inclusive plano Hobby da Vercel e proteção nativa contra senhas vazadas. A prévia protegida de homologação foi publicada após nova solicitação explícita do proprietário; veja o acesso abaixo. Nenhum custo, mensagem real ou substituição do site online foi autorizado por presunção. A [auditoria V4](docs/precificacao-v4-auditoria.md) permanece válida, com 140 propostas pendentes.
 
 A Fase 1 acrescenta a área interna com Astro e Supabase. Consulte [Fundação do sistema de assistência](docs/fase-1-fundacao.md) para arquitetura, homologação, administração de acessos, testes e recuperação.
+
+## Acesso online de homologação
+
+- [Site de testes](https://alphatecnologia-git-bloco-5-publicacao-heroni99s-projects.vercel.app/)
+- [Acesso dos funcionários](https://alphatecnologia-git-bloco-5-publicacao-heroni99s-projects.vercel.app/login)
+- [Rastrear OS](https://alphatecnologia-git-bloco-5-publicacao-heroni99s-projects.vercel.app/acompanhar)
+
+A prévia usa exclusivamente o Supabase de homologação e mantém a proteção de acesso da Vercel. Quando solicitado, entrar na conta Vercel proprietária; o login da Alpha usa a conta e a senha já cadastradas no sistema. Não é uma liberação comercial de produção. O endereço público anterior permanece inalterado.
 
 ## Princípios e stack
 

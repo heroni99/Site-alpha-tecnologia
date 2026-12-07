@@ -6,7 +6,7 @@ Revisão: 07/12/2026. Este roteiro prepara a implantação; não autoriza contra
 
 O conector Vercel e a interface autenticada confirmaram a equipe `heroni99s-projects`, projeto `alphatecnologia` (`prj_O1YYzPcaalWz4jNOYx16y4Qqv3on`), framework Astro, Node 24.x, e publicação institucional anterior. A interface identifica o plano **Hobby**. Os deployments estão protegidos por Vercel Authentication (`all_except_custom_domains`). Nenhuma configuração de proteção foi desligada.
 
-Hobby é restrito a uso pessoal/não comercial; a implantação empresarial requer plano compatível ou outra hospedagem expressamente escolhida. Não presumir exceção comercial só porque o endereço é de Preview. [Condições oficiais](https://vercel.com/legal/terms), [planos](https://vercel.com/pricing). Nicolas autorizou publicação após a revisão, mas mantém a proibição de contratar serviços pagos: **a escolha de hospedagem permanece bloqueada**, sem criar cobrança nem substituir o site existente.
+Hobby é restrito a uso pessoal/não comercial; a implantação empresarial requer plano compatível ou outra hospedagem expressamente escolhida. Não presumir exceção comercial só porque o endereço é de Preview. [Condições oficiais](https://vercel.com/legal/terms), [planos](https://vercel.com/pricing). Nicolas autorizou publicação após a revisão, mas mantém a proibição de contratar serviços pagos: **a escolha de hospedagem comercial permanece bloqueada**, sem criar cobrança nem substituir o site existente. Posteriormente foi publicada somente a prévia protegida de homologação, por nova solicitação expressa; ela não libera operação comercial.
 
 ## Variáveis e isolamento
 
@@ -123,3 +123,9 @@ Valores de referência em USD, consultados em 07/12/2026; impostos, câmbio, exc
 O cenário de referência Vercel Pro + Supabase Pro com um projeto parte de **US$ 45/mês**, antes de domínio/excedentes; manter segundo projeto pago ativo pode acrescentar US$ 10/mês ou mais. Isso é comparação, não assinatura autorizada nem garantia de fatura. Para manter custo de hospedagem zero, será necessário escolher e validar alternativa comercial gratuita compatível com SSR/segredos/arquivos privados; nenhuma migração de hospedagem foi feita automaticamente.
 
 Fontes: [Supabase pricing](https://supabase.com/pricing), [segurança de senha](https://supabase.com/docs/guides/auth/password-security), [Vercel pricing](https://vercel.com/pricing), [Resend pricing](https://resend.com/pricing).
+
+## Prévia de homologação disponível
+
+https://alphatecnologia-git-bloco-5-publicacao-heroni99s-projects.vercel.app
+
+Apenas a branch `bloco-5-publicacao` e target Preview recebem as variáveis de homologação. Preservar essa separação em novos pushes. As publicações automáticas desta branch atualizam o alias de testes; não promovê-las nem mesclar na branch de produção para contornar o preflight. O redirect exato de senha da prévia foi incluído na allowlist do Supabase de homologação e os templates foram corrigidos, mantendo o acesso local. Não houve envio de e-mail nem alteração de domínio de produção.
