@@ -3,9 +3,10 @@ interface Props {
   action: string;
   allowed: boolean;
   active?: boolean;
+  showPrintButton?: boolean;
   print?: { qr: string; code: string; link: string; number: string };
 }
-const { action, allowed, active, print } = Astro.props;
+const { action, allowed, active, print, showPrintButton = true } = Astro.props;
 ---
 {print && (
   <section class="tracking-slip" aria-label="Rastreio da ordem">
@@ -27,7 +28,7 @@ const { action, allowed, active, print } = Astro.props;
       {active && <p>Para reimprimir sem renovar, use o PDF que você salvou. A renovação invalida o link e o código anteriores.</p>}
     </form>
   )}
-  <button class="button-secondary" type="button" data-print-order>{print ? 'Imprimir ou salvar em PDF' : 'Imprimir sem QR Code'}</button>
+  {showPrintButton && <button class="button-secondary" type="button" data-print-order>{print ? 'Imprimir ou salvar em PDF' : 'Imprimir sem QR Code'}</button>}
 </div>
 <script>
   document.querySelectorAll('[data-print-order]').forEach(button => {

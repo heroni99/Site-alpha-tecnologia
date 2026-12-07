@@ -1,0 +1,56 @@
+---
+import OrderPrintSheet from './OrderPrintSheet.astro';
+interface Props {
+  number: string;
+  customer: string;
+  equipment: string;
+  receiver: string;
+}
+const { number, customer, equipment, receiver } = Astro.props;
+const clauses = [
+  ['Recebimento e análise técnica', 'O cliente autoriza a realização de testes, desmontagem e procedimentos necessários à identificação dos defeitos do equipamento. Eventuais valores referentes à análise técnica serão previamente informados na ordem de serviço.'],
+  ['Aprovação do orçamento', 'A execução do reparo dependerá da autorização expressa do cliente. Caso sejam identificados defeitos adicionais, será apresentado orçamento complementar para aprovação.'],
+  ['Prazos', 'Os prazos de diagnóstico e execução serão informados ao cliente. Eventuais alterações serão comunicadas e acordadas entre as partes.'],
+  ['Garantia', 'Os serviços realizados possuem garantia legal conforme o Código de Defesa do Consumidor. Eventual garantia contratual adicional será especificada no documento de entrega.'],
+  ['Dados e arquivos pessoais', 'Recomenda-se que o cliente realize backup de seus arquivos antes da entrega do equipamento. Procedimentos que possam ocasionar a exclusão de dados dependerão de autorização específica, preservadas as responsabilidades legais da assistência técnica.'],
+  ['Condições do equipamento', 'O estado físico, acessórios e eventuais avarias identificadas no recebimento serão registrados na ordem de serviço e no checklist correspondente.'],
+  ['Comunicação', 'O cliente declara que os dados de contato informados estão corretos e poderão ser utilizados para comunicações relacionadas à ordem de serviço.'],
+];
+---
+<OrderPrintSheet title="Termo de recebimento e condições gerais" number={number}>
+  <div class="receipt-terms">
+    <p class="terms-status"><strong>Versão 1 · minuta para homologação</strong></p>
+    <p><strong>Cliente</strong> {customer} · <strong>Equipamento</strong> {equipment}</p>
+    {clauses.map(([title, body], index) => (
+      <section><h2>{index + 1}. {title}</h2><p>{body}</p></section>
+    ))}
+    <section class="withdrawal">
+      <h2>8. PRAZO DE RETIRADA DO EQUIPAMENTO — 90 DIAS</h2>
+      <p>O cliente compromete-se a retirar o equipamento no prazo máximo de 90 (noventa) dias corridos, contados a partir da comunicação comprovada de sua disponibilidade para retirada.</p>
+      <p>Decorrido esse prazo sem a retirada, a Alpha Tecnologia poderá realizar notificação extrajudicial e adotar as medidas legais cabíveis para cobrança de valores devidos e obtenção de autorização judicial para destinação do equipamento, inclusive venda, doação ou descarte.</p>
+      <p><strong>A ausência de retirada não caracteriza automaticamente abandono ou transferência de propriedade.</strong></p>
+    </section>
+    <section>
+      <h2>9. Ciência e concordância</h2>
+      <p>Declaro que tive acesso prévio às condições deste termo, compreendi seu conteúdo e recebi uma via da ordem de serviço e deste documento.</p>
+    </section>
+    <p>Araçatuba/SP, ____ / ____ / ________.</p>
+    <div class="terms-signatures">
+      <div><strong>Assinatura do cliente</strong><p>{customer}</p><p>Data: ____ / ____ / ________</p></div>
+      <div><strong>Assinatura do responsável pelo recebimento</strong><p>{receiver}</p><p>Data: ____ / ____ / ________</p></div>
+    </div>
+    <p>Alpha Tecnologia — Termo vinculado à OS {number}</p>
+  </div>
+</OrderPrintSheet>
+
+<style>
+  .receipt-terms { font-size: 12pt; line-height: 1.15; }
+  .receipt-terms h2 { font-size: inherit; margin: .45em 0 .15em; }
+  .receipt-terms p { margin: .21em 0; }
+  .receipt-terms h2 { break-after: avoid; }
+  .terms-status { padding-top: .35em; }
+  .withdrawal { border: 1px solid #333; padding: .35em .45em; margin-block: .4em; }
+  .withdrawal h2 { margin-top: 0; }
+  .terms-signatures { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1em; break-inside: avoid; margin-top: 1.3em; }
+  .terms-signatures > div { border-top: 1px solid #333; padding-top: .2em; }
+</style>

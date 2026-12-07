@@ -2,6 +2,8 @@
 export const prerender = false;
 import StaffLayout from '../../../layouts/StaffLayout.astro';
 import PrintTracking from '../../../components/PrintTracking.astro';
+import OrderPrintSheet from '../../../components/OrderPrintSheet.astro';
+import OrderReceiptTerms from '../../../components/OrderReceiptTerms.astro';
 import { printTracking } from '../../../lib/server/print-tracking';
 import { orderIdentifier } from '../../../lib/server/order-photos';
 const target = Astro.url.searchParams.get('os');
@@ -19,26 +21,62 @@ if (preparePrint && !tracking?.print) Astro.response.status = tracking?.allowed 
 const label: Record<string,string> = {ok:'Funcionando',fault:'Com defeito',untested:'Não testado',na:'Não aplicável'};
 const date = new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
 ---
-<StaffLayout title="Comprovante de recebimento">
+<StaffLayout title="Imprimir ordem de serviço">
   <a class="print-hidden" href={'/painel/ordens/' + target}>Voltar à ordem</a>
-  <h1>Comprovante de recebimento</h1>
+  {!doc && <h1>Imprimir ordem de serviço</h1>}
   {doc ? (
-    <article class="receipt">
-      <h2>{doc.number}</h2>
-      <dl>
-        <dt>Cliente</dt><dd>{doc.customer}</dd>
-        <dt>Equipamento</dt><dd>{doc.equipment}</dd>
-        <dt>Recebimento</dt><dd>{date.format(new Date(doc.received_at))} · {doc.receiver}</dd>
-        <dt>Emissão</dt><dd>{data.issued_at && date.format(new Date(data.issued_at))}</dd>
-        <dt>Defeito relatado</dt><dd>{doc.issue}</dd>
-        <dt>Acessórios</dt><dd>{doc.accessories || 'Sem registro'}</dd>
-        <dt>Condições físicas</dt><dd>{doc.condition || 'Sem registro'}</dd>
-      </dl>
-      <h2>Checklist</h2>
-      <ul>{doc.checklist.map(item => <li>{item.item} · {label[item.result] ?? 'Não testado'}</li>)}</ul>
-      {preparePrint && !tracking?.print && <p class="print-hidden" role="alert">O QR Code não foi emitido. Confira suas permissões e tente novamente.</p>}
-      <PrintTracking action={'/painel/ordens/comprovante?os=' + target} allowed={tracking?.allowed ?? false} active={tracking?.active} print={tracking?.print} />
-    </article>
+    <div id="order-packet" data-print-mode="cliente">
+      {tracking?.print && <div class="staff-actions print-hidden">
+        <button class="button-secondary" type="button" data-packet-print="cliente">Imprimir via do cliente</button>
+        <button class="button-secondary" type="button" data-packet-print="empresa">Imprimir via da empresa</button>
+        <button class="button-secondary" type="button" data-packet-print="ambas">Imprimir ambas as vias</button>
+        <button class="button-primary" type="button" data-packet-print="cliente">Salvar PDF completo</button>
+      </div>}
+      {['cliente', 'empresa'].map(copy => (
+        <div class="order-copy" data-copy={copy}>
+    <OrderPrintSheet title="Ordem de serviço" number={doc.number}>
+      <p><strong>Via {copy === 'cliente' ? 'do cliente' : 'da empresa'}</strong></p>
+      <section class="sheet-section">
+        <h2>Identificação e entrada</h2>
+        <dl class="sheet-fields">
+          <div><dt>Cliente</dt><dd>{doc.customer}</dd></div>
+          <div><dt>Funcionário responsável</dt><dd>{doc.receiver}</dd></div>
+          <div><dt>Recebimento</dt><dd>{date.format(new Date(doc.received_at))}</dd></div>
+          {data.issued_at && <div><dt>Emissão</dt><dd>{date.format(new Date(data.issued_at))}</dd></div>}
+        </dl>
+      </section>
+      <section class="sheet-section">
+        <h2>Equipamento recebido</h2>
+        <dl class="sheet-fields">
+          <div><dt>Equipamento</dt><dd>{doc.equipment}</dd></div>
+          <div><dt>Defeito relatado</dt><dd>{doc.issue}</dd></div>
+          {doc.accessories && <div><dt>Acessórios</dt><dd>{doc.accessories}</dd></div>}
+          {doc.condition && <div><dt>Estado de conservação</dt><dd>{doc.condition}</dd></div>}
+        </dl>
+      </section>
+      {doc.checklist.length > 0 && <section class="sheet-section">
+        <h2>Checklist de entrada</h2>
+        <table>
+          <thead><tr><th scope="col">Item</th><th scope="col">Resultado</th></tr></thead>
+          <tbody>{doc.checklist.map(item => <tr><td>{item.item}</td><td>{label[item.result] ?? 'Não testado'}</td></tr>)}</tbody>
+        </table>
+      </section>}
+      <section class="sheet-section">
+        <h2>Assinaturas de recebimento</h2>
+        <div class="sheet-fields signatures">
+          <div><strong>Cliente</strong><p>{doc.customer}</p><p>Data: ____ / ____ / ________</p></div>
+          <div><strong>Funcionário</strong><p>{doc.receiver}</p><p>Data: ____ / ____ / ________</p></div>
+        </div>
+      </section>
+      {copy === 'cliente' && preparePrint && !tracking?.print && <p class="print-hidden" role="alert">O QR Code não foi emitido. Confira suas permissões e tente novamente.</p>}
+      <PrintTracking action={'/painel/ordens/comprovante?os=' + target} allowed={copy === 'cliente' && (tracking?.allowed ?? false)} active={tracking?.active} print={tracking?.print} showPrintButton={false} />
+    </OrderPrintSheet>
+          <div class="order-terms-page">
+            <OrderReceiptTerms number={doc.number} customer={doc.customer} equipment={doc.equipment} receiver={doc.receiver} />
+          </div>
+        </div>
+      ))}
+    </div>
   ) : (
     <>
       <p>O comprovante registra os dados e as condições do equipamento na primeira emissão.</p>
@@ -46,16 +84,23 @@ const date = new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateS
     </>
   )}
 </StaffLayout>
+<script>
+  const packet = document.querySelector<HTMLElement>('#order-packet');
+  packet?.querySelectorAll<HTMLButtonElement>('[data-packet-print]').forEach(button => {
+    button.addEventListener('click', () => {
+      packet.dataset.printMode = button.dataset.packetPrint;
+      window.print();
+    });
+  });
+</script>
 <style>
-  .receipt { max-width: 48rem; }
-  dt { font-weight: bold; margin-top: .7rem; }
-  dd { margin: .15rem 0; }
+  .signatures { break-inside: avoid; }
+  .signatures > div { margin-top: 7mm; border-top: 1px solid #333; padding-top: .25rem; }
+  @media screen { [data-copy="empresa"] { display: none; } }
   @media print {
-    :global(body) { background: #fff !important; color: #000 !important; }
-    :global(.staff-header), :global(.skip-link), .print-hidden { display: none !important; }
-    :global(.staff-main) { padding: 0; }
-    :global(.receipt p) { color: #000; }
-    :global(.staff-header) { background: #fff !important; color: #000 !important; }
-    .receipt { max-width: none; }
+    .order-terms-page, .order-copy + .order-copy { break-before: page; }
+    [data-print-mode="cliente"] [data-copy="empresa"],
+    [data-print-mode="empresa"] [data-copy="cliente"] { display: none; }
+    [data-print-mode="empresa"] [data-copy="empresa"] { break-before: auto; }
   }
 </style>

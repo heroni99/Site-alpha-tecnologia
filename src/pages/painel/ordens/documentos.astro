@@ -2,6 +2,7 @@
 export const prerender = false;
 import StaffLayout from '../../../layouts/StaffLayout.astro';
 import PrintTracking from '../../../components/PrintTracking.astro';
+import OrderPrintSheet from '../../../components/OrderPrintSheet.astro';
 import { printTracking } from '../../../lib/server/print-tracking';
 import { orderIdentifier } from '../../../lib/server/order-photos';
 const target=Astro.url.searchParams.get('os');
@@ -45,19 +46,26 @@ const date=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateSty
 ---
 <StaffLayout title={'Documentos · '+data.number}>
   <a class="print-hidden" href={'/painel/ordens/'+target}>Voltar à ordem</a>
-  <h1>{snapshot?.title ?? 'Documentos · '+data.number}</h1>
-  {feedback && <p role="alert">{feedback}</p>}
-  {snapshot && <article>
-    <h2>{snapshot.company} · {snapshot.number}</h2>
-    <p>{snapshot.customer} · {snapshot.equipment}</p>
-    <p>Emitido em {date.format(new Date(snapshot.issued_at))}</p>
-    {snapshot.contact && <p>{snapshot.contact}</p>}
-    <dl>{Object.entries(snapshot.fields).map(([key,value])=><><dt>{key}</dt><dd>{value}</dd></>)}</dl>
-    <p class="body-copy">{snapshot.body}</p>
+  {!snapshot && <h1>Documentos · {data.number}</h1>}
+  {feedback && <p class="print-hidden" role="alert">{feedback}</p>}
+  {snapshot && <OrderPrintSheet title={snapshot.title} company={snapshot.company} contact={snapshot.contact} number={snapshot.number}>
+    <section class="sheet-section">
+      <h2>Identificação</h2>
+      <dl class="sheet-fields">
+        <div><dt>Cliente</dt><dd>{snapshot.customer}</dd></div>
+        <div><dt>Equipamento</dt><dd>{snapshot.equipment}</dd></div>
+        <div><dt>Emissão</dt><dd>{date.format(new Date(snapshot.issued_at))}</dd></div>
+      </dl>
+    </section>
+    <section class="sheet-section">
+      <h2>Dados registrados</h2>
+      <dl class="sheet-fields">{Object.entries(snapshot.fields).filter(([, value]) => value !== '').map(([key,value])=><div><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
+    </section>
+    {snapshot.body && <section class="sheet-section"><h2>Condições do documento</h2><p class="sheet-copy">{snapshot.body}</p></section>}
     {selected && (
       <PrintTracking action={page + '&documento=' + selected.id} allowed={tracking?.allowed ?? false} active={tracking?.active} print={tracking?.print} />
     )}
-  </article>}
+  </OrderPrintSheet>}
   <div class="print-hidden">
     {data.can_issue && <form class="staff-card" method="post" action={page}>
       <label>Tipo de documento <select name="kind">{Object.entries(kinds).map(([key,label])=><option value={key}>{label}</option>)}</select></label>

@@ -9,11 +9,11 @@ import { getWhatsAppUrl } from '../lib/whatsapp';
     <div class="hero__content">
       <p class="text-eyebrow hero__eyebrow" data-reveal="up">ASSISTÊNCIA TÉCNICA EM ARAÇATUBA</p>
       <h1 id="hero-title" class="hero__title" data-reveal="up" data-reveal-delay="1">
-        <span>Seu equipamento deu problema?</span>
-        <span>A Alpha <em>resolve.</em></span>
+        <span>Videogames e computadores</span>
+        <span><em>em boas mãos.</em></span>
       </h1>
       <p class="hero__description" data-reveal="up" data-reveal-delay="2">
-        Manutenção de celulares, notebooks, computadores, consoles e controles, com atendimento ágil e transparente.
+        Diagnóstico e reparo de consoles, controles, computadores, notebooks e celulares em Araçatuba.
       </p>
       <div class="hero__actions" data-reveal="up" data-reveal-delay="3">
         <a
@@ -56,7 +56,7 @@ import { getWhatsAppUrl } from '../lib/whatsapp';
 <style>
   .hero {
     border-block-end: 1px solid var(--color-border);
-    background: var(--color-background);
+    background: radial-gradient(ellipse at 82% 35%, #fb740112, transparent 48%), var(--color-background);
   }
 
   .hero__inner {
@@ -82,8 +82,9 @@ import { getWhatsAppUrl } from '../lib/whatsapp';
   .hero__title {
     max-inline-size: 18ch;
     font-size: clamp(2.375rem, 1.55rem + 2.2vw, 4.25rem);
-    line-height: 1.1;
-    letter-spacing: -0.035em;
+    line-height: 1.02;
+    letter-spacing: -0.055em;
+    text-wrap: balance;
   }
 
   .hero__title span {
@@ -112,6 +113,10 @@ import { getWhatsAppUrl } from '../lib/whatsapp';
     min-inline-size: 0;
     inline-size: min(100%, 34rem);
     justify-self: center;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-small);
+    padding: clamp(1rem, 4vw, 3rem);
+    background: linear-gradient(145deg, #fb74010d, transparent 70%), var(--color-surface);
   }
 
   .hero__tracking {
@@ -132,6 +137,11 @@ import { getWhatsAppUrl } from '../lib/whatsapp';
   .hero__tracking small { margin-top: .2rem; color: var(--color-text-secondary); }
   .hero__tracking > span:last-child { color: var(--color-accent); font-size: 1.25rem; }
   .hero__tracking:hover { border-color: var(--color-accent); }
+
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .hero__tracking > span:last-child { transition: transform 150ms ease-out; }
+    .hero__tracking:hover > span:last-child { transform: translateX(.25rem); }
+  }
 
   .hero__media :global(img) {
     display: block;

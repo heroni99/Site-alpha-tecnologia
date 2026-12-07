@@ -57,7 +57,7 @@ const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', d
     </section>
     <section>
       <h2>Cliente</h2>
-      <a href={'/painel/ordens/comprovante?os=' + id}>Comprovante de recebimento</a>
+      <a href={'/painel/ordens/comprovante?os=' + id}>Imprimir ordem de serviço e termo</a>
       <a href={'/painel/ordens/documentos?os=' + id}>Documentos e impressão</a>
       {tracking && <a href={'/painel/ordens/acompanhamento?os=' + id}>Acompanhamento pelo cliente</a>}
       {order.status === 'ready' && <a href={'/painel/ordens/retirada?os=' + id}>Registrar retirada</a>}

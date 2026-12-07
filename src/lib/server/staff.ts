@@ -1,7 +1,7 @@
 import type { APIContext } from 'astro';
-import { createServerClient, parseCookieHeader } from '@supabase/ssr';
+import { createServerClient, parseCookieHeader, serializeCookieHeader } from '@supabase/ssr';
 
-export function staffClient({ request, cookies, url }: Pick<APIContext, 'request' | 'cookies' | 'url'>) {
+export function staffClient({ request, url }: Pick<APIContext, 'request' | 'url'>, cookieHeaders: Map<string, string>) {
   const endpoint = process.env.SUPABASE_URL ?? import.meta.env.SUPABASE_URL;
   const key = process.env.SUPABASE_PUBLISHABLE_KEY ?? import.meta.env.SUPABASE_PUBLISHABLE_KEY;
   if (!endpoint || !key) return null;
@@ -18,7 +18,9 @@ export function staffClient({ request, cookies, url }: Pick<APIContext, 'request
       getAll: () => parseCookieHeader(request.headers.get('cookie') ?? '')
         .filter(({ name }) => name === 'alpha-staff' || name.startsWith('alpha-staff.')),
       setAll: (changes) => {
-        for (const { name, value, options } of changes) cookies.set(name, value, options);
+        for (const { name, value, options } of changes) {
+          cookieHeaders.set(name, serializeCookieHeader(name, value, options));
+        }
       },
     },
   });

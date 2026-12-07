@@ -1,0 +1,58 @@
+---
+import eagle from '../assets/images/brand/alpha-eagle.png';
+import { siteConfig } from '../config/site';
+interface Props {
+  title: string;
+  number: string;
+  company?: string;
+  contact?: string;
+}
+const { title, number, company = siteConfig.name, contact } = Astro.props;
+---
+<article class="order-sheet">
+  <header class="sheet-header">
+    <div class="sheet-brand">
+      <img src={eagle.src} width="48" height="48" alt="" />
+      <div>
+        <strong>{company}</strong>
+        {contact ? <p>{contact}</p> : <>
+          <p>{siteConfig.street}, {siteConfig.number} · {siteConfig.city}/{siteConfig.state}</p>
+          <p>{siteConfig.phoneDisplay}</p>
+        </>}
+      </div>
+    </div>
+    <div class="sheet-reference"><h1>{title}</h1><strong>{number}</strong></div>
+  </header>
+  <slot />
+  <footer>{company}</footer>
+</article>
+
+<style>
+  .order-sheet { width: min(100%, 210mm); margin-block: 1rem; padding: clamp(1rem, 4vw, 2rem); background: white; color: #151515; border: 1px solid #c4c4c4; font: 10pt/1.4 system-ui, sans-serif; overflow-wrap: anywhere; }
+  .order-sheet :global(p) { color: inherit; }
+  .sheet-header, .sheet-brand { display: flex; gap: .75rem; align-items: center; }
+  .sheet-header { justify-content: space-between; flex-wrap: wrap; padding-bottom: .75rem; border-bottom: 3px solid #a34000; }
+  .sheet-brand img { object-fit: contain; }
+  .sheet-brand strong { font-size: 12pt; }
+  .sheet-reference h1 { font-size: 10pt; margin: 0; }
+  .sheet-reference strong { font-size: 16pt; }
+  .order-sheet :global(.sheet-section) { margin-top: .7rem; border: 1px solid #b5b5b5; }
+  .order-sheet :global(.sheet-section h2) { font-size: 10pt; padding: .3rem .55rem; border-bottom: 1px solid #b5b5b5; break-after: avoid; }
+  .order-sheet :global(.sheet-fields) { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 13rem),1fr)); gap: .35rem .85rem; padding: .4rem .55rem; }
+  .order-sheet :global(dt) { font-weight: 700; }
+  .order-sheet :global(dd) { margin: 0; white-space: pre-wrap; }
+  .order-sheet :global(.sheet-fields > div) { break-inside: avoid; }
+  .order-sheet :global(.sheet-copy) { padding: .4rem .55rem; white-space: pre-wrap; }
+  .order-sheet :global(table) { width: 100%; border-collapse: collapse; text-align: left; }
+  .order-sheet :global(th), .order-sheet :global(td) { border-bottom: 1px solid #ddd; padding: .15rem .55rem; }
+  .order-sheet :global(tr) { break-inside: avoid; }
+  .order-sheet :global(.tracking-slip) { margin-block: .65rem; padding: .4rem; }
+  footer { margin-top: .6rem; border-top: 1px solid #b5b5b5; padding-top: .25rem; }
+  @page { size: A4; margin: 0; }
+  @media print {
+    :global(.staff-header), :global(.skip-link), :global(.print-hidden) { display: none !important; }
+    :global(.staff-main) { width: auto; max-width: none; padding: 0; margin: 0; }
+    .order-sheet { width: auto; margin: 0; border: 0; padding: 10mm; box-decoration-break: clone; }
+    .sheet-header { border-color: #222; }
+  }
+</style>

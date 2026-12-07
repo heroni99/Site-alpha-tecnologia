@@ -7,6 +7,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const panel = path === '/painel' || path.startsWith('/painel/');
   if (!panel && path !== '/contato' && !path.startsWith('/acesso/') && path !== '/login' && path !== '/sair' && path !== '/acompanhar' && !path.startsWith('/acompanhar/')) return next();
 
+  // Auth callbacks can run after Astro consumes its cookie jar. Collect the
+  // session headers separately and attach them to the response we return.
+  const authCookies = new Map<string, string>();
   async function handle() {
     if (!productionConfigurationSafe(process.env)) return new Response('Configuração operacional pendente.', { status: 503 });
     if (!['GET', 'HEAD', 'POST'].includes(context.request.method)) return new Response('Método não permitido.', { status: 405, headers: { Allow: 'GET, HEAD, POST' } });
@@ -22,7 +25,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
       }
     }
 
-    const client = staffClient(context);
+    const needsSession = panel || path === '/sair' || path === '/login' || path.startsWith('/acesso/');
+    const client = needsSession ? staffClient(context, authCookies) : null;
+    // Session initialization may refresh cookies. Finish it before Astro starts rendering.
+    if (client) await client.auth.initialize();
     if (client) context.locals.staffClient = client;
     if (!panel) return next();
 
@@ -58,6 +64,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   }
   if (response.status >= 500) console.error(JSON.stringify({ event: 'alpha_request_failed', reference, area: panel ? 'panel' : 'access_or_portal', status: response.status }));
   const headers = new Headers(response.headers);
+  for (const cookie of authCookies.values()) headers.append('Set-Cookie', cookie);
   headers.set('X-Request-Id', reference);
   headers.set('Cache-Control', 'private, no-store');
   headers.set('X-Robots-Tag', 'noindex, nofollow');
