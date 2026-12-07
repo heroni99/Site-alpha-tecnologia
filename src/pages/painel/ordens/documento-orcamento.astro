@@ -10,11 +10,11 @@ const quote=data?.versions.find(item=>item.id===version && item.state!=='draft')
 if (!data || !quote) return new Response('Orçamento não encontrado.',{status:404});
 const currency=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const money=(value:number)=>currency.format(value/100);
-const state:Record<string,string>={issued:'Emitido',approved:'Aprovado',declined:'Recusado',superseded:'Substituído'};
+const state:Record<string,string>={issued:'Emitido',estimate:'Estimativa sem aceite',approved:'Aprovado',declined:'Recusado',superseded:'Substituído'};
 ---
 <StaffLayout title={'Orçamento '+data.number}>
   <a class="print-hidden" href={'/painel/ordens/orcamentos?os='+target}>Voltar aos orçamentos</a>
-  <h1>Orçamento {data.number}</h1>
+  <h1>{quote.state==='estimate' ? 'Estimativa' : 'Orçamento'} {data.number}</h1>
   <p>Versão {quote.version} · {state[quote.state]} · Válido até {quote.valid_until?.split('-').reverse().join('/')}</p>
   <table>
     <thead><tr><th>Serviço</th><th>Quantidade</th><th>Materiais</th><th>Serviço e instalação</th><th>Total</th></tr></thead>

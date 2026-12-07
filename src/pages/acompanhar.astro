@@ -56,7 +56,7 @@ if (lookup && !data && !result?.error) trackingCookie(Astro,null);
 const quote=data?.quote;
 const fmt=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const date=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
-const states:Record<string,string>={issued:'Aguardando decisão',approved:'Aprovado',declined:'Recusado'};
+const states:Record<string,string>={issued:'Aguardando decisão',estimate:'Estimativa sem aceite',approved:'Aprovado',declined:'Recusado'};
 ---
 <BaseLayout title="Acompanhar ordem | Alpha Tecnologia">
   <meta slot="head" name="robots" content="noindex, nofollow" />
@@ -108,7 +108,7 @@ const states:Record<string,string>={issued:'Aguardando decisão',approved:'Aprov
           <p>Estado físico: {data.receipt.condition||'Sem registro'}</p>
         </section>}
         {quote && <section class="tracking-card">
-          <h2>Orçamento · versão {quote.version}</h2>
+          <h2>{quote.state==='estimate' ? 'Estimativa' : 'Orçamento'} · versão {quote.version}</h2>
           <p>{states[quote.state] ?? quote.state}</p>
           <p>Validade: {quote.valid_until?.split('-').reverse().join('/')}</p>
           <p>Prazo: {quote.deadline}</p><p>Pagamento: {quote.terms}</p><p>Garantia: {quote.warranty}</p>

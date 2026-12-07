@@ -12,7 +12,7 @@ if (!data) return new Response('Orçamentos indisponíveis.',{status:error?.code
 const page='/painel/ordens/orcamentos?os='+target;
 const active=data.versions.find(item=>item.state==='draft');
 const currency=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
-const states:Record<string,string>={draft:'Rascunho',issued:'Emitido',approved:'Aprovado',declined:'Recusado',superseded:'Substituído'};
+const states:Record<string,string>={draft:'Rascunho',estimate:'Estimativa sem aceite',issued:'Emitido',approved:'Aprovado',declined:'Recusado',superseded:'Substituído'};
 let feedback='';
 if (Astro.request.method==='POST') {
   const form=await Astro.request.formData().catch(()=>null);
@@ -21,7 +21,7 @@ if (Astro.request.method==='POST') {
     const action=value('action');
     const selected=value('selected')||null;
     let details:Record<string,string|number|Record<string,string>|Record<string,number>>={};
-    if (!['draft','add','remove','issue','approve','decline'].includes(action) || (selected && !orderIdentifier.test(selected))) throw new Error();
+    if (!['draft','add','remove','issue','estimate','approve','decline'].includes(action) || (selected && !orderIdentifier.test(selected))) throw new Error();
     if (action==='add') {
       const costs:Record<string,number>={};
       const criteria:Record<string,string>={};
@@ -37,7 +37,7 @@ if (Astro.request.method==='POST') {
       }
     }
     if (action==='remove') details={item:value('item')};
-    if (action==='issue') details={terms:value('terms'),deadline:value('deadline'),warranty:value('warranty'),
+    if (action==='issue'||action==='estimate') details={terms:value('terms'),deadline:value('deadline'),warranty:value('warranty'),
       valid_days:decimalInput(value('valid_days'),0,365)};
     if (['approve','decline'].includes(action) && !form?.has('confirm')) throw new Error();
     const changed=await client.rpc('alpha_quote_action',{target,selected,action,details});
@@ -57,6 +57,7 @@ if (Astro.request.method==='POST') {
 <StaffLayout title={'Orçamentos · '+data.number}>
   <a href={'/painel/ordens/'+target}>Voltar à ordem</a>
   <h1>Orçamentos · {data.number}</h1>
+<a href={'/painel/ordens/acompanhamento?os='+target}>Compartilhar acompanhamento e orçamento</a>
   {feedback && <p role="alert">{feedback}</p>}
   {!active && data.can_write && ['diagnosing','waiting_approval','declined','approved'].includes(data.status) && (
     <form method="post" action={page}><button class="button-primary" name="action" value="draft">Iniciar rascunho</button></form>
@@ -106,6 +107,7 @@ if (Astro.request.method==='POST') {
       <label>Garantia <textarea name="warranty" maxlength="1000" required>{active.warranty}</textarea></label>
       <label>Validade em dias <input name="valid_days" type="number" value="10" min="1" max="365" required /></label>
       <button class="button-primary" name="action" value="issue">Emitir versão formal</button>
+<button class="button-secondary" name="action" value="estimate" formnovalidate>Emitir como estimativa</button>
     </form>
   )}
   {data.versions.filter(q=>q.state!=='draft').map(q=>(
