@@ -44,17 +44,29 @@ const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', d
 ---
 <StaffLayout title={order.number}>
   <a href="/painel/ordens">Ordens de serviço</a>
-  <h1>{order.number}</h1>
-  <nav class="staff-actions" aria-label="Ações da ordem">
-  <a class="button-secondary" href={'/painel/ordens/documentos?os=' + id}>Documentos e impressão</a>
-  <a class="button-secondary" href={'/painel/ordens/comprovante?os=' + id}>Comprovante de recebimento</a>
-{tracking && <a href={'/painel/ordens/acompanhamento?os=' + id}>Acompanhamento do cliente</a>}
-{analysis && <a href={'/painel/ordens/analise?os=' + id}>Taxa de análise</a>}
-{quotes && <a href={'/painel/ordens/orcamentos?os=' + id}>Orçamentos</a>}
-{diagnostic && <a href={'/painel/ordens/diagnostico?os=' + id}>Diagnóstico técnico</a>}
-  {order.status === 'ready' && <a href={'/painel/ordens/retirada?os=' + id}>Registrar retirada</a>}
-  <a href={'/painel/ordens/checklist?os=' + id}>Checklist de equipamento</a>
-  <a href={'/painel/ordens/fotos?os=' + id}>Fotografias privadas</a>
+  <header class="order-header">
+    <h1>{order.number} <span>{order.status_label}</span></h1>
+    <p>{order.equipment} · {order.customer_name}</p>
+  </header>
+  <nav class="order-tools" aria-label="Ferramentas da ordem">
+    <section>
+      <h2>Equipamento</h2>
+      <a href={'/painel/ordens/checklist?os=' + id}>Checklist</a>
+      <a href={'/painel/ordens/fotos?os=' + id}>Fotos privadas</a>
+      {diagnostic && <a href={'/painel/ordens/diagnostico?os=' + id}>Diagnóstico técnico</a>}
+    </section>
+    <section>
+      <h2>Cliente</h2>
+      <a href={'/painel/ordens/comprovante?os=' + id}>Comprovante de recebimento</a>
+      <a href={'/painel/ordens/documentos?os=' + id}>Documentos e impressão</a>
+      {tracking && <a href={'/painel/ordens/acompanhamento?os=' + id}>Acompanhamento pelo cliente</a>}
+      {order.status === 'ready' && <a href={'/painel/ordens/retirada?os=' + id}>Registrar retirada</a>}
+    </section>
+    {(analysis || quotes) && <section>
+      <h2>Valores</h2>
+      {quotes && <a href={'/painel/ordens/orcamentos?os=' + id}>Orçamentos</a>}
+      {analysis && <a href={'/painel/ordens/analise?os=' + id}>Taxa de análise</a>}
+    </section>}
   </nav>
   <section class="staff-card">
     <h2>Recebimento</h2>
@@ -109,3 +121,13 @@ const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', d
     </section>
   )}
 </StaffLayout>
+
+<style>
+  .order-header { margin-block: 1rem; }
+  .order-header h1 { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin-bottom: .35rem; }
+  .order-header h1 span { font-size: .85rem; border: 1px solid var(--color-border); padding: .25rem .55rem; border-radius: .35rem; color: var(--color-accent); }
+  .order-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .75rem; }
+  .order-tools section { padding: 1rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: .65rem; }
+  .order-tools h2 { font-size: 1rem; margin-bottom: .4rem; }
+  .order-tools a { display: flex; align-items: center; min-height: 2.75rem; text-decoration: underline; text-underline-offset: .2em; }
+</style>

@@ -3,6 +3,7 @@ export const prerender = false;
 import StaffLayout from '../../layouts/StaffLayout.astro';
 
 const client = Astro.locals.staffClient!;
+const reception = Astro.url.searchParams.get('acao') === 'nova-os';
 const search = (Astro.url.searchParams.get('q') ?? '').slice(0, 120);
 const { data: customers, error: listError } = await client.rpc('alpha_find_customers', { search_text: search });
 let message = '';
@@ -18,8 +19,10 @@ if (listError) {
     Astro.response.status = 400;
     message = 'Confira o nome e o WhatsApp com DDD.';
   } else {
-    const { error } = await client.rpc('alpha_create_customer', { customer_name: name, phone });
-    if (!error) return Astro.redirect('/painel/clientes?criado=1', 303);
+    const { data: customerId, error } = await client.rpc('alpha_create_customer', { customer_name: name, phone });
+    if (!error) return Astro.redirect(reception && customerId
+      ? '/painel/ordens/nova?cliente=' + customerId
+      : '/painel/clientes?criado=1', 303);
     Astro.response.status = error.code === '23505' ? 409 : error.code === '42501' ? 403 : 400;
     message = error.code === '23505' ? 'Já existe um cadastro ativo com este nome e telefone.'
       : error.code === '42501' ? 'Seu perfil não pode cadastrar clientes.'
@@ -27,21 +30,24 @@ if (listError) {
   }
 }
 ---
-<StaffLayout title="Clientes">
-  <h1>Clientes</h1>
+<StaffLayout title={reception ? 'Nova ordem de serviço' : 'Clientes'}>
+  {reception && <a href="/painel/ordens">Voltar às ordens</a>}
+  <h1>{reception ? 'Nova ordem de serviço' : 'Clientes'}</h1>
+  {reception && <p>Selecione um cliente existente ou cadastre um cliente para começar.</p>}
   {message && <p role="alert">{message}</p>}
   {!message && Astro.url.searchParams.get('criado') === '1' && <p role="status">Cliente cadastrado.</p>}
   {!listError && (
     <>
       <form class="staff-card" method="get">
+        {reception && <input type="hidden" name="acao" value="nova-os" />}
         <label>Nome ou telefone <input name="q" type="search" value={search} maxlength="120" /></label>
         <button class="button-secondary">Pesquisar</button>
       </form>
-      <form class="staff-card" method="post" action="/painel/clientes">
+      <form class="staff-card" method="post" action={reception ? '/painel/clientes?acao=nova-os' : '/painel/clientes'}>
         <h2>Novo cliente</h2>
         <label>Nome <input name="name" minlength="2" maxlength="120" required /></label>
         <label>WhatsApp com DDD <input name="phone" type="tel" maxlength="40" required /></label>
-        <button class="button-primary">Cadastrar</button>
+        <button class="button-primary">{reception ? 'Cadastrar e receber equipamento' : 'Cadastrar'}</button>
       </form>
       {customers?.length ? (
         <ul>{customers.map((customer) => <li><a href={'/painel/cliente?id=' + customer.id}>{customer.display_name}</a> · +{customer.whatsapp} · <a href={'/painel/ordens/nova?cliente=' + customer.id}>Receber equipamento</a></li>)}</ul>

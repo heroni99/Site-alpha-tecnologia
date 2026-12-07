@@ -21,7 +21,7 @@ viewQuery.set('view',board ? 'list' : 'kanban');
 <StaffLayout title="Ordens de serviço">
   <h1>Ordens de serviço</h1>
   <div class="staff-actions">
-    <a href="/painel/clientes">Selecionar cliente para recebimento</a>
+    <a class="button-primary" href="/painel/clientes?acao=nova-os">Nova ordem de serviço</a>
     <a href={'/painel/ordens?' + viewQuery}>{board ? 'Ver lista' : 'Ver Kanban'}</a>
   </div>
   <form class="staff-card" method="get">

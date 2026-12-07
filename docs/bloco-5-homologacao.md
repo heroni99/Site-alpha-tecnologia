@@ -127,3 +127,11 @@ Verificações remotas: /saude, /login, /acompanhar e página inicial retornaram
 Supabase de homologação: acrescentado somente o redirect exato https://alphatecnologia-git-bloco-5-publicacao-heroni99s-projects.vercel.app/acesso/senha, sem wildcard e preservando localhost. Templates de convite/recuperação foram corrigidos para remover prefixo padrão em inglês e HTML anterior incompleto; usam RedirectTo e TokenHash, com tipo invite/recovery. Nenhum e-mail foi enviado. SMTP continua sujeito à restrição de destinatários do domínio Resend de testes.
 
 A publicação comercial definitiva e todos os bloqueios do relatório continuam pendentes. Não usar dados reais de clientes nesta prévia.
+
+## Recebimento e organização da ordem
+
+Abra **Nova ordem de serviço** no painel. Pesquise um cliente existente ou use **Cadastrar e receber equipamento**. Após registrar um console, use **Abrir e receber outro equipamento** para cadastrar o controle com o mesmo cliente. Cada equipamento recebe sua própria ordem e pode ter prazo e retirada independentes.
+
+Na tela da ordem, confira os atalhos de equipamento, cliente e valores. Em **Comprovante de recebimento**, imprima a via com o acompanhamento habilitado e leia o QR Code no celular. Confirme que o portal exibe o número e o status da ordem impressa. Na prévia protegida, o navegador do celular precisa de acesso ao ambiente de homologação da Vercel.
+
+O recebimento sequencial usa uma OS por equipamento. O recebimento de vários equipamentos em uma única OS, a captura externa de evidências, os recados e a aprovação independente de adicionais seguem como etapas de implementação.

@@ -39,6 +39,7 @@ const format = new Intl.NumberFormat('pt-BR');
       <p class="text-eyebrow">OPERAÇÃO DA ALPHA</p>
       <h1>Olá, {staff.display_name}.</h1>
       <p>Veja o andamento da oficina e abra os módulos do seu dia a dia.</p>
+      {!customersError && <a class="button-primary dashboard-create" href="/painel/clientes?acao=nova-os">Nova ordem de serviço</a>}
     </header>
     {overviewError && overviewError.code !== '42501' && <p role="status">O resumo das ordens está temporariamente indisponível.</p>}
     {overview && (
@@ -92,6 +93,7 @@ const format = new Intl.NumberFormat('pt-BR');
   .dashboard-intro { border-bottom: 1px solid var(--color-border); padding-bottom: 1.5rem; }
   .dashboard-intro .text-eyebrow { color: var(--color-accent); margin-bottom: .5rem; }
   .dashboard-intro h1 { font-size: clamp(2rem, 4vw, 3.3rem); margin-bottom: .4rem; }
+  .dashboard-create { margin-top: 1rem; }
   .dashboard-section > h2 { margin-bottom: 1rem; font-size: 1.3rem; }
   .summary-grid,.chart-grid,.shortcut-grid,.settings-grid { display:grid; gap:.8rem; }
   .summary-grid,.shortcut-grid,.settings-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%, 14rem),1fr)); }
