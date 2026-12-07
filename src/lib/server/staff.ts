@@ -56,6 +56,10 @@ export type StaffDatabase = {
     Tables: Record<never, never>;
     Views: Record<never, never>;
     Functions: {
+      alpha_finance_data: { Args:Record<never,never>; Returns:import('./business').FinanceData };
+      alpha_finance_command: { Args:{command:string;body:Record<string,string|number|boolean|null>;request_id:string}; Returns:string };
+      alpha_warranty_data: { Args:Record<never,never>; Returns:import('./business').WarrantyData };
+      alpha_warranty_command: { Args:{command:string;body:Record<string,string|number|boolean|null>;request_id:string}; Returns:string };
       alpha_inventory_data: { Args:Record<never,never>; Returns:import('./business').InventoryData };
       alpha_inventory_command: { Args:{command:string;body:Record<string,string|number|boolean|null>;request_id:string}; Returns:string };
       alpha_owner_mfa_required: { Args: Record<never, never>; Returns: boolean };

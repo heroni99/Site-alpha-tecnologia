@@ -5,6 +5,9 @@ export type InventoryData = {
  suppliers: BusinessRow[]; prices: BusinessRow[]; purchases: BusinessRow[]; lines: BusinessRow[];
  entities: BusinessRow[]; can_manage:boolean; can_purchase:boolean;
 };
+export type FinanceData={can_manage:boolean;can_discount:boolean;entities:BusinessRow[];categories:BusinessRow[];methods:BusinessRow[];
+ invoices:BusinessRow[];accounts:BusinessRow[];payments:BusinessRow[];cash:BusinessRow[];costs:BusinessRow[];orders:BusinessRow[];purchases:BusinessRow[]};
+export type WarrantyData={services:BusinessRow[];policies:BusinessRow[];warranties:BusinessRow[];claims:BusinessRow[]};
 export type BusinessField = {name:string;label:string;type?:'text'|'textarea'|'number'|'date'|'datetime-local'|'money'|'select';
  required?:boolean;value?:string|number|boolean|null;options?:{value:string;label:string}[];min?:number;max?:number};
 export type BusinessForm = {command:string;title:string;fields:BusinessField[];hidden?:Record<string,string|number|boolean|null>;button?:string};

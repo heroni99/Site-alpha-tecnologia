@@ -2,7 +2,7 @@
 import type {BusinessForm} from '../lib/server/business';
 import {formKey} from '../lib/server/business';
 interface Props { spec:BusinessForm; index:number; requestId?:string }
-const {spec,index,requestId=crypto.randomUUID()}=Astro.props;
+const {spec,requestId=crypto.randomUUID()}=Astro.props;
 ---
 <details class="staff-card">
  <summary>{spec.title}</summary>

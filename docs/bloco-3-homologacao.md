@@ -18,4 +18,12 @@ Corrigida inconsistência de `customer_permission`: passa a respeitar a polític
 
 Produção depende de autorização, MFA obrigatório, domínio verificado para e-mail, revisão de backups/recuperação, auditoria de dependências e controles documentados na Fase 1. Nenhum preço pendente do Pedro pode tornar-se regra ativa automaticamente. A ausência de registros deve aparecer vazia, sem indicadores fictícios. Testes usam somente fixtures fictícias com rollback.
 
-Fases 6 e 7: em implementação; validações e instruções serão acrescidas nas respectivas entregas.
+## Fase 6 — financeiro e garantias
+
+`/painel/financeiro`: entidades empresariais e atividades serviço/revenda, categorias financeiras editáveis (fixas, variáveis, compras, tributos e receitas), títulos de competência, parcelas mensais com distribuição exata de centavos, pagamentos parciais, Pix/dinheiro/crédito/débito, taxa efetiva e configuração versionada de taxas, descontos com permissão própria, estornos rastreáveis, caixa por operador/entidade com fundo, conferência e diferença. Faturamento de orçamento aprovado e obrigação de compra preservam snapshot e impedem duplicação por origem. Não emite nota fiscal. Custos de peças provêm do estoque; custos diretos adicionais são registros separados e não geram caixa automaticamente.
+
+Títulos com pagamentos líquidos não podem ser cancelados; primeiro estornar. Pagamentos não excedem saldo. Dinheiro exige caixa aberto do próprio operador e mesma entidade. Caixa fechado permanece imutável; estorno de pagamento em dinheiro é bloqueado após fechamento, exigindo conciliação administrativa. Demais estornos ficam no período em que ocorreram. Documentos emitidos anteriormente não mudam com novas taxas.
+
+`/painel/garantias`: versões por serviço, prazo base/adicional e início na conclusão ou entrega. A versão é congelada na emissão do orçamento. Registro automático da garantia, histórico e abertura de nova OS com o mesmo equipamento, vínculo à original, elegibilidade na abertura e justificativa técnica. O prazo não configurado aparece pendente, sem inventar cobertura. Cadastre as políticas antes de emitir os próximos orçamentos. Custos de retrabalho pertencem à OS de retorno. Funcionário que abre retorno precisa também das permissões de recebimento e consulta de clientes.
+
+`finance_warranty.sql` passou no Supabase real: centavos nas parcelas, pagamento parcial e repetido, desconto, saldo e caixa, estorno, estorno duplicado, caixa fechado, garantia automática, prazo adicional, retorno e faturamento duplicado, negação de acesso sem permissão/anônimo. Astro check: 92 arquivos sem diagnósticos; build aprovado. A Fase 7 está em implementação.

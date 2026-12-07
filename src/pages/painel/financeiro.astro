@@ -1,0 +1,58 @@
+---
+export const prerender=false;
+import StaffLayout from '../../layouts/StaffLayout.astro';
+import Form from '../../components/BusinessForm.astro';
+import {field as f,choose,choice,formBody,formKey,brl,type BusinessForm} from '../../lib/server/business';
+const client=Astro.locals.staffClient!;
+const {data:{user}}=await client.auth.getUser();
+const {data}=await client.rpc('alpha_finance_data');
+if(!data)return new Response('Acesso financeiro não permitido ou indisponível.',{status:403});
+const forms:BusinessForm[]=[];
+const active=choice('active','Situação',{true:'Ativo',false:'Inativo'});
+const today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});
+const invoiceFields=[choose('entity_id','Entidade empresarial',data.entities),choice('activity','Atividade',{service:'Prestação de serviços',resale:'Comercialização de produtos'}),choose('category_id','Categoria financeira',data.categories),f('description','Descrição'),f('issued_on','Data de competência / faturamento','date',{value:today}),f('due_on','Primeiro vencimento','date',{value:today}),f('installments','Parcelas mensais','number',{value:1,min:1,max:36})];
+const methodLabels={pix:'Pix',cash:'Dinheiro',credit:'Cartão de crédito',debit:'Cartão de débito'};
+if(data.can_manage) {
+ const catFields=[f('name','Nome'),choice('kind','Tipo',{revenue:'Receita',fixed:'Despesa fixa',variable:'Despesa variável',purchase:'Compra de estoque',tax:'Tributo',other:'Outros'})];
+ forms.push({command:'category',title:'Cadastrar categoria financeira',fields:catFields});
+ for(const r of data.categories)forms.push({command:'category',title:'Editar categoria · '+r.name,hidden:{id:r.id},fields:[...catFields,active].map(s=>({...s,value:r[s.name]}))});
+ if(Astro.locals.staff!.owner){
+  const entityFields=[f('name','Nome empresarial'),f('document','CPF / CNPJ','text',{required:false})];
+  forms.push({command:'entity',title:'Cadastrar entidade empresarial',fields:entityFields});
+  for(const e of data.entities)forms.push({command:'entity',title:'Editar entidade · '+e.name,hidden:{id:e.id},fields:[...entityFields,active].map(s=>({...s,value:e[s.name]}))});
+  forms.push({command:'method',title:'Configurar taxas do meio de pagamento',fields:[choice('method','Meio de pagamento',methodLabels),f('fee_bps','Taxa percentual em centésimos (ex.: 250 = 2,50%)','number',{max:10000}),f('fixed_fee','Taxa fixa por recebimento (R$)','money',{value:0}),f('max_installments','Limite contratual de parcelas','number',{min:1,max:36,value:1})]});
+ }
+ forms.push({command:'invoice',title:'Lançar conta avulsa a pagar ou receber',fields:[choice('direction','Direção',{receivable:'A receber',payable:'A pagar'}),...invoiceFields,f('amount','Valor total (R$)','money')]});
+ forms.push({command:'bill_order',title:'Faturar orçamento aprovado da OS',fields:[choose('order_id','OS',data.orders,'number'),...invoiceFields]});
+ forms.push({command:'bill_purchase',title:'Gerar conta a pagar da compra',fields:[choose('purchase_id','Pedido de compra',data.purchases),...invoiceFields]});
+ forms.push({command:'cash_open',title:'Abrir meu caixa',fields:[choose('entity_id','Entidade empresarial',data.entities),f('opening','Fundo de abertura em dinheiro (R$)','money',{value:0})]});
+ for(const cash of data.cash.filter(c=>!c.closed_at&&c.opened_by===user?.id)) forms.push({command:'cash_close',title:'Fechar meu caixa · '+cash.opened_at+' · previsto '+brl(cash.current_expected),hidden:{id:cash.id},fields:[f('closing_count','Dinheiro contado (R$)','money'),f('reason','Conferência / justificativa da diferença')]});
+ for(const a of data.accounts) {
+  const i=data.invoices.find(i=>i.id===a.invoice_id)!;
+  if(i.cancelled_at||Number(a.paid)>=Number(a.amount))continue;
+  forms.push({command:'settle',title:(i.direction==='receivable'?'Receber':'Pagar')+' · '+i.description+' · parcela '+a.installment+' · saldo '+brl(Number(a.amount)-Number(a.paid)),hidden:{id:a.id},fields:[f('amount','Valor efetivamente pago (R$)','money'),...(data.can_discount?[f('discount','Desconto autorizado que quita parte do saldo (R$)','money',{value:0})]:[]),choice('method','Meio de pagamento',methodLabels),f('fee','Taxa efetiva desta operação (R$)','money',{value:0}),choose('cash_id','Meu caixa aberto (somente dinheiro)',data.cash.filter(c=>!c.closed_at&&c.entity_id===i.entity_id&&c.opened_by===user?.id).map(c=>({...c,name:String(c.opened_at)})),'name',true),f('paid_on','Data do pagamento','date',{value:today}),f('reason','Comprovante / justificativa')]});
+ }
+ for(const p of data.payments.filter(p=>!p.reversed_payment&&!data.payments.some(v=>v.reversed_payment===p.id))) forms.push({command:'reverse',title:'Estornar · '+brl(p.amount)+' · '+p.paid_on+' · '+p.reason,hidden:{id:p.id},fields:[f('paid_on','Data do estorno','date',{value:today}),f('reason','Justificativa do estorno')]});
+ for(const i of data.invoices.filter(i=>!i.cancelled_at&&data.accounts.filter(a=>a.invoice_id===i.id).every(a=>Number(a.paid)===0)))forms.push({command:'cancel_invoice',title:'Cancelar título · '+i.description,hidden:{id:i.id},fields:[f('reason','Justificativa do cancelamento')]});
+ forms.push({command:'cost',title:'Registrar custo direto adicional da OS',fields:[choose('order_id','OS',data.orders,'number'),f('amount','Custo (R$)','money'),f('description','Descrição (mão de obra, terceiro etc.)')]});
+ for(const c of data.costs.filter(c=>!c.reversed_at))forms.push({command:'reverse_cost',title:'Invalidar custo registrado · '+c.description+' · '+brl(c.amount),hidden:{id:c.id},fields:[]});
+}
+let message='';
+if(Astro.request.method==='POST')try {
+ const form=await Astro.request.formData();const spec=forms.find(s=>formKey(s)===form.get('form'));if(!spec)throw new Error();
+ const result=await client.rpc('alpha_finance_command',{command:spec.command,body:formBody(form,spec),request_id:String(form.get('request_id'))});
+ if(result.error)throw new Error();return Astro.redirect('/painel/financeiro?salvo=1',303);
+}catch{Astro.response.status=400;message='Confira o saldo do título, os campos e o caixa. Atualize a página antes de repetir. Estornos em dinheiro exigem o caixa original aberto.';}
+const directions:Record<string,string>={receivable:'A receber',payable:'A pagar'};
+const accountName=(id:unknown)=>{const a=data.accounts.find(a=>a.id===id);return data.invoices.find(i=>i.id===a?.invoice_id)?.description??'Título';};
+---
+<StaffLayout title="Financeiro e caixa">
+ <h1>Financeiro e caixa</h1><nav class="staff-actions"><a href="#contas">Contas</a><a href="#pagamentos">Pagamentos e estornos</a><a href="#caixa">Caixa</a><a href="#operacoes">Operações</a><a href="/painel/indicadores">Relatórios</a></nav>
+ {message&&<p role="alert">{message}</p>}{Astro.url.searchParams.has('salvo')&&<p role="status">Operação financeira registrada.</p>}
+ <p>Faturamento registra a competência do título; recebimento registra dinheiro efetivo. O custo de peças vem das baixas de estoque. Custos diretos adicionais não movimentam caixa: registre também a obrigação a pagar quando houver desembolso. Esta tela não emite documento fiscal.</p>
+ <div id="contas" class="business-table"><table><caption>Contas e parcelas · valores em reais</caption><thead><tr><th>Título / entidade / atividade</th><th>Direção</th><th>Parcela / vencimento</th><th>Valor</th><th>Liquidado com descontos</th><th>Saldo</th></tr></thead><tbody>{data.accounts.map(a=>{const i=data.invoices.find(i=>i.id===a.invoice_id)!;return <tr><td>{i.description}{i.cancelled_at&&' · Cancelado'}<br/>{data.entities.find(e=>e.id===i.entity_id)?.name} · {i.activity==='service'?'Serviço':'Revenda'}</td><td>{directions[String(i.direction)]}</td><td>{a.installment} · {a.due_on}</td><td>{brl(a.amount)}</td><td>{brl(a.paid)}</td><td>{i.cancelled_at?'Cancelado':brl(Number(a.amount)-Number(a.paid))}</td></tr>})}</tbody></table>{!data.accounts.length&&<p>Nenhum título lançado.</p>}</div>
+ <div id="pagamentos" class="business-table"><table><caption>Pagamentos e estornos</caption><thead><tr><th>Data / título</th><th>Operação / meio</th><th>Valor efetivo</th><th>Desconto</th><th>Taxa</th><th>Referência</th></tr></thead><tbody>{data.payments.map(p=><tr><td>{p.paid_on} · {accountName(p.account_id)}</td><td>{p.reversed_payment?'Estorno':'Pagamento'} · {methodLabels[p.method as keyof typeof methodLabels]}</td><td>{brl(p.amount)}</td><td>{brl(p.discount)}</td><td>{brl(p.fee)}</td><td>{p.reason}</td></tr>)}</tbody></table></div>
+ <section id="caixa"><h2>Caixas em dinheiro</h2>{data.cash.map(c=><article class="staff-card"><h3>{data.entities.find(e=>e.id===c.entity_id)?.name} · {c.closed_at?'Fechado':'Aberto'}</h3><p>Abertura: {c.opened_at} · fundo {brl(c.opening)}</p><p>Saldo previsto: {brl(c.closed_at?c.expected:c.current_expected)}</p>{c.closed_at&&<p>Contado: {brl(c.closing_count)} · diferença {brl(Number(c.closing_count)-Number(c.expected))} · {c.close_reason}</p>}</article>)}</section>
+ <section><h2>Taxas configuradas</h2><ul>{data.methods.filter((m,_,a)=>!a.some(v=>v.method===m.method&&Number(v.version)>Number(m.version))).map(m=><li>{methodLabels[m.method as keyof typeof methodLabels]} · versão {m.version} · {Number(m.fee_bps)/100}% + {brl(m.fixed_fee)} · até {m.max_installments} parcelas</li>)}</ul><p>Taxas efetivas são informadas no pagamento; a API pode aplicar a configuração quando a taxa não é informada. Confirme as condições do contrato da operadora.</p></section>
+ <section id="operacoes"><h2>Operações e configurações</h2><p>Comece cadastrando as categorias financeiras. Cada ação preserva o histórico; correções de pagamentos usam estorno.</p>{forms.map((spec,index)=><Form spec={spec} index={index}/>)}</section>
+</StaffLayout>
