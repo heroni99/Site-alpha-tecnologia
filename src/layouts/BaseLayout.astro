@@ -7,6 +7,7 @@ import { siteConfig } from '../config/site';
 import '../styles/global.css';
 
 interface Props {
+  hideFloatingWhatsApp?: boolean;
   title?: string;
   description?: string;
   canonical?: string | URL;
@@ -14,6 +15,7 @@ interface Props {
 }
 
 const {
+  hideFloatingWhatsApp = false,
   title = 'Alpha Tecnologia | Assistência Técnica em Araçatuba',
   description =
     'Assistência técnica em Araçatuba para celulares, notebooks, computadores, consoles e controles. Manutenção, upgrades e reparos especializados.',
@@ -116,6 +118,6 @@ const localBusinessJson = JSON.stringify(localBusiness).replace(/</gu, '\\u003c'
       <slot />
     </main>
     <Footer />
-    <FloatingWhatsApp />
+    {!hideFloatingWhatsApp && <FloatingWhatsApp />}
   </body>
 </html>

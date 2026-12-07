@@ -48,5 +48,5 @@ O site institucional da Alpha Tecnologia mantém Astro, TypeScript strict, CSS p
 - `src/optional/google-places/`: integração antiga inativa, preservada para eventual revisão futura.
 # Atualização de 07/12/2026 — Bloco 3 autorizado
 
-Fases 5, 6 e 7 implementadas e verificadas automaticamente em homologação: estoque/compras, financeiro/garantias, indicadores e revisão de preços. Pendente o aceite manual do Nicolas. Relatório e roteiro em `docs/bloco-3-homologacao.md`. A conta do Pedro fica para depois desse aceite, por orientação explícita do Nicolas. Produção e Bloco 4 não autorizados.
+Fases 5, 6 e 7 homologadas manualmente pelo Nicolas. Bloco 4 autorizado e implementado na branch `bloco-4-atendimento`: Fases 8/9, CRM, preparação de mensagens e assistente sem envio, formulário/UTM, catálogo controlado e portal ligado ao CRM. Relatório em `docs/bloco-4-homologacao.md`; V4 em `docs/precificacao-v4-auditoria.md`. Aguarda homologação manual do Bloco 4. Conta do Pedro pendente. Produção, Bloco 5, serviços pagos, mensagens reais e número comercial não autorizados.
 

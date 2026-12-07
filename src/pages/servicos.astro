@@ -1,0 +1,11 @@
+---
+export const prerender=false;
+import BaseLayout from '../layouts/BaseLayout.astro';
+import {staffAdmin} from '../lib/server/staff-admin';
+const {data}=await staffAdmin()?.rpc('alpha_public_services')??{data:null};
+Astro.response.headers.set('Cache-Control','no-store');
+---
+<BaseLayout title="Serviços | Alpha Tecnologia"><section class="container catalog-main" aria-labelledby="catalog-title"><h1 id="catalog-title">{data?.content.catalog_title??'Serviços da Alpha Tecnologia'}</h1><p>{data?.content.analysis_notice}</p>
+ {data?.services.length?data.services.map(service=><article class="catalog-card"><h2>{service.title}</h2><p>{service.description}</p><p>{service.price===null?'Valor definido após análise e orçamento.':new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(service.price/100)}</p><p>{service.conditions}</p><a class="button-primary" href={'/contato?servico='+encodeURIComponent(service.title)}>Solicitar atendimento</a></article>):<p>Consulte nossa equipe sobre o serviço necessário. Valores e condições são confirmados antes da autorização.</p>}
+ <p><a href="/contato">Falar com a equipe</a> · <a href="/acompanhar">Acompanhar minha OS</a></p></section></BaseLayout>
+<style>.catalog-main{padding-block:3rem;max-width:64rem}.catalog-main h1{font-size:clamp(2rem,6vw,3rem)}.catalog-card{padding:1.5rem;border:1px solid var(--color-border);margin-block:1.5rem;display:grid;gap:1rem}.catalog-card a{justify-self:start}</style>

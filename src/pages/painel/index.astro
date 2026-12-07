@@ -30,6 +30,7 @@ const { error: customersError } = await Astro.locals.staffClient!.rpc('alpha_fin
   {staff.owner && (
     <section class="staff-card">
       <h2>Acessos da equipe</h2>
+      <a class="button-text" href="/painel/site-conteudo">Conteúdo e catálogo público</a>
       <a class="button-text" href="/painel/auditoria-gestao">Histórico da gestão empresarial</a>
       <p>Gerencie funções, permissões individuais e desligamentos.</p>
       <a class="button-text" href="/painel/documentos-modelos">Modelos de documentos</a>

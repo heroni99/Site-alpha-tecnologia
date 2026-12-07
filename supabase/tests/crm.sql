@@ -19,6 +19,8 @@ do $$declare c uuid;m uuid;st uuid;req uuid:=gen_random_uuid();b jsonb;begin
  m:=public.alpha_crm_command('queue',jsonb_build_object('id',c,'code','aftersale'),gen_random_uuid());perform public.alpha_crm_command('simulate',jsonb_build_object('id',m),gen_random_uuid());
  if (select state from alpha_private.message_queue where id=m)<>'blocked' then raise exception 'Optout ignorado';end if;
  begin perform public.alpha_crm_command('update',b||jsonb_build_object('id',c,'revision',999),gen_random_uuid());raise exception 'Versão desatualizada';exception when sqlstate 'PT409' then null;end;
+ update alpha_private.crm_stages set active=false where id<>st;
+ begin perform public.alpha_crm_command('stage',jsonb_build_object('id',st,'label','Última etapa fictícia','position',1,'outcome','open','active',false),gen_random_uuid());raise exception 'Última etapa desativada';exception when invalid_parameter_value then null;end;
 end $$;
 set local role authenticated;
 do $$begin if jsonb_array_length(public.alpha_crm_data(null,'',null)->'cases')<1 then raise exception 'CRM inacessível';end if;end $$;

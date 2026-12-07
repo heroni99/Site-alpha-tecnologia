@@ -3,7 +3,7 @@ export const prerender = false;
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getWhatsAppUrl } from '../lib/whatsapp';
 import { staffAdmin, takeAuthAttempt } from '../lib/server/staff-admin';
-import { trackingCookie, trackingCredentials, trackingLookup } from '../lib/server/tracking';
+import { trackingCookie, trackingCredentials, trackingLookup,trackingDigest } from '../lib/server/tracking';
 import { orderIdentifier } from '../lib/server/order-photos';
 
 const admin=staffAdmin();
@@ -20,6 +20,11 @@ if (Astro.request.method==='POST') {
   if (!admin || allowed!==true) {
     Astro.response.status=allowed===false?429:503;
     feedback='Consulta indisponível no momento. Tente novamente mais tarde.';
+  } else if(action==='support') {
+    const access=trackingLookup(Astro.cookies);const text=String(form?.get('message')??'').trim();const request_id=String(form?.get('request_id')??'');const fingerprint=trackingDigest('session','support:'+request_id+':'+text);
+    const response=access&&fingerprint&&text.length>=3&&text.length<=2000?await admin.rpc('alpha_portal_contact',{...access,request_id,fingerprint,message:text}):null;
+    if(response?.data)return Astro.redirect('/acompanhar?solicitado=1',303);
+    Astro.response.status=403;feedback='Não foi possível registrar. Verifique seu acesso e tente novamente.';
   } else if (action==='enter') {
     const credentials=trackingCredentials(form);
     const lookup=credentials ? trackingLookup(Astro.cookies,credentials) : null;
@@ -62,6 +67,7 @@ const states:Record<string,string>={issued:'Aguardando decisão',estimate:'Estim
   <meta slot="head" name="robots" content="noindex, nofollow" />
   <section class="container tracking">
     <h1>Acompanhar ordem</h1>
+    {Astro.url.searchParams.has('solicitado')&&<p role="status">Solicitação registrada para a equipe.</p>}
     {feedback && <p role="alert">{feedback}</p>}
 <form id="link-tracking" method="post" action="/acompanhar" hidden>
           <input type="hidden" name="action" value="enter" />
@@ -130,6 +136,7 @@ const states:Record<string,string>={issued:'Aguardando decisão',estimate:'Estim
             </form>
           )}
         </section>}
+        <form class="tracking-card" method="post" action="/acompanhar"><h2>Solicitar ajuda sobre esta OS</h2><input type="hidden" name="action" value="support"/><input type="hidden" name="request_id" value={crypto.randomUUID()}/><label>Mensagem para a equipe<textarea name="message" minlength="3" maxlength="2000" required/></label><button class="button-primary">Registrar solicitação</button></form>
         <form method="post" action="/acompanhar"><button class="button-secondary" name="action" value="leave">Encerrar consulta</button></form>
       </>
     )}

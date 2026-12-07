@@ -6,7 +6,7 @@ Site institucional da Alpha Tecnologia, assistência técnica em Araçatuba, SP.
 
 ## Sistema de assistência
 
-Blocos 2 e 3 implementados em desenvolvimento/homologação, preservando o institucional. A área interna está em `http://localhost:4321/painel`. O Bloco 3 inclui estoque, compras, fornecedores com consulta de planilhas em leitura, financeiro, caixa, garantias, indicadores e revisão de propostas de preços. Veja o [relatório e roteiro de homologação do Bloco 3](docs/bloco-3-homologacao.md), com testes, limitações e pendências de segurança. Branch: `bloco-3-gestao`. Aguarda aceite manual do proprietário; produção e Bloco 4 continuam sem autorização.
+Blocos 2 e 3 implementados e Bloco 3 homologado manualmente pelo Nicolas. O Bloco 4 foi autorizado e implementado na branch `bloco-4-atendimento`, preservando o institucional. A área interna está em `http://localhost:4321/painel`: CRM/atendimento, estoque/compras, financeiro/caixa, garantias e indicadores. Há formulário `/contato`, catálogo controlado `/servicos`, preparação de mensagens sem envio e prévia de assistente. Veja o [relatório e roteiro do Bloco 4](docs/bloco-4-homologacao.md), a [auditoria da V4](docs/precificacao-v4-auditoria.md) e o [histórico do Bloco 3](docs/bloco-3-homologacao.md). Produção, Bloco 5, conexão do número comercial e mensagens reais continuam sem autorização.
 
 A Fase 1 acrescenta a área interna com Astro e Supabase. Consulte [Fundação do sistema de assistência](docs/fase-1-fundacao.md) para arquitetura, homologação, administração de acessos, testes e recuperação.
 

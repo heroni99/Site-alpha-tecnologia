@@ -1,0 +1,18 @@
+---
+export const prerender=false;
+import StaffLayout from '../../layouts/StaffLayout.astro';
+import {assistantPreview} from '../../lib/server/communications';
+import {staffAdmin} from '../../lib/server/staff-admin';
+const client=Astro.locals.staffClient!;const {data}=await client.rpc('alpha_crm_data',{target:null,search_text:'',before_date:null});if(!data)return new Response('Acesso não permitido.',{status:403});
+let preview:ReturnType<typeof assistantPreview>|null=null;let message='';
+if(Astro.request.method==='POST')try{
+ const form=await Astro.request.formData();const target=String(form.get('case')??'');const question=String(form.get('question')??'').slice(0,2000);
+ const {data:context}=await client.rpc('alpha_assistant_context',{target});if(!context)throw new Error();preview=assistantPreview(context,question,String(form.get('service')??''));
+ if(preview.handoff){await client.rpc('alpha_assistant_handoff',{target,reason:'Assistente: '+preview.reason+'; intervenção humana solicitada.',request_id:crypto.randomUUID()});}
+}catch{message='Não foi possível consultar os dados deste atendimento.';Astro.response.status=400;}
+const {data:catalog}=await staffAdmin()?.rpc('alpha_public_services')??{data:null};
+---
+<StaffLayout title="Assistente de atendimento"><h1>Assistente de atendimento</h1><p>Preparação de respostas, sem envio. O assistente usa publicações comerciais vigentes; solicita confirmação humana para prazos, garantias, disponibilidade ou informações ausentes. Desativação global e controle humano por atendimento ficam no CRM.</p>{message&&<p role="alert">{message}</p>}
+ <form method="post" class="staff-card"><label>Atendimento<select name="case" required>{data.cases.map(c=><option value={String(c.id)}>{c.name}</option>)}</select></label><label>Serviço publicado (se aplicável)<select name="service"><option value="">Sem serviço definido</option>{catalog?.services.map(s=><option value={s.id}>{s.title}</option>)}</select></label><label>Pergunta fictícia<textarea name="question" maxlength="2000" required/></label><button class="button-primary">Preparar resposta sem enviar</button></form>
+ {preview&&<section class="staff-card"><h2>{preview.handoff?'Encaminhar para a equipe':'Sugestão para revisão humana'}</h2><p>{preview.reason}</p><p>{preview.text}</p></section>}
+</StaffLayout>

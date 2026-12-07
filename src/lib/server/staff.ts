@@ -56,6 +56,17 @@ export type StaffDatabase = {
     Tables: Record<never, never>;
     Views: Record<never, never>;
     Functions: {
+      alpha_crm_attribution_report:{Args:Record<never,never>;Returns:import('./business').BusinessRow[]};
+      alpha_portal_contact:{Args:{token_digest:string|null;order_number:string|null;code_digest:string|null;request_id:string;fingerprint:string;message:string};Returns:string};
+      alpha_crm_search:{Args:{target:string|null;search_text:string;before_date:string|null;stage:string|null;responsible:string|null;awaiting:boolean;followups:boolean};Returns:import('./business').CrmData};
+      alpha_assistant_handoff:{Args:{target:string;reason:string;request_id:string};Returns:string};
+      alpha_prepare_followups:{Args:{as_of:string;request_id:string};Returns:string};
+      alpha_public_services:{Args:Record<never,never>;Returns:import('./communications').PublicCatalog};
+      alpha_site_admin_data:{Args:Record<never,never>;Returns:{content:import('./business').BusinessRow;publications:import('./business').BusinessRow[];services:import('./business').BusinessRow[];rules:import('./business').BusinessRow[];conversions:import('./business').BusinessRow[]}};
+      alpha_site_command:{Args:{command:string;body:Record<string,string|number|boolean|null>;request_id:string};Returns:string};
+      alpha_submit_site_lead:{Args:{request_id:string;payload_hash:string;name:string;phone:string;message:string;attribution:Record<string,string>;marketing:boolean;analytics:boolean};Returns:string};
+      alpha_assistant_context:{Args:{target:string};Returns:import('./communications').AssistantContext};
+      alpha_ingest_whatsapp_test:{Args:import('./communications').TestProviderEvent;Returns:boolean};
       alpha_crm_data:{Args:{target:string|null;search_text:string;before_date:string|null};Returns:import('./business').CrmData};
       alpha_crm_command:{Args:{command:string;body:Record<string,string|number|boolean|null>;request_id:string};Returns:string};
       alpha_review_analysis_proposal:{Args:{target:string;category:string;complexity:string;amount:number;credit:number;days:number;request_id:string};Returns:string};

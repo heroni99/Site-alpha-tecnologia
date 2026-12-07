@@ -1,6 +1,6 @@
 # Plano mestre da Alpha Tecnologia
 
-A autorização vigente abrange o Bloco 3, Fases 5, 6 e 7, após o Bloco 2. O institucional, a autenticação da Fase 1 e a homologação separada são a base. Cada fase exige testes reais, regressão e commit próprio. Produção e Bloco 4 exigem nova autorização. O acesso do Pedro será criado depois da homologação pelo Nicolas, conforme orientação de 07/12/2026.
+A autorização vigente abrange o Bloco 4, Fases 8 e 9, após a homologação manual do Bloco 3 pelo Nicolas em 07/12/2026. O institucional, a autenticação da Fase 1 e a homologação separada são a base. Cada fase exige testes reais, regressão e commit próprio. Produção e Bloco 5/Fase 10 exigem nova autorização. O acesso do Pedro permanece pendente de identificação/autorização específica; nenhuma conta foi presumida.
 
 | Fase | Resultado esperado |
 | --- | --- |
@@ -43,7 +43,11 @@ A OS vincula os módulos. O cadastro inicial exige nome e WhatsApp, sem importa�
 - Estimativas são versões congeladas sem aceite. Podem ser copiadas para nova versão formal após confirmação. A homologação verificou que publicar estimativa não muda o status da OS e não aceita aprovação.
 - Referências comerciais fornecidas de notebooks, consoles e controles TMR estão cadastradas, inativas até revisão. O [guia de homologação do Bloco 2](docs/bloco-2-homologacao.md) documenta o uso e os testes.
 - Domínio Resend verificado, proteção contra senhas vazadas, alerta de `tar` e condições de uso comercial da hospedagem seguem pendentes para produção.
-# Execução atual — Bloco 3
+# Histórico — Bloco 3
 
 Autorização explícita do proprietário: executar sequencialmente as Fases 5 (estoque/fornecedores/compras), 6 (financeiro/garantias) e 7 (indicadores), preservando os blocos anteriores. Branch `bloco-3-gestao`, ambiente de homologação. Bloco 4 e produção continuam bloqueados até nova autorização. Ver `docs/bloco-3-homologacao.md`.
+
+## Execução atual — Bloco 4
+
+Bloco 3 homologado manualmente. Branch `bloco-4-atendimento`, baseada em `4f66715`. Fases 8/9 implementadas em homologação: CRM e funil, consentimento/opt-out, rascunhos e simulações, arquitetura de webhook oficial de teste e assistente sem envio, formulário com UTM, catálogo com aprovação/publicação explícita e integração do portal com CRM. V4 preservada como 140 propostas pendentes, além das 138 históricas, com auditoria de correspondência e cálculos. Ver `docs/bloco-4-homologacao.md` e `docs/precificacao-v4-auditoria.md`. Sem produção, número comercial, mensagens reais, serviços pagos, instalação Chatwoot/n8n ou Bloco 5.
 

@@ -1,0 +1,44 @@
+begin;
+insert into auth.users(id,email) values('b1000000-0000-4000-8000-000000000001','site-owner@example.invalid');
+insert into auth.sessions(id,user_id) values('b2000000-0000-4000-8000-000000000001','b1000000-0000-4000-8000-000000000001');
+insert into alpha_private.staff(user_id,display_name,active,owner) values('b1000000-0000-4000-8000-000000000001','Proprietário site fictício',true,true);
+set local request.jwt.claims='{"sub":"b1000000-0000-4000-8000-000000000001","session_id":"b2000000-0000-4000-8000-000000000001","aal":"aal2"}';
+create temporary table communication_ids(id uuid);
+do $$declare s uuid;r uuid;pub uuid;c uuid;o uuid;cas uuid;req uuid:=gen_random_uuid();begin
+ s:=public.alpha_save_catalog_service(null,'Serviço público fictício','notebook',true);
+ r:=public.alpha_publish_price_rule(null,0,'Regra pública fictícia','fixed',jsonb_build_object('service',s::text,'category','notebook'),'{"base":[],"amount":12345,"round_to":1}',100,null,null,true,now());
+ pub:=public.alpha_site_command('publication',jsonb_build_object('service_id',s,'rule',r::text||':1','title','Serviço público fictício','description','Descrição fictícia aprovada','conditions','Condições fictícias aprovadas','published',true),req);
+ if not exists(select 1 from jsonb_array_elements(alpha_private.public_services()->'services') x where x->>'id'=s::text and x->>'price'='12345') then raise exception 'Preço publicado incorreto';end if;
+ perform public.alpha_publish_price_rule(r,1,'Regra pública fictícia','fixed',jsonb_build_object('service',s::text,'category','notebook'),'{"base":[],"amount":15000,"round_to":1}',100,null,null,true,now());
+ if exists(select 1 from jsonb_array_elements(alpha_private.public_services()->'services') x where x->>'id'=s::text) then raise exception 'Regra atualizada sem revisão pública';end if;
+ c:=public.alpha_create_customer('Cliente fictício portal CRM','55180000002222');
+ o:=public.alpha_receive_order(gen_random_uuid(),c,null,'notebook','Teste','Modelo','','Defeito fictício','','','normal',null);
+ perform public.alpha_tracking_admin(o,'issue',repeat('d',64),repeat('e',64),90,false);
+ cas:=alpha_private.portal_contact(repeat('d',64),null,null,gen_random_uuid(),repeat('f',64),'Solicitação fictícia pelo portal');
+ if not exists(select 1 from alpha_private.crm_cases where id=cas and order_id=o and customer_id=c) then raise exception 'Portal sem vínculo';end if;
+ begin perform alpha_private.portal_contact(repeat('0',64),null,null,gen_random_uuid(),repeat('f',64),'Acesso inválido');raise exception 'Token inválido aceito';exception when insufficient_privilege then null;end;
+ insert into communication_ids values(cas);
+end $$;
+set local role service_role;
+do $$declare c uuid;r uuid:=gen_random_uuid();view jsonb;begin
+ c:=public.alpha_submit_site_lead(r,repeat('a',64),'Lead fictício site','55180000003333','Mensagem fictícia','{"utm_source":"teste","utm_campaign":"fixture"}',false,true);
+ if public.alpha_submit_site_lead(r,repeat('a',64),'Lead fictício site','55180000003333','Mensagem fictícia','{"utm_source":"teste","utm_campaign":"fixture"}',false,true)<>c then raise exception 'Formulário duplicado';end if;
+ begin perform public.alpha_submit_site_lead(r,repeat('b',64),'Outro fictício','55180000003333','Mensagem diferente','{}',false,false);raise exception 'Nonce reutilizado';exception when invalid_parameter_value then null;end;
+ if not public.alpha_ingest_whatsapp_test('fixture.wamid.1','fixture-bsuid','inbound','SAIR','received_test') then raise exception 'Webhook não registrado';end if;
+ if public.alpha_ingest_whatsapp_test('fixture.wamid.1','fixture-bsuid','inbound','SAIR','received_test') then raise exception 'Webhook duplicado';end if;
+ view:=public.alpha_public_services();if view::text ~ 'internal_inputs|unit_cost|supplier|minimum_margin|pricing_rule' then raise exception 'Projeção pública com dados internos';end if;
+end $$;
+reset role;
+set local role authenticated;
+do $$declare result jsonb;begin
+ result:=public.alpha_crm_search(null,'Lead fictício site',null,null,null,false,false);
+ if jsonb_array_length(result->'cases')<>1 then raise exception 'Busca CRM falhou';end if;
+ if result->'cases'->0->'attribution'->>'utm_source'<>'teste' then raise exception 'UTM não registrado';end if;
+ if not exists(select 1 from jsonb_array_elements(public.alpha_crm_attribution_report()) x where x->>'source'='teste' and x->>'campaign'='fixture') then raise exception 'UTM não aparece no relatório';end if;
+ perform public.alpha_assistant_handoff((result->'cases'->0->>'id')::uuid,'Transferência fictícia',gen_random_uuid());
+ if public.alpha_assistant_context((result->'cases'->0->>'id')::uuid)->>'human_control'<>'true' then raise exception 'Handoff não pausou';end if;
+ begin perform public.alpha_submit_site_lead(gen_random_uuid(),repeat('c',64),'Não permitido','55180000005555','Mensagem fictícia','{}',false,false);raise exception 'Funcionário chamou gateway público';exception when insufficient_privilege then null;end;
+end $$;
+set local role anon;
+do $$begin perform public.alpha_site_admin_data();raise exception 'Admin exposto';exception when insufficient_privilege then null;end $$;
+rollback;

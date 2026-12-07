@@ -1,0 +1,40 @@
+---
+export const prerender=false;
+import {createHmac,timingSafeEqual} from 'node:crypto';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import {staffAdmin,takeAuthAttempt} from '../lib/server/staff-admin';
+import {readLimitedBody} from '../lib/server/communications';
+const admin=staffAdmin();const secret=process.env.SUPABASE_SECRET_KEY??import.meta.env.SUPABASE_SECRET_KEY;
+const {data:catalog}=admin?await admin.rpc('alpha_public_services'):{data:null};
+const requestId=crypto.randomUUID();const issued=String(Date.now());
+const sign=(id:string,stamp:string)=>secret?createHmac('sha256',secret).update(id+':'+stamp).digest('hex'):'';
+let message='';
+if(Astro.request.method==='POST')try{
+ const form=new URLSearchParams(await readLimitedBody(Astro.request,12000));const value=(name:string)=>form.get(name)?.trim()??'';
+ const id=value('request_id'),stamp=value('issued'),signature=value('signature');
+ if(!/^[a-f0-9-]{36}$/.test(id)||!/^\d{13}$/.test(stamp)||!/^\w{64}$/.test(signature)||!secret||Date.now()-Number(stamp)>30*60*1000||Number(stamp)>Date.now()||!timingSafeEqual(Buffer.from(signature),Buffer.from(sign(id,stamp)))||value('website')||value('contact_consent')!=='yes')throw new Error();
+ const name=value('name'),phone=value('phone').replace(/\D/g,''),text=value('message');
+ if(name.length<2||name.length>120||!/^[1-9]\d{9,14}$/.test(phone)||text.length<3||text.length>2000)throw new Error();
+ const allowed=await takeAuthAttempt('tracking','site-lead:'+Astro.clientAddress);if(allowed!==true){Astro.response.status=allowed===false?429:503;throw new Error();}
+ const phoneAllowed=await takeAuthAttempt('tracking','site-lead-phone:'+phone);if(phoneAllowed!==true){Astro.response.status=429;throw new Error();}
+ const attribution:Record<string,string>={landing:'/contato'};for(const key of ['utm_source','utm_medium','utm_campaign','utm_content','utm_term'])if(value(key))attribution[key]=value(key).slice(0,120);
+ const marketing=value('marketing')==='yes',analytics=value('analytics')==='yes';
+ const payload_hash=createHmac('sha256',secret).update(JSON.stringify({name,phone,text,attribution,marketing,analytics})).digest('hex');
+ const result=await admin?.rpc('alpha_submit_site_lead',{request_id:id,payload_hash,name,phone,message:text,attribution,marketing,analytics});if(!result||result.error)throw new Error();
+ return Astro.redirect('/contato?enviado=1',303);
+}catch{if(Astro.response.status===200)Astro.response.status=400;message='Não foi possível registrar. Confira os campos e o consentimento. Se necessário, tente novamente mais tarde.';}
+Astro.response.headers.set('Cache-Control','private, no-store');
+---
+<BaseLayout title="Solicitar atendimento | Alpha Tecnologia" hideFloatingWhatsApp><section class="container lead-main" aria-labelledby="lead-title"><h1 id="lead-title">Solicitar atendimento</h1><p>{catalog?.content.contact_intro??'Conte o que aconteceu com seu equipamento. Nossa equipe orientará o atendimento.'}</p>
+ {Astro.url.searchParams.has('enviado')&&<p role="status">Solicitação registrada. A equipe acompanhará seu atendimento. Nenhuma mensagem automática foi enviada.</p>}{message&&<p role="alert">{message}</p>}
+ <form method="post" class="lead-form"><input type="hidden" name="request_id" value={requestId}/><input type="hidden" name="issued" value={issued}/><input type="hidden" name="signature" value={sign(requestId,issued)}/>
+ {['utm_source','utm_medium','utm_campaign','utm_content','utm_term'].map(key=><input type="hidden" name={key} value={Astro.url.searchParams.get(key)?.slice(0,120)??''}/>)}
+ <label>Nome<input name="name" autocomplete="name" minlength="2" maxlength="120" required/></label><label>WhatsApp com país e DDD<input name="phone" type="tel" autocomplete="tel" placeholder="55 + DDD + número" maxlength="25" required/></label>
+ <label>Equipamento e solicitação<textarea name="message" minlength="3" maxlength="2000" rows="5" required>{Astro.url.searchParams.get('servico')?.slice(0,160)}</textarea></label>
+ <div class="lead-trap" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"/></label></div>
+ <label class="lead-check"><input type="checkbox" name="contact_consent" value="yes" required/> Autorizo o uso dos dados para responder a esta solicitação.</label>
+ <label class="lead-check"><input type="checkbox" name="marketing" value="yes"/> Também autorizo acompanhamentos e mensagens de pós-venda. Posso cancelar a qualquer momento.</label>
+ <label class="lead-check"><input type="checkbox" name="analytics" value="yes"/> Autorizo registrar a conversão deste contato para mensuração de campanhas. Nenhum dado será enviado à Meta nesta etapa.</label>
+ <p>{catalog?.content.privacy_notice}<a href="/politica-de-privacidade"> Política de privacidade</a></p><button class="button-primary" type="submit">Registrar solicitação</button>
+ </form><p><a href="/acompanhar">Já tem uma OS? Acompanhe seu equipamento</a></p><p>{catalog?.content.analysis_notice}</p></section></BaseLayout>
+<style>.lead-main{padding-block:3rem;max-width:48rem}.lead-main h1{font-size:clamp(2rem,6vw,3rem)}.lead-form{display:grid;gap:1.25rem;margin-block:2rem}.lead-form input:not([type=checkbox]),.lead-form textarea{display:block;width:100%;padding:.8rem;background:var(--color-surface);color:var(--color-text-primary);border:1px solid var(--color-border);margin-top:.4rem}.lead-check{display:flex;gap:.75rem;align-items:start}.lead-check input{margin-top:.35rem;min-width:1.2rem;min-height:1.2rem}.lead-trap{position:absolute;left:-9999px}.lead-form button{justify-self:start}</style>
