@@ -45,15 +45,17 @@ const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', d
 <StaffLayout title={order.number}>
   <a href="/painel/ordens">Ordens de serviço</a>
   <h1>{order.number}</h1>
-  <a href={'/painel/ordens/documentos?os=' + id}>Documentos</a>
+  <nav class="staff-actions" aria-label="Ações da ordem">
+  <a class="button-secondary" href={'/painel/ordens/documentos?os=' + id}>Documentos e impressão</a>
+  <a class="button-secondary" href={'/painel/ordens/comprovante?os=' + id}>Comprovante de recebimento</a>
 {tracking && <a href={'/painel/ordens/acompanhamento?os=' + id}>Acompanhamento do cliente</a>}
 {analysis && <a href={'/painel/ordens/analise?os=' + id}>Taxa de análise</a>}
 {quotes && <a href={'/painel/ordens/orcamentos?os=' + id}>Orçamentos</a>}
 {diagnostic && <a href={'/painel/ordens/diagnostico?os=' + id}>Diagnóstico técnico</a>}
   {order.status === 'ready' && <a href={'/painel/ordens/retirada?os=' + id}>Registrar retirada</a>}
-  <a href={'/painel/ordens/comprovante?os=' + id}>Comprovante de recebimento</a>
   <a href={'/painel/ordens/checklist?os=' + id}>Checklist de equipamento</a>
   <a href={'/painel/ordens/fotos?os=' + id}>Fotografias privadas</a>
+  </nav>
   <section class="staff-card">
     <h2>Recebimento</h2>
     <dl>

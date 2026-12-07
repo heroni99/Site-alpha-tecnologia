@@ -66,7 +66,9 @@ const states:Record<string,string>={issued:'Aguardando decisão',estimate:'Estim
 <BaseLayout title="Acompanhar ordem | Alpha Tecnologia">
   <meta slot="head" name="robots" content="noindex, nofollow" />
   <section class="container tracking">
+    <p class="text-eyebrow">ACOMPANHAMENTO DO REPARO</p>
     <h1>Acompanhar ordem</h1>
+    {!data && <p class="tracking-intro">Informe o número da OS e o código de segurança do seu comprovante. Você também pode escanear o QR Code impresso.</p>}
     {Astro.url.searchParams.has('solicitado')&&<p role="status">Solicitação registrada para a equipe.</p>}
     {feedback && <p role="alert">{feedback}</p>}
 <form id="link-tracking" method="post" action="/acompanhar" hidden>
@@ -78,8 +80,8 @@ const states:Record<string,string>={issued:'Aguardando decisão',estimate:'Estim
 
         <form class="tracking-card" method="post" action="/acompanhar">
           <input type="hidden" name="action" value="enter" />
-          <label>Número da ordem <input name="number" maxlength="40" required /></label>
-          <label>Código de segurança <input name="code" type="password" inputmode="numeric" minlength="8" maxlength="8" autocomplete="off" required /></label>
+          <label>Número da ordem <input name="number" maxlength="40" autocapitalize="characters" spellcheck="false" required /></label>
+          <label>Código de segurança <input name="code" type="password" inputmode="numeric" pattern="[0-9]{8}" minlength="8" maxlength="8" autocomplete="off" required /></label>
           <button class="button-primary">Consultar</button>
         </form>
       </>
@@ -88,7 +90,7 @@ const states:Record<string,string>={issued:'Aguardando decisão',estimate:'Estim
         {!feedback && Astro.url.searchParams.get('decisao')==='1' && <p role="status">Sua decisão foi registrada.</p>}
         <section class="tracking-card">
           <h2>{data.number} · {data.equipment}</h2>
-          <p>{data.status}</p>
+          <p class="tracking-status">{data.status}</p>
           <p>Recebido em {date.format(new Date(data.received_at))}</p>
           {data.due_on && <p>Prazo informado: {data.due_on.split('-').reverse().join('/')}</p>}
           <ol>{data.timeline.map(event=><li>{date.format(new Date(event.date))} · {event.status}</li>)}</ol>
@@ -153,9 +155,15 @@ const states:Record<string,string>={issued:'Aguardando decisão',estimate:'Estim
   }
 </script>
 <style>
-  .tracking { max-width: 62rem; padding-block: 3rem; }
-  .tracking-card { display:grid; gap: 1rem; padding: 1.5rem; margin-block:1.25rem; border:1px solid var(--color-border); }
-  .tracking-card input:not([type="checkbox"]) { display:block; min-height:2.75rem; padding:.5rem; width:min(100%,24rem); background:var(--color-surface);color:inherit;border:1px solid #888; }
+  .tracking { max-width: 54rem; padding-block: clamp(2.5rem, 7vw, 5rem); }
+  .tracking h1 { margin-block: .6rem; }
+  .tracking-intro { color: var(--color-text-secondary); max-width: 50ch; }
+  .tracking-status { color: var(--color-accent); font-weight: 750; }
+  .tracking-card { display:grid; gap: 1rem; padding: clamp(1rem, 4vw, 2rem); margin-block:1.5rem; border:1px solid var(--color-border); border-radius:.75rem; background:var(--color-surface); }
+  .tracking-card input:not([type="checkbox"]), .tracking-card textarea { display:block; min-height:2.75rem; margin-top:.35rem; padding:.6rem; width:min(100%,32rem); background:var(--color-background);color:inherit;border:1px solid #888; border-radius:.35rem; }
+  .tracking-card ol { padding-inline-start: 1.4rem; }
+  .tracking-card ol li + li { margin-top:.5rem; }
+  .tracking-card figcaption { margin-top:.35rem; color: var(--color-text-secondary); }
   .tracking-card button { justify-self:start; }
   .tracking-actions { display:flex; gap:.75rem; flex-wrap:wrap; }
 </style>

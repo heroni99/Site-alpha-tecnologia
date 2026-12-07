@@ -56,7 +56,11 @@ globalThis.fetch = async (input, init) => {
     case '/rest/v1/rpc/alpha_owner_mfa_required':
       return Response.json(true);
     case '/rest/v1/rpc/alpha_order_overview':
-      return Response.json({ open: 0, late: 0, today: 0, statuses: [] });
+      return Response.json({ open: 3, late: 1, today: 1, statuses: [{ label: 'Em manutenção', total: 3 }] });
+    case '/rest/v1/rpc/alpha_can_use_crm':
+      return Response.json(false);
+    case '/rest/v1/rpc/alpha_business_capabilities':
+      return Response.json({ stock: false, finance: false, warranty: false, reports: false });
     case '/rest/v1/rpc/alpha_find_customers':
       return Response.json([]);
     case '/rest/v1/rpc/alpha_staff_directory':
@@ -98,7 +102,10 @@ assert.ok(cookies.some((value) => /secure/i.test(value) && /httponly/i.test(valu
 const cookie = cookies.map((value) => value.split(';')[0]).join('; ');
 const panel = await request('/painel', { headers: { cookie } });
 assert.equal(panel.status, 200);
-assert.match(await panel.text(), /Pessoa de teste/);
+const panelHtml = await panel.text();
+assert.match(panelHtml, /Pessoa de teste/);
+assert.match(panelHtml, /Em manutenção/);
+assert.match(panelHtml, /33%/);
 assert.equal((await request('/painel/funcionarios', { headers: { cookie } })).status, 200);
 owner = false;
 assert.equal((await request('/painel/funcionarios', { headers: { cookie } })).status, 403);

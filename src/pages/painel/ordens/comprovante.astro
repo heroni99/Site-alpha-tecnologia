@@ -1,14 +1,21 @@
 ---
 export const prerender = false;
 import StaffLayout from '../../../layouts/StaffLayout.astro';
+import PrintTracking from '../../../components/PrintTracking.astro';
+import { printTracking } from '../../../lib/server/print-tracking';
 import { orderIdentifier } from '../../../lib/server/order-photos';
 const target = Astro.url.searchParams.get('os');
 if (!target || !orderIdentifier.test(target)) return new Response('Ordem não encontrada.',{status:404});
-const issue = Astro.request.method === 'POST';
-const {data,error} = await Astro.locals.staffClient!.rpc('alpha_order_receipt',{target,issue_document:issue});
+const form = Astro.request.method === 'POST' ? await Astro.request.formData() : null;
+const preparePrint = form?.get('action') === 'print-tracking';
+const issue = form !== null && !preparePrint;
+const client = Astro.locals.staffClient!;
+const {data,error} = await client.rpc('alpha_order_receipt',{target,issue_document:issue});
 if (!data) return new Response('Comprovante indisponível.',{status:error?.code === '42501' ? 403 : 503});
 if (issue && data.document) return Astro.redirect('/painel/ordens/comprovante?os=' + target,303);
 const doc = data.document;
+const tracking = doc ? await printTracking(client, target, Astro.url, preparePrint) : null;
+if (preparePrint && !tracking?.print) Astro.response.status = tracking?.allowed ? 503 : 403;
 const label: Record<string,string> = {ok:'Funcionando',fault:'Com defeito',untested:'Não testado',na:'Não aplicável'};
 const date = new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
 ---
@@ -29,7 +36,8 @@ const date = new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateS
       </dl>
       <h2>Checklist</h2>
       <ul>{doc.checklist.map(item => <li>{item.item} · {label[item.result] ?? 'Não testado'}</li>)}</ul>
-      <p class="print-hidden">Use o comando Imprimir do navegador para imprimir ou salvar em PDF.</p>
+      {preparePrint && !tracking?.print && <p class="print-hidden" role="alert">O QR Code não foi emitido. Confira suas permissões e tente novamente.</p>}
+      <PrintTracking action={'/painel/ordens/comprovante?os=' + target} allowed={tracking?.allowed ?? false} active={tracking?.active} print={tracking?.print} />
     </article>
   ) : (
     <>
@@ -44,7 +52,9 @@ const date = new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateS
   dd { margin: .15rem 0; }
   @media print {
     :global(body) { background: #fff !important; color: #000 !important; }
-    :global(.staff-header nav), :global(.skip-link), .print-hidden { display: none !important; }
+    :global(.staff-header), :global(.skip-link), .print-hidden { display: none !important; }
+    :global(.staff-main) { padding: 0; }
+    :global(.receipt p) { color: #000; }
     :global(.staff-header) { background: #fff !important; color: #000 !important; }
     .receipt { max-width: none; }
   }

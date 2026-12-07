@@ -28,6 +28,7 @@ const [brandMain, ...brandRest] = siteConfig.name.split(' ');
       )}
     </a>
 
+    <a class="site-header__tracking" href="/acompanhar">Rastrear OS</a>
     <button
       class="site-header__menu-toggle"
       type="button"
@@ -217,9 +218,23 @@ const [brandMain, ...brandRest] = siteConfig.name.split(' ');
     display: none;
   }
 
+  .site-header__tracking { display: none; }
+
   @media (max-width: 69.999rem) {
+    .site-header__tracking {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.75rem;
+      margin-inline-start: auto;
+      color: var(--color-accent);
+      font-size: .875rem;
+      font-weight: 750;
+      white-space: nowrap;
+    }
+
     .site-header__inner {
       flex-wrap: wrap;
+      gap: clamp(.5rem, 3vw, 1rem);
       min-block-size: 4.25rem;
     }
 
@@ -260,7 +275,7 @@ const [brandMain, ...brandRest] = siteConfig.name.split(' ');
       align-items: center;
       gap: var(--space-2);
       min-block-size: 2.75rem;
-      margin-inline-start: auto;
+      margin-inline-start: 0;
       padding: var(--space-2) var(--space-3);
       border: 1px solid var(--alpha-gray);
       border-radius: var(--radius-small);

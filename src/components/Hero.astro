@@ -29,6 +29,10 @@ import { getWhatsAppUrl } from '../lib/whatsapp';
         </a>
         <a class="button-secondary" href="/#servicos">Conhecer serviços</a>
       </div>
+      <a class="hero__tracking" href="/acompanhar">
+        <span><strong>Acompanhe seu reparo</strong><small>Consulte o andamento da sua ordem de serviço.</small></span>
+        <span aria-hidden="true">→</span>
+      </a>
     </div>
 
     {heroPhoto && (
@@ -109,6 +113,25 @@ import { getWhatsAppUrl } from '../lib/whatsapp';
     inline-size: min(100%, 34rem);
     justify-self: center;
   }
+
+  .hero__tracking {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    max-width: 28rem;
+    margin-block-start: 1.25rem;
+    padding: .85rem 1rem;
+    border: 1px solid var(--color-border);
+    border-inline-start: 3px solid var(--color-accent);
+    border-radius: var(--radius-small);
+    background: var(--color-surface);
+    text-decoration: none;
+  }
+  .hero__tracking strong, .hero__tracking small { display: block; }
+  .hero__tracking small { margin-top: .2rem; color: var(--color-text-secondary); }
+  .hero__tracking > span:last-child { color: var(--color-accent); font-size: 1.25rem; }
+  .hero__tracking:hover { border-color: var(--color-accent); }
 
   .hero__media :global(img) {
     display: block;

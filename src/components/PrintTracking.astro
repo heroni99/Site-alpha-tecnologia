@@ -1,0 +1,50 @@
+---
+interface Props {
+  action: string;
+  allowed: boolean;
+  active?: boolean;
+  print?: { qr: string; code: string; link: string; number: string };
+}
+const { action, allowed, active, print } = Astro.props;
+---
+{print && (
+  <section class="tracking-slip" aria-label="Rastreio da ordem">
+    <svg role="img" aria-label="QR Code do acompanhamento" viewBox="0 0 49 49" width="144" height="144" shape-rendering="crispEdges">
+      <rect width="49" height="49" fill="white" /><path d={print.qr} fill="black" />
+    </svg>
+    <div>
+      <h2>Acompanhe o reparo</h2>
+      <p>Escaneie com a câmera do celular ou consulte com os dados abaixo.</p>
+      <p><b>Ordem</b> {print.number}<br /><b>Código de segurança</b> <strong>{print.code}</strong></p>
+      <a class="print-hidden" href={print.link} rel="noreferrer">Abrir rastreio da ordem</a>
+    </div>
+  </section>
+)}
+<div class="print-tools print-hidden">
+  {allowed && !print && (
+    <form action={action} method="post">
+      <button class="button-primary" name="action" value="print-tracking">{active ? 'Renovar QR Code para imprimir' : 'Preparar impressão com QR Code'}</button>
+      {active && <p>Para reimprimir sem renovar, use o PDF que você salvou. A renovação invalida o link e o código anteriores.</p>}
+    </form>
+  )}
+  <button class="button-secondary" type="button" data-print-order>{print ? 'Imprimir ou salvar em PDF' : 'Imprimir sem QR Code'}</button>
+</div>
+<script>
+  document.querySelectorAll('[data-print-order]').forEach(button => {
+    button.addEventListener('click', () => window.print());
+  });
+</script>
+<style>
+  .tracking-slip { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-block: 1.5rem; padding: 1rem; border: 1px solid var(--color-border); break-inside: avoid; }
+  .tracking-slip h2 { font-size: 1.15rem; }
+  .tracking-slip p { margin-block: .35rem; }
+  .tracking-slip svg { flex: none; }
+  .print-tools { display:flex; flex-wrap:wrap; align-items: start; gap: .75rem; margin-block: 1rem; }
+  .print-tools p { margin-block: .45rem; max-width: 52ch; }
+  @media print {
+    .print-hidden { display: none !important; }
+    .tracking-slip { color: #000; border-color: #555; }
+    .tracking-slip p { color: #000; }
+    .tracking-slip svg { width: 34mm; height: 34mm; }
+  }
+</style>
