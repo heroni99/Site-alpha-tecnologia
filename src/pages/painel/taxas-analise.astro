@@ -1,0 +1,45 @@
+---
+export const prerender = false;
+import StaffLayout from '../../layouts/StaffLayout.astro';
+import { decimalInput } from '../../lib/pricing-fields';
+if (!Astro.locals.staff?.owner) return new Response('Acesso não autorizado.',{status:403});
+const client=Astro.locals.staffClient!;
+const {data}=await client.rpc('alpha_analysis_settings',{
+  new_category:'',new_complexity:'',new_amount:null,new_credit:null,new_days:null,
+});
+if (!data) return new Response('Taxas indisponíveis.',{status:503});
+let feedback='';
+if (Astro.request.method==='POST') {
+  const form=await Astro.request.formData().catch(()=>null);
+  const value=(key:string)=>String(form?.get(key)??'').trim();
+  try {
+    const {error}=await client.rpc('alpha_analysis_settings',{
+      new_category:value('category'),new_complexity:value('complexity'),new_amount:decimalInput(value('amount'),2,1000000),
+      new_credit:decimalInput(value('credit'),2,1000000),new_days:decimalInput(value('days'),0,90),
+    });
+    if (!error) return Astro.redirect('/painel/taxas-analise?salvo=1',303);
+    throw new Error();
+  } catch {
+    Astro.response.status=400;
+    feedback='Confira a categoria, o prazo e o abatimento. O abatimento pode ser de até o valor da taxa.';
+  }
+}
+---
+<StaffLayout title="Configurar análise técnica">
+  <h1>Configurar análise técnica</h1>
+  <p>Categoria e complexidade identificam a taxa. As propostas já registradas mantêm seus valores.</p>
+  {feedback && <p role="alert">{feedback}</p>}
+  {!feedback && Astro.url.searchParams.get('salvo')==='1' && <p role="status">Taxa salva.</p>}
+  {[...data.rules,{category:null,complexity:'',amount:0,credit:0,days:3}].map(rule=>(
+    <form class="staff-card" method="post" action="/painel/taxas-analise">
+      <label>Categoria <select name="category"><option value="">Geral</option>
+        {data.categories.map(c=><option value={c.code} selected={c.code===rule.category}>{c.label}</option>)}
+      </select></label>
+      <label>Complexidade <input name="complexity" maxlength="100" value={rule.complexity} /></label>
+      <label>Taxa em R$ <input name="amount" inputmode="decimal" value={rule.amount/100} required /></label>
+      <label>Abatimento previsto no reparo em R$ <input name="credit" inputmode="decimal" value={rule.credit/100} required /></label>
+      <label>Prazo em dias <input name="days" type="number" min="1" max="90" value={rule.days} required /></label>
+      <button class="button-primary">Salvar taxa</button>
+    </form>
+  ))}
+</StaffLayout>

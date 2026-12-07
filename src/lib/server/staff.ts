@@ -104,11 +104,21 @@ export type StaffDatabase = {
         Args: { customer: string };
         Returns: { categories: { code: string; label: string }[]; devices: { id: string; brand: string; model: string }[] };
       };
+      alpha_analysis_for_order: { Args: { target: string }; Returns: { can_propose: boolean;
+        current: { state: string; amount: number; credit: number; days: number } | null;
+        rules: { id: string; complexity: string; amount: number; credit: number; days: number }[];
+      } };
+      alpha_analysis_action: { Args: { target: string; action: string; rule: string|null; confirmed: boolean }; Returns: undefined };
+      alpha_analysis_settings: { Args: { new_category: string; new_complexity: string;
+        new_amount: number|null; new_credit: number|null; new_days: number|null }; Returns: {
+        categories: { code:string; label:string }[];
+        rules: { category: string|null; complexity: string; amount: number; credit: number; days: number }[];
+      } };
       alpha_quotes_for_order: { Args: { target: string }; Returns: {
         number: string; status: string; can_write: boolean; can_override: boolean; can_issue: boolean; can_decide: boolean;
         services: { id: string; label: string }[];
         versions: { id: string; version: number; state: string; total: number; deadline: string; warranty: string;
-          terms: string; valid_until: string | null; issued_at: string | null;
+          terms: string; valid_until: string | null; issued_at: string | null; analysis_credit: number;
           items: { id: string; description: string; quantity: number; unit_material: number; unit_total: number }[];
         }[];
       } };

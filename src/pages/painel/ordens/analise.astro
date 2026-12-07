@@ -1,0 +1,53 @@
+---
+export const prerender = false;
+import StaffLayout from '../../../layouts/StaffLayout.astro';
+import { orderIdentifier } from '../../../lib/server/order-photos';
+const target=Astro.url.searchParams.get('os');
+if (!target || !orderIdentifier.test(target)) return new Response('Ordem não encontrada.',{status:404});
+const client=Astro.locals.staffClient!;
+const {data}=await client.rpc('alpha_analysis_for_order',{target});
+if (!data) return new Response('Análise indisponível.',{status:403});
+const page='/painel/ordens/analise?os='+target;
+const money=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+const labels:Record<string,string>={pending:'Aguardando autorização',accepted:'Autorizada',declined:'Recusada',waived:'Isenta'};
+let feedback='';
+if (Astro.request.method==='POST') {
+  const form=await Astro.request.formData().catch(()=>null);
+  const action=String(form?.get('action')??'');
+  const rule=String(form?.get('rule')??'');
+  if (!['accept','decline','waive','propose'].includes(action) || (action==='propose'&&!orderIdentifier.test(rule))) {
+    Astro.response.status=400;
+    feedback='Confira a proposta.';
+  } else {
+    const {error}=await client.rpc('alpha_analysis_action',{target,action,rule:rule||null,confirmed:form?.has('confirmed')??false});
+    if (!error) return Astro.redirect(page,303);
+    Astro.response.status=error.code==='PT409'?409:error.code==='42501'?403:400;
+    feedback='Confira a confirmação, o estado da OS e sua permissão.';
+  }
+}
+---
+<StaffLayout title="Taxa de análise técnica">
+  <a href={'/painel/ordens/'+target}>Voltar à ordem</a>
+  <h1>Taxa de análise técnica</h1>
+  {feedback && <p role="alert">{feedback}</p>}
+  {data.current && <section class="staff-card">
+    <h2>{labels[data.current.state]}</h2>
+    <p>Taxa {money.format(data.current.amount/100)} · Abatimento previsto {money.format(data.current.credit/100)} · Prazo {data.current.days} dia(s)</p>
+    {data.can_propose && ['pending','declined'].includes(data.current.state) && <form method="post" action={page}>
+      <label><input type="checkbox" name="confirmed" required /> Confirmei a decisão sobre esta proposta</label>
+      <div class="staff-actions">
+        {data.current.state==='pending' && <>
+          <button class="button-primary" name="action" value="accept">Registrar autorização</button>
+          <button class="button-secondary" name="action" value="decline">Registrar recusa</button>
+        </>}
+        {Astro.locals.staff?.owner && <button class="button-secondary" name="action" value="waive">Isentar análise</button>}
+      </div>
+    </form>}
+  </section>}
+  {!data.current && data.can_propose && <form class="staff-card" method="post" action={page}>
+    <label>Regra de análise <select name="rule" required><option value="">Selecione</option>
+      {data.rules.map(rule=><option value={rule.id}>{rule.complexity||'Análise padrão'} · {money.format(rule.amount/100)} · {rule.days} dia(s)</option>)}
+    </select></label>
+    <button class="button-primary" name="action" value="propose">Registrar proposta</button>
+  </form>}
+</StaffLayout>

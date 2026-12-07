@@ -23,6 +23,7 @@ const state:Record<string,string>={issued:'Emitido',approved:'Aprovado',declined
         <td>{money((item.unit_total-item.unit_material)*item.quantity)}</td><td>{money(item.unit_total*item.quantity)}</td></tr>
     ))}</tbody>
   </table>
+  {quote.analysis_credit > 0 && <p>Abatimento da taxa de análise: {money(quote.analysis_credit)}</p>}
   <p><strong>Total {money(quote.total)}</strong></p>
   <dl><dt>Condições de pagamento</dt><dd>{quote.terms}</dd><dt>Prazo</dt><dd>{quote.deadline}</dd><dt>Garantia</dt><dd>{quote.warranty}</dd></dl>
   <p class="print-hidden">Use o comando Imprimir do navegador para imprimir ou salvar em PDF.</p>
