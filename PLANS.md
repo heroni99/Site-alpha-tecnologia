@@ -1,6 +1,6 @@
 # Plano mestre da Alpha Tecnologia
 
-A autorização vigente abrange o Bloco 4, Fases 8 e 9, após a homologação manual do Bloco 3 pelo Nicolas em 07/12/2026. O institucional, a autenticação da Fase 1 e a homologação separada são a base. Cada fase exige testes reais, regressão e commit próprio. Produção e Bloco 5/Fase 10 exigem nova autorização. O acesso do Pedro permanece pendente de identificação/autorização específica; nenhuma conta foi presumida.
+A autorização vigente abrange o Bloco 5/Fase 10, após a aprovação do Bloco 4 pelo Nicolas em 07/12/2026. Branch `bloco-5-publicacao`, baseada em `bloco-4-atendimento`. A publicação também foi solicitada após a revisão, sem autorização para custos, mensagens reais, número comercial ou enfraquecimento de segurança. Ela depende de resolver os bloqueios de produção e hospedagem documentados. O acesso do Pedro permanece pendente de e-mail; nenhuma conta foi presumida.
 
 | Fase | Resultado esperado |
 | --- | --- |
@@ -47,7 +47,13 @@ A OS vincula os módulos. O cadastro inicial exige nome e WhatsApp, sem importa�
 
 Autorização explícita do proprietário: executar sequencialmente as Fases 5 (estoque/fornecedores/compras), 6 (financeiro/garantias) e 7 (indicadores), preservando os blocos anteriores. Branch `bloco-3-gestao`, ambiente de homologação. Bloco 4 e produção continuam bloqueados até nova autorização. Ver `docs/bloco-3-homologacao.md`.
 
-## Execução atual — Bloco 4
+## Histórico — Bloco 4 (aprovado)
 
 Bloco 3 homologado manualmente. Branch `bloco-4-atendimento`, baseada em `4f66715`. Fases 8/9 implementadas em homologação: CRM e funil, consentimento/opt-out, rascunhos e simulações, arquitetura de webhook oficial de teste e assistente sem envio, formulário com UTM, catálogo com aprovação/publicação explícita e integração do portal com CRM. V4 preservada como 140 propostas pendentes, além das 138 históricas, com auditoria de correspondência e cálculos. Ver `docs/bloco-4-homologacao.md` e `docs/precificacao-v4-auditoria.md`. Sem produção, número comercial, mensagens reais, serviços pagos, instalação Chatwoot/n8n ou Bloco 5.
 
+
+## Execução atual — Bloco 5
+
+Revisão de segurança, usabilidade e regressão concluída nos cenários de homologação documentados. `tar` atualizado de forma controlada; zero vulnerabilidades npm na consulta. Nova migration aditiva aplicada apenas na homologação; 29 suítes SQL (26 anteriores + 3 novas), HTTP, Storage, concorrência e MFA/recuperação reais testados. Scripts de integridade, varredura de segredos, prontidão e saúde preparados. Ver `docs/bloco-5-homologacao.md`, `docs/operacao-publicacao.md`, `docs/migrations-manifest.json` e `docs/release-gates.json`.
+
+Bloqueios externos: Vercel Hobby incompatível com operação comercial, senhas vazadas nativas exigindo Supabase Pro, MFA definitivo dos proprietários, domínio/origens/SMTP, identidade jurídica/retenção e ensaio integral de backup/restore. Nenhum plano foi contratado, nenhuma mensagem enviada e nenhum deployment efetuado. Não marcar o sistema como liberado para operação real enquanto esses requisitos não forem atendidos.

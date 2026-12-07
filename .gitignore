@@ -14,3 +14,6 @@ src/assets/icons/Git-2.55.0.5-64-bit.exe
 
 # Metadados locais da CLI do Supabase
 supabase/.temp/
+
+# Cópias operacionais locais; nunca versionar dados de banco ou credenciais
+/backups/

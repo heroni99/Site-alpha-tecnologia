@@ -1,0 +1,284 @@
+[
+  {
+    "file": "20261206223416_alpha_staff_foundation.sql",
+    "remote_version": "20261206224547",
+    "remote_name": "alpha_staff_foundation",
+    "sha256": "392348fd71ae54e0a36f9737cde15634af94f9b62efe49627678e466f7d25af3"
+  },
+  {
+    "file": "20261206224357_alpha_staff_administration.sql",
+    "remote_version": "20261206224551",
+    "remote_name": "alpha_staff_administration",
+    "sha256": "5403d20d059d198910d864db9426211a459c47a2781ebb38d47475defa03fa16"
+  },
+  {
+    "file": "20261206233438_alpha_customers.sql",
+    "remote_version": "20261206233542",
+    "remote_name": "alpha_customers",
+    "sha256": "45a2d12edd13bba3feab11832fdf8a4d6bc1f1e8e559f1ae484931f3cd6198ff"
+  },
+  {
+    "file": "20261206233747_alpha_reception.sql",
+    "remote_version": "20261206233950",
+    "remote_name": "alpha_reception",
+    "sha256": "b66e0530b81d047b3be656018e123e92667b76776f5bdc5054fcfa3851de0abc"
+  },
+  {
+    "file": "20261206234026_alpha_order_operations.sql",
+    "remote_version": "20261206234139",
+    "remote_name": "alpha_order_operations",
+    "sha256": "67b39018093c43720bee00b0e02b53b21eab4728ea3c63d7446069e74063ecef"
+  },
+  {
+    "file": "20261206234207_alpha_order_checklists.sql",
+    "remote_version": "20261206234352",
+    "remote_name": "alpha_order_checklists",
+    "sha256": "e7ef9c104feeedd68dff2e1185cac7467206f95c67b320d67f053de13384dbcc"
+  },
+  {
+    "file": "20261206234410_alpha_order_photos.sql",
+    "remote_version": "20261206234537",
+    "remote_name": "alpha_order_photos",
+    "sha256": "03585ec0aa7bf344308dfc5c9ae823847702ed4c1bbe4ee5611dd5c7a2112c88"
+  },
+  {
+    "file": "20261206234545_alpha_receipts.sql",
+    "remote_version": "20261206234702",
+    "remote_name": "alpha_receipts",
+    "sha256": "9611fc49872e891d997d00769e46b86e0785a5fa0f06fe20b38af55548907099"
+  },
+  {
+    "file": "20261206234719_alpha_order_overview.sql",
+    "remote_version": "20261206234826",
+    "remote_name": "alpha_order_overview",
+    "sha256": "9eaac0dcbbdb81b699fb9293c1f4444c25a86ec2d054fadc1b85a357b78178e8"
+  },
+  {
+    "file": "20261206234853_alpha_order_filters.sql",
+    "remote_version": "20261206234944",
+    "remote_name": "alpha_order_filters",
+    "sha256": "2ec3cc2ac516dca8fbd9804fe6af97a928a5768f38b12e97fcccd9f4b6045d8d"
+  },
+  {
+    "file": "20261206235012_alpha_device_configuration.sql",
+    "remote_version": "20261206235210",
+    "remote_name": "alpha_device_configuration",
+    "sha256": "4e1dba738a479c3e26d40a6f4a2f1923ca91ef20ee6b27e0d44c04c8d65098c1"
+  },
+  {
+    "file": "20261206235226_alpha_customer_profiles.sql",
+    "remote_version": "20261206235343",
+    "remote_name": "alpha_customer_profiles",
+    "sha256": "59e024ecd9e232f4af3a1ef62bfd367bb7e9098694088e20a0e6c60b241fa4d1"
+  },
+  {
+    "file": "20261206235412_alpha_reception_settings.sql",
+    "remote_version": "20261206235508",
+    "remote_name": "alpha_reception_settings",
+    "sha256": "557123b1e0867107126105bced9d12179ef1fce4e067c274034feb4f854fad5f"
+  },
+  {
+    "file": "20261206235650_alpha_order_pickup.sql",
+    "remote_version": "20261206235748",
+    "remote_name": "alpha_order_pickup",
+    "sha256": "63571fb32433c2d9e51b3aabdd2fba88b43679d9302caae208476079930ca8cc"
+  },
+  {
+    "file": "20261206235812_alpha_diagnostics.sql",
+    "remote_version": "20261206235957",
+    "remote_name": "alpha_diagnostics",
+    "sha256": "e6da334f4fce008243a1c161354b5faf0147d9b47d23361371d0ae10ae1aec24"
+  },
+  {
+    "file": "20261207000015_alpha_pricing_rules.sql",
+    "remote_version": "20261207000315",
+    "remote_name": "alpha_pricing_rules",
+    "sha256": "896952223790c97e2a16d3de13c9c562bd2eba9b67a678ad627495c1658fc926"
+  },
+  {
+    "file": "20261207000351_alpha_quotes.sql",
+    "remote_version": "20261207000620",
+    "remote_name": "alpha_quotes",
+    "sha256": "83b4eac6e5d625ed392816fa7c05aa12e9e176138a07a1512a0514ffb8e3d1d8"
+  },
+  {
+    "file": "20261207000657_alpha_analysis_fee.sql",
+    "remote_version": "20261207000900",
+    "remote_name": "alpha_analysis_fee",
+    "sha256": "c680934d40f2457d647935576965ab7c8f3b8e56a8427fdb1708d90c60ed2866"
+  },
+  {
+    "file": "20261207000926_alpha_customer_tracking.sql",
+    "remote_version": "20261207001225",
+    "remote_name": "alpha_customer_tracking",
+    "sha256": "6488821c32d31594955f24dd39577ceacb20a787a23141543f16238311a3c788"
+  },
+  {
+    "file": "20261207001257_alpha_tracking_partial_fix.sql",
+    "remote_version": "20261207001302",
+    "remote_name": "alpha_tracking_partial_fix",
+    "sha256": "4991233287b534ee5472b81c6b6f54eb1ecedf3c97bf77101dd19056ceb19bb7"
+  },
+  {
+    "file": "20261207001627_alpha_pricing_preview.sql",
+    "remote_version": "20261207001753",
+    "remote_name": "alpha_pricing_preview",
+    "sha256": "ce45b875a356317230f40b61af395867e88ab04975b30b6eff76c39ce228c0bc"
+  },
+  {
+    "file": "20261207001825_alpha_tracking_publication.sql",
+    "remote_version": "20261207001954",
+    "remote_name": "alpha_tracking_publication",
+    "sha256": "a3e6cf4cb7bc92952dc8800e2fc01801746e73ae24108c4a8b1a1db44f752f8b"
+  },
+  {
+    "file": "20261207002036_alpha_tracking_rate_buckets.sql",
+    "remote_version": "20261207002041",
+    "remote_name": "alpha_tracking_rate_buckets",
+    "sha256": "af4556995d6819f3c9dd269ab18c423119d994a2aa25398ee70935dd5d1aca50"
+  },
+  {
+    "file": "20261207002139_alpha_order_documents.sql",
+    "remote_version": "20261207002350",
+    "remote_name": "alpha_order_documents",
+    "sha256": "d657bc513794e344a6e9f2792de34d89f773dda6022175fe3f8b629ed32ae395"
+  },
+  {
+    "file": "20261207002412_alpha_quote_estimates.sql",
+    "remote_version": "20261207002458",
+    "remote_name": "alpha_quote_estimates",
+    "sha256": "ad240901ef702b971ac0c33df36ef439afa4919135fa551f30adb33165743eb4"
+  },
+  {
+    "file": "20261207002530_alpha_pricing_references.sql",
+    "remote_version": "20261207002547",
+    "remote_name": "alpha_pricing_references",
+    "sha256": "1d657d8457bafc65ef60dd8ce6af8076c9fd1fa0568863f0216cc6703a049de2"
+  },
+  {
+    "file": "20261207044509_alpha_owner_mfa_policy.sql",
+    "remote_version": "20261207044534",
+    "remote_name": "alpha_owner_mfa_policy",
+    "sha256": "576c24a9808ecb2d7b618121e5b45fdd13b6f1b1a8169fb9e2d8d0fd39e15121"
+  },
+  {
+    "file": "20261207045328_alpha_inventory_purchasing.sql",
+    "remote_version": "20261207045530",
+    "remote_name": "alpha_inventory_purchasing",
+    "sha256": "650b01dad20ec387a8b900ddf79166a60e50b2b074ef8310afa27b4098532c0d"
+  },
+  {
+    "file": "20261207045925_alpha_finance_warranties.sql",
+    "remote_version": "20261207050145",
+    "remote_name": "alpha_finance_warranties",
+    "sha256": "759585785b90b5f655c6170fc2d1a6d9ba770db17e0dd77bad61f0c067b5807b"
+  },
+  {
+    "file": "20261207050500_alpha_warranty_snapshots.sql",
+    "remote_version": "20261207050532",
+    "remote_name": "alpha_warranty_snapshots",
+    "sha256": "84a650052874d5326d4e0741f37ba21f87d0d956d4f13e9eafb5df48411e79ef"
+  },
+  {
+    "file": "20261207050555_alpha_business_reports_pricing.sql",
+    "remote_version": "20261207050751",
+    "remote_name": "alpha_business_reports_pricing",
+    "sha256": "c7596a49d7cb97c8be5eab767f209b7965d098c8bd1b15cea2440889f575cc2b"
+  },
+  {
+    "file": "20261207050849_alpha_price_proposal_source.sql",
+    "remote_version": "20261207050911",
+    "remote_name": "alpha_price_proposal_source",
+    "sha256": "c4e0a07dcabe273d1964cd4d8862417ce49813d159826603e38e806c1eca3a74"
+  },
+  {
+    "file": "20261207051035_alpha_business_review_controls.sql",
+    "remote_version": "20261207051453",
+    "remote_name": "alpha_business_review_controls",
+    "sha256": "c7d38e2ae7ba7d44aa0f6595e8165cf26e9713bc6cad1fd9d4d79e603a390c96"
+  },
+  {
+    "file": "20261207051828_alpha_business_capabilities_fix.sql",
+    "remote_version": "20261207051843",
+    "remote_name": "alpha_business_capabilities_fix",
+    "sha256": "59269b06d0c1189fb4f4a6c9c4baf1b2cc1744762636c5202da592f76850cf6c"
+  },
+  {
+    "file": "20261207052231_alpha_finance_corrections_review.sql",
+    "remote_version": "20261207052322",
+    "remote_name": "alpha_finance_corrections_review",
+    "sha256": "88db03561dde4e35d61d667557aa422cc36796cb08eae674ac5ce921fd4301b7"
+  },
+  {
+    "file": "20261207052431_alpha_cancel_invoice_fix.sql",
+    "remote_version": "20261207052444",
+    "remote_name": "alpha_cancel_invoice_fix",
+    "sha256": "6287d03a935c9cc1a1be2d56a875e504894e24f2b239f84a6fe9863534f41f8e"
+  },
+  {
+    "file": "20261207053420_alpha_crm_messaging.sql",
+    "remote_version": "20261207053720",
+    "remote_name": "alpha_crm_messaging",
+    "sha256": "8f1163d58295c2774d877e53e7d5bdc291a292e39c6c9087753ed9bd2579ce86"
+  },
+  {
+    "file": "20261207053955_alpha_crm_site_and_assistant.sql",
+    "remote_version": "20261207054024",
+    "remote_name": "alpha_crm_command_revision_fix",
+    "sha256": "e0dc31f938f52bf82f17ec10a09bf7afffee946b2cb2ace39b77117bf2906f58"
+  },
+  {
+    "file": "20261207054053_alpha_site_catalog_leads.sql",
+    "remote_version": "20261207054228",
+    "remote_name": "alpha_site_catalog_leads",
+    "sha256": "9514f51571f5ea218ca97cf3407517f568436f75c7f0604eecb77949cea4e349"
+  },
+  {
+    "file": "20261207054645_alpha_crm_delivery_controls.sql",
+    "remote_version": "20261207054737",
+    "remote_name": "alpha_crm_delivery_controls",
+    "sha256": "a6aa5b6c2c25b81be4cfc05881d00ce6b78eb2c2de739cede674948d38c91785"
+  },
+  {
+    "file": "20261207054647_alpha_v4_pending_snapshot.sql",
+    "remote_version": "20261207054844",
+    "remote_name": "alpha_v4_pending_snapshot",
+    "sha256": "788fd3ccbbbd5857eb3afe680aef868b3875ca83b3b543393c2bea0dcfeb2a99"
+  },
+  {
+    "file": "20261207054808_alpha_crm_snapshot_fix.sql",
+    "remote_version": "20261207054847",
+    "remote_name": "alpha_crm_snapshot_fix",
+    "sha256": "6ef81f2d1c4b06fd0bea09945046a0652072cfb8e52d4cb34dc09ce69329d685"
+  },
+  {
+    "file": "20261207055005_alpha_portal_crm_bridge.sql",
+    "remote_version": "20261207055113",
+    "remote_name": "alpha_portal_crm_bridge",
+    "sha256": "40e4a4ff7734919cb87756558f889d68789cd0db4f5d8a1d3b9d5d463d985697"
+  },
+  {
+    "file": "20261207102458_alpha_v4_pending_explanations.sql",
+    "remote_version": "20261207102510",
+    "remote_name": "alpha_v4_pending_explanations",
+    "sha256": "19cdefe93353a765348588845f101023eee744a64e8524d4b2f2bcc12628ebec"
+  },
+  {
+    "file": "20261207102724_alpha_crm_final_review.sql",
+    "remote_version": "20261207102729",
+    "remote_name": "alpha_crm_final_review",
+    "sha256": "3c310c34f32b336934860a365a4a30dc6ede2f280129bb23ee4a21bce7ad7f2f"
+  },
+  {
+    "file": "20261207103017_alpha_crm_attribution_report.sql",
+    "remote_version": "20261207103021",
+    "remote_name": "alpha_crm_attribution_report",
+    "sha256": "d55f110010faf86e799f18d73366fc6f6db2b14a7bac785d2cc89a02883274a5"
+  },
+  {
+    "file": "20261207113603_alpha_release_security.sql",
+    "remote_version": "20261207113902",
+    "remote_name": "alpha_release_security",
+    "sha256": "c0035d3e5ff034f0426991c80ac9a391f021952d4a63dcfdd442aefdb95cc595"
+  }
+]

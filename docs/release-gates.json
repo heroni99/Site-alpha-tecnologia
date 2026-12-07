@@ -1,0 +1,10 @@
+{
+  "publication_authorized_after_review": true,
+  "native_leaked_password_protection_verified": false,
+  "commercial_hosting_plan_confirmed": false,
+  "official_domain_and_auth_redirects_verified": false,
+  "resend_verified_domain_and_delivery_verified": false,
+  "encrypted_backup_and_full_restore_verified": false,
+  "legal_identity_retention_and_contacts_confirmed": false,
+  "production_owners_mfa_verified": false
+}

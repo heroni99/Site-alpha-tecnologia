@@ -1,4 +1,10 @@
-# Estado do projeto — 23/09/2026
+# Estado do projeto — 07/12/2026
+
+## Estado vigente
+
+Blocos 2–4 aprovados. Revisão do Bloco 5 na branch `bloco-5-publicacao`, com correções e testes em homologação. Relatório completo e roteiro manual: `docs/bloco-5-homologacao.md`. Operação/backup/custos: `docs/operacao-publicacao.md`. `tar` corrigido; npm audit sem vulnerabilidades conhecidas. Proteção nativa contra senhas vazadas e demais bloqueios externos continuam explicitamente pendentes. A conta Vercel foi autorizada e inspecionada: projeto existente `alphatecnologia`, plano Hobby. Publicação solicitada após a revisão, mas bloqueada para uso comercial nesse plano, sem permissão para contratar serviços. Site online anterior preservado; nenhum deployment realizado nesta entrega.
+
+## Histórico do institucional — 23/09/2026
 
 ## Situação atual
 
@@ -48,5 +54,5 @@ O site institucional da Alpha Tecnologia mantém Astro, TypeScript strict, CSS p
 - `src/optional/google-places/`: integração antiga inativa, preservada para eventual revisão futura.
 # Atualização de 07/12/2026 — Bloco 3 autorizado
 
-Fases 5, 6 e 7 homologadas manualmente pelo Nicolas. Bloco 4 autorizado e implementado na branch `bloco-4-atendimento`: Fases 8/9, CRM, preparação de mensagens e assistente sem envio, formulário/UTM, catálogo controlado e portal ligado ao CRM. Relatório em `docs/bloco-4-homologacao.md`; V4 em `docs/precificacao-v4-auditoria.md`. Aguarda homologação manual do Bloco 4. Conta do Pedro pendente. Produção, Bloco 5, serviços pagos, mensagens reais e número comercial não autorizados.
+Fases 5, 6 e 7 homologadas manualmente pelo Nicolas. Bloco 4 autorizado e implementado na branch `bloco-4-atendimento`: Fases 8/9, CRM, preparação de mensagens e assistente sem envio, formulário/UTM, catálogo controlado e portal ligado ao CRM. Relatório em `docs/bloco-4-homologacao.md`; V4 em `docs/precificacao-v4-auditoria.md`. Bloco 4 aprovado posteriormente pelo Nicolas; Bloco 5 autorizado e revisado conforme estado vigente acima. Conta do Pedro pendente. Custos, mensagens reais e número comercial continuam não autorizados.
 

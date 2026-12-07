@@ -1,0 +1,8 @@
+.env
+.env.*
+backups/
+tests/
+supabase/
+docs/
+scripts/
+.git/

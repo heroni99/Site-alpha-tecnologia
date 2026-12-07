@@ -1,12 +1,12 @@
 # Alpha Tecnologia
 
-Site institucional da Alpha Tecnologia, assistência técnica em Araçatuba, SP. O objetivo é apresentar a empresa e seus serviços e facilitar contatos pelo WhatsApp. O catálogo de produtos ficará para uma fase futura.
+Sistema integrado de assistência técnica e site institucional da Alpha Tecnologia, em Araçatuba, SP. Astro e Supabase atendem clientes, OS, preços configuráveis, portal, gestão empresarial e CRM; o institucional e suas fotografias reais foram preservados.
 
 **Estado atual:** página institucional com endereço, horário, telefone, WhatsApp, Instagram, Facebook, e-mail e resumo de avaliações informados pela empresa. As avaliações abrem diretamente o Google Maps, sem API ou credenciais. O Hero usa o símbolo da águia; as fotos reais estão no carrossel, nos destaques e em Localização. Logo pequena final e domínio oficial ainda não foram fornecidos. Nenhum deploy foi realizado.
 
 ## Sistema de assistência
 
-Blocos 2 e 3 implementados e Bloco 3 homologado manualmente pelo Nicolas. O Bloco 4 foi autorizado e implementado na branch `bloco-4-atendimento`, preservando o institucional. A área interna está em `http://localhost:4321/painel`: CRM/atendimento, estoque/compras, financeiro/caixa, garantias e indicadores. Há formulário `/contato`, catálogo controlado `/servicos`, preparação de mensagens sem envio e prévia de assistente. Veja o [relatório e roteiro do Bloco 4](docs/bloco-4-homologacao.md), a [auditoria da V4](docs/precificacao-v4-auditoria.md) e o [histórico do Bloco 3](docs/bloco-3-homologacao.md). Produção, Bloco 5, conexão do número comercial e mensagens reais continuam sem autorização.
+Blocos 2, 3 e 4 aprovados. Bloco 5 revisado na branch `bloco-5-publicacao`: [relatório, testes e homologação manual](docs/bloco-5-homologacao.md), [operação, custos e recuperação](docs/operacao-publicacao.md). Painel local: `http://localhost:4321/painel`. A publicação foi solicitada após a revisão, mas permanece bloqueada pelas pendências registradas, inclusive plano Hobby da Vercel e proteção nativa contra senhas vazadas. Nenhum custo, mensagem real ou substituição do site online foi autorizado por presunção. A [auditoria V4](docs/precificacao-v4-auditoria.md) permanece válida, com 140 propostas pendentes.
 
 A Fase 1 acrescenta a área interna com Astro e Supabase. Consulte [Fundação do sistema de assistência](docs/fase-1-fundacao.md) para arquitetura, homologação, administração de acessos, testes e recuperação.
 
@@ -33,6 +33,8 @@ Use Node.js `22.12.0` ou superior e npm. Instale as dependências com `npm ci`. 
 npm run dev      # desenvolvimento local
 npm run check    # verificação Astro e TypeScript
 npm run build    # build de produção
+node scripts/verify.mjs # verificações locais após o build
+node scripts/monitor.mjs # sonda local de saúde
 ```
 
 O adapter `@astrojs/vercel` não oferece `astro preview` local. Para verificar a saída de produção, use um Preview Deployment da Vercel; `npm run dev` serve para inspeção local durante o desenvolvimento.
@@ -62,7 +64,7 @@ public/              arquivos sem transformação; contém robots.txt
 
 `src/styles/utilities.css` oferece `.container` (até 80rem, com gutter fluido), `.text-display`, `.text-small`, `.text-eyebrow`, `.sr-only`, os detalhes opcionais `.technical-grid`, `.technical-frame` e `.technical-rule`, além de `.button-primary`, `.button-secondary` e `.button-text`. Use links para navegação e botões nativos para ações; `:disabled` se aplica a botões. Uma linha técnica isolada no HTML deve ser marcada como decorativa para tecnologias assistivas.
 
-As páginas permanecem estáticas. Não há rota de avaliações nem chamada à Places API no site publicado. O catálogo futuro seguirá `UI → serviço/repositório de produtos → fonte de dados`; Astro Content Collections entrará apenas nessa fase.
+As quatro páginas institucionais permanecem estáticas; painel, portal, formulário e catálogo de serviços usam SSR. Não há rota de avaliações nem chamada à Places API no site publicado. O catálogo futuro seguirá `UI → serviço/repositório de produtos → fonte de dados`; Astro Content Collections entrará apenas nessa fase.
 
 ## Layout e navegação
 
@@ -108,7 +110,7 @@ Os arquivos originais em `brand/`, `carousel/`, `services/`, `store/` e `incomin
 
 O código da antiga integração foi preservado em `src/optional/google-places/reviews-route.ts`, `src/lib/google-reviews.ts` e `src/types/reviews.ts`. O logo de atribuição usado antes também está em `src/optional/google-places/`. Como não existe arquivo de rota em `src/pages/api/`, a integração não participa do site publicado. Reativá-la exigirá decisão explícita sobre custos, políticas aplicáveis e credenciais.
 
-As páginas `/politica-de-privacidade` e `/termos-de-uso` descrevem os links externos e ainda precisam receber identificação jurídica, canais de contato e datas de atualização antes da publicação. Não há Redis nem banco de dados.
+As páginas `/politica-de-privacidade` e `/termos-de-uso` descrevem os links externos e ainda precisam receber identificação jurídica, canais de contato e datas de atualização antes da publicação. O sistema utiliza Supabase; não há Redis.
 
 ### Localização e contato
 
@@ -124,7 +126,7 @@ Ainda não foi informado um domínio oficial. Em builds na Vercel, `astro.config
 
 ## Segurança e dados
 
-O site atual não requer `GOOGLE_PLACES_API_KEY` nem `GOOGLE_PLACE_ID`. `.env.example` está vazio porque nenhuma variável local é necessária; `.env` e variantes locais continuam no `.gitignore` para futuras necessidades. Segredos nunca devem ser colocados em `public/`, código enviado ao navegador ou arquivos versionados, nem usar o prefixo `PUBLIC_`.
+O site atual não requer `GOOGLE_PLACES_API_KEY` nem `GOOGLE_PLACE_ID`. `.env.example` lista os nomes das variáveis do sistema, com valores vazios; `.env` e variantes locais continuam no `.gitignore` para futuras necessidades. Segredos nunca devem ser colocados em `public/`, código enviado ao navegador ou arquivos versionados, nem usar o prefixo `PUBLIC_`.
 
 Não invente avaliações individuais, clientes, preços, garantias, estatísticas nem outros dados comerciais. Conteúdo ausente deve permanecer vazio, aparecer apenas como placeholder técnico durante o desenvolvimento ou ter sua seção omitida. Os links de WhatsApp devem passar por `src/lib/whatsapp.ts`, sem URLs repetidas nos componentes. Links externos com `target="_blank"` precisam de `rel="noopener noreferrer"`.
 
