@@ -1,0 +1,28 @@
+---
+export const prerender=false;
+import StaffLayout from '../../layouts/StaffLayout.astro';
+import Form from '../../components/BusinessForm.astro';
+import {supplierSources,readSupplierSheet} from '../../lib/server/supplier-sheets';
+import {choose,choice,field as f,costFields,formBody,type BusinessForm} from '../../lib/server/business';
+const client=Astro.locals.staffClient!;const {data}=await client.rpc('alpha_inventory_data');
+if(!data?.can_purchase)return new Response('Acesso não permitido.',{status:403});
+let sheet:Awaited<ReturnType<typeof readSupplierSheet>>|null=null;let message='';
+const key=Astro.url.searchParams.get('fonte');if(key)try{sheet=await readSupplierSheet(key);}catch{message='Não foi possível ler a planilha agora. Nenhum preço ou disponibilidade foi presumido. Use a fonte original e registre uma cotação manual.';}
+const filter=(Astro.url.searchParams.get('q')??'').trim().toLocaleLowerCase('pt-BR').slice(0,120);
+const selectedIndex=Number(Astro.url.searchParams.get('linha'))-1;const selected=sheet?.rows[selectedIndex];
+const spec:BusinessForm={command:'price',title:'Conferir e registrar cotação (sem movimentar estoque)',fields:[choose('supplier_id','Fornecedor cadastrado',data.suppliers),choose('item_id','Item compatível do estoque',data.items),...costFields(),choice('availability','Disponibilidade confirmada na fonte',{unknown:'Não informada',available:'Informada disponível',unavailable:'Informada indisponível'}),f('compatibility','Modelo / variante / compatibilidade','text',{required:false}),f('quality','Marca / qualidade','text',{required:false}),f('source','Fonte / aba / linha','text',{value:sheet?`${sheet.source.supplier} · ${sheet.source.tab} · linha ${selectedIndex+1} · ${selected?.join(' | ').slice(0,300)??''}`:''}),f('observed_at','Data e hora da consulta (São Paulo)','datetime-local',{value:sheet?new Date(new Date(sheet.observedAt).getTime()-3*3600000).toISOString().slice(0,16):''})]};
+if(Astro.request.method==='POST')try{
+ if(!sheet||!selected)throw new Error();const form=await Astro.request.formData();
+ const r=await client.rpc('alpha_inventory_command',{command:'price',body:formBody(form,spec),request_id:String(form.get('request_id'))});if(r.error)throw new Error();return Astro.redirect('/painel/estoque#cotacoes',303);
+}catch{Astro.response.status=400;message='Confira fornecedor, item, custos e data. A cotação não foi registrada.';}
+const matches=sheet?.rows.map((cells,index)=>({cells,index})).filter(r=>!filter||r.cells.some(c=>c.toLocaleLowerCase('pt-BR').includes(filter)))??[];
+const page=Math.max(0,Math.min(1000,Number(Astro.url.searchParams.get('pagina'))||0));
+---
+<StaffLayout title="Consultar planilhas de fornecedores">
+ <h1>Consultar planilhas de fornecedores</h1><p>Consulta em tempo real, somente leitura. Os preços são referências da fonte; a consulta não confirma estoque físico, frete ou compatibilidade. Registre a cotação depois de conferir a variante.</p>
+ <p><a href="/painel/estoque">Voltar para estoque e compras</a></p>{message&&<p role="alert">{message}</p>}
+ <form method="get" class="staff-card"><label>Fonte<select name="fonte">{supplierSources.map(s=><option value={s.key} selected={key===s.key}>{s.supplier} · {s.tab}</option>)}</select></label><label>Buscar modelo / código<input name="q" value={filter} maxlength="120"/></label><button class="button-primary">Consultar</button></form>
+ {sheet&&<><p>{sheet.source.supplier} · {sheet.source.tab} · {matches.length} linhas encontradas. Consulta: {sheet.observedAt}.</p><a href={`https://docs.google.com/spreadsheets/d/${sheet.source.id}/edit#gid=${sheet.source.gid}`} target="_blank" rel="noopener noreferrer">Abrir fonte original</a>
+ {selected&&<section class="staff-card"><h2>Conferência da linha {selectedIndex+1}</h2><p>{selected.join(' · ')}</p><Form spec={spec} index={0}/></section>}
+ <div class="business-table"><table><caption>Conteúdo original · 60 linhas por página</caption><thead><tr><th>Linha</th><th>Células da fonte</th><th>Registro</th></tr></thead><tbody>{matches.slice(page*60,(page+1)*60).map(r=><tr><td>{r.index+1}</td><td>{r.cells.filter(Boolean).join(' · ')}</td><td><a href={'?'+new URLSearchParams({fonte:sheet!.source.key,q:filter,linha:String(r.index+1),pagina:String(page)})}>Conferir cotação</a></td></tr>)}</tbody></table></div><nav class="staff-actions">{page>0&&<a href={'?'+new URLSearchParams({fonte:sheet.source.key,q:filter,pagina:String(page-1)})}>Anterior</a>}{(page+1)*60<matches.length&&<a href={'?'+new URLSearchParams({fonte:sheet.source.key,q:filter,pagina:String(page+1)})}>Próxima</a>}</nav></>}
+</StaffLayout>

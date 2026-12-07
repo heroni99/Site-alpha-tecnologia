@@ -50,6 +50,7 @@ const purchaseLabels:Record<string,string>={draft:'Rascunho',ordered:'Pedido con
 ---
 <StaffLayout title="Estoque, fornecedores e compras">
  <h1>Estoque, fornecedores e compras</h1>
+ <p><a href="/painel/fornecedores-fontes">Consultar preços nas planilhas NEO e iNNOVA</a></p>
  <nav class="staff-actions"><a href="#saldo">Saldos</a><a href="#cotacoes">Comparar fornecedores</a><a href="#pedidos">Compras</a><a href="#operacoes">Operações</a><a href="#historico">Histórico</a></nav>
  {message&&<p role="alert">{message}</p>}{Astro.url.searchParams.has('salvo')&&<p role="status">Operação registrada.</p>}
  <div id="saldo" class="business-table"><table><caption>Estoque atual · custo médio ponderado</caption><thead><tr><th>Item / compatibilidade</th><th>Destinação</th><th>Saldo</th><th>Reservado</th><th>Disponível</th><th>Mínimo</th><th>Custo unitário</th></tr></thead><tbody>{data.items.map(i=><tr><td>{i.sku} · {i.name}{!i.active&&' (inativo)'}<br/>{i.category} · {i.compatibility}</td><td>{i.destination==='service'?'Manutenção':'Revenda'}</td><td>{i.on_hand}</td><td>{i.reserved}</td><td class:list={{'business-warning':Number(i.on_hand)-Number(i.reserved)<=Number(i.minimum)}}>{Number(i.on_hand)-Number(i.reserved)}{Number(i.on_hand)-Number(i.reserved)<=Number(i.minimum)&&' · Repor'}</td><td>{i.minimum}</td><td>{brl(i.average_cost)}</td></tr>)}</tbody></table>{!data.items.length&&<p>Nenhum item cadastrado.</p>}</div>

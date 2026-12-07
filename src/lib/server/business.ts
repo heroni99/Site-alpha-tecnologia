@@ -8,6 +8,11 @@ export type InventoryData = {
 export type FinanceData={can_manage:boolean;can_discount:boolean;entities:BusinessRow[];categories:BusinessRow[];methods:BusinessRow[];
  invoices:BusinessRow[];accounts:BusinessRow[];payments:BusinessRow[];cash:BusinessRow[];costs:BusinessRow[];orders:BusinessRow[];purchases:BusinessRow[]};
 export type WarrantyData={services:BusinessRow[];policies:BusinessRow[];warranties:BusinessRow[];claims:BusinessRow[]};
+export type BusinessReport = Record<string,number|string|BusinessRow[]> & {
+ categories:BusinessRow[];demand:BusinessRow[];services:BusinessRow[];profitable_services:BusinessRow[];technicians:BusinessRow[];
+ stock_alerts:BusinessRow[];expense_categories:BusinessRow[];daily:BusinessRow[];order_profit:BusinessRow[];
+};
+export type PriceReviewData={proposals:(BusinessRow&{reference:Record<string,string>})[];categories:BusinessRow[];services:BusinessRow[];quotes:BusinessRow[];assessments:BusinessRow[]};
 export type BusinessField = {name:string;label:string;type?:'text'|'textarea'|'number'|'date'|'datetime-local'|'money'|'select';
  required?:boolean;value?:string|number|boolean|null;options?:{value:string;label:string}[];min?:number;max?:number};
 export type BusinessForm = {command:string;title:string;fields:BusinessField[];hidden?:Record<string,string|number|boolean|null>;button?:string};
@@ -18,7 +23,7 @@ export function formBody(form:FormData,spec:BusinessForm): Record<string,string|
   const value=String(form.get(f.name)??'').trim();
   if(f.required && !value) throw new Error('Campo obrigatório');
   if(value.length>2000) throw new Error('Campo extenso');
-  if(f.type==='money') result[f.name]=decimalInput(value||'0',2,100000000);
+  if(f.type==='money') result[f.name]=!f.required&&!value?null:decimalInput(value||'0',2,100000000);
   else if(f.type==='number') {
    const n=Number(value); if(!Number.isSafeInteger(n)||n<(f.min??0)||n>(f.max??1000000)) throw new Error('Número inválido'); result[f.name]=n;
   } else if(f.type==='select') {

@@ -1,0 +1,35 @@
+begin;
+insert into auth.users(id,email) values('97000000-0000-4000-8000-000000000001','correction@example.invalid');
+insert into auth.sessions(id,user_id) values('98000000-0000-4000-8000-000000000001','97000000-0000-4000-8000-000000000001');
+insert into alpha_private.staff(user_id,display_name,active,owner) values('97000000-0000-4000-8000-000000000001','Correção fictícia',true,true);
+set local request.jwt.claims='{"sub":"97000000-0000-4000-8000-000000000001","session_id":"98000000-0000-4000-8000-000000000001","aal":"aal2"}';
+do $$declare e uuid;cat uuid;inv uuid;acc uuid;cash uuid;newcash uuid;p uuid;proposal uuid;b jsonb;begin
+ select id into e from alpha_private.business_entities limit 1;
+ cat:=public.alpha_finance_command('category','{"name":"Receita fictícia correção","kind":"revenue"}',gen_random_uuid());
+ b:=jsonb_build_object('entity_id',e,'activity','service','direction','receivable','description','Título fictício correção','category_id',cat,'amount',10000,'issued_on','2026-12-07','due_on','2026-12-07','installments',1);
+ inv:=public.alpha_finance_command('invoice',b,gen_random_uuid());
+ select id into acc from alpha_private.finance_accounts where invoice_id=inv;
+ cash:=public.alpha_finance_command('cash_open',jsonb_build_object('entity_id',e,'opening',0),gen_random_uuid());
+ p:=public.alpha_finance_command('settle',jsonb_build_object('id',acc,'amount',10000,'fee',0,'method','cash','cash_id',cash,'paid_on','2026-12-07','reason','Pagamento fictício'),gen_random_uuid());
+ perform public.alpha_finance_command('cash_close',jsonb_build_object('id',cash,'closing_count',10000,'reason','Fechamento fictício'),gen_random_uuid());
+ newcash:=public.alpha_finance_command('cash_open',jsonb_build_object('entity_id',e,'opening',10000),gen_random_uuid());
+ perform public.alpha_finance_command('reverse',jsonb_build_object('id',p,'cash_id',newcash,'paid_on','2026-12-07','reason','Correção após fechamento'),gen_random_uuid());
+ if alpha_private.cash_expected(cash)<>10000 or alpha_private.cash_expected(newcash)<>0 or alpha_private.account_paid(acc)<>0 then raise exception 'Estorno reescreveu caixa fechado';end if;
+ perform public.alpha_finance_command('cancel_invoice',jsonb_build_object('id',inv,'reason','Correção de título'),gen_random_uuid());
+ insert into alpha_private.price_proposals(source,source_row,section,label,reference,observed_at) values('fixture',2,'ANÁLISE TÉCNICA','Análise fictícia','{}',now()) returning id into proposal;
+ perform public.alpha_review_analysis_proposal(proposal,'notebook','Teste correção',8000,8000,3,gen_random_uuid());
+ if not exists(select 1 from alpha_private.analysis_fee_rules where category='notebook' and complexity='Teste correção' and amount=8000 and credit=8000) then raise exception 'Taxa não aplicada';end if;
+end $$;
+set local role authenticated;
+do $$begin
+ if public.alpha_business_capabilities()->>'stock'<>'true' then raise exception 'Capacidades inacessíveis';end if;
+ if jsonb_array_length(public.alpha_business_history(null))<1 then raise exception 'Auditoria inacessível';end if;
+end $$;
+reset role;
+update alpha_private.owner_access_policy set require_mfa=true;
+set local request.jwt.claims='{"sub":"97000000-0000-4000-8000-000000000001","session_id":"98000000-0000-4000-8000-000000000001","aal":"aal1"}';
+set local role authenticated;
+do $$begin perform public.alpha_finance_data();raise exception 'MFA ignorado';exception when insufficient_privilege then null;end $$;
+reset role;update alpha_private.owner_access_policy set require_mfa=false;set local role authenticated;
+do $$begin if public.alpha_business_capabilities()->>'finance'<>'true' then raise exception 'Política temporária ignorada';end if;end $$;
+rollback;

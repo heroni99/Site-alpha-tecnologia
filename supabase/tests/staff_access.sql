@@ -1,5 +1,7 @@
 -- Run against the migrated test database as postgres. All fixtures roll back.
 begin;
+-- Exercise the secure default and restore the temporary homologation policy on rollback.
+update alpha_private.owner_access_policy set require_mfa=true;
 
 insert into auth.users (id, email) values
   ('10000000-0000-4000-8000-000000000001', 'owner@example.invalid'),

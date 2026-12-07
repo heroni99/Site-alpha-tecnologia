@@ -48,5 +48,5 @@ O site institucional da Alpha Tecnologia mantém Astro, TypeScript strict, CSS p
 - `src/optional/google-places/`: integração antiga inativa, preservada para eventual revisão futura.
 # Atualização de 07/12/2026 — Bloco 3 autorizado
 
-Fase 5 implementada e validada em homologação: estoque, fornecedores e compras em `/painel/estoque`. Fases 6 e 7 em andamento. Relatório cumulativo em `docs/bloco-3-homologacao.md`. Produção e Bloco 4 não autorizados.
+Fases 5, 6 e 7 implementadas e verificadas automaticamente em homologação: estoque/compras, financeiro/garantias, indicadores e revisão de preços. Pendente o aceite manual do Nicolas. Relatório e roteiro em `docs/bloco-3-homologacao.md`. A conta do Pedro fica para depois desse aceite, por orientação explícita do Nicolas. Produção e Bloco 4 não autorizados.
 

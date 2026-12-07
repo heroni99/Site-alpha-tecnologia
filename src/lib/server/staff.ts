@@ -56,6 +56,13 @@ export type StaffDatabase = {
     Tables: Record<never, never>;
     Views: Record<never, never>;
     Functions: {
+      alpha_review_analysis_proposal:{Args:{target:string;category:string;complexity:string;amount:number;credit:number;days:number;request_id:string};Returns:string};
+      alpha_business_capabilities:{Args:Record<never,never>;Returns:{stock:boolean;finance:boolean;warranty:boolean;reports:boolean}};
+      alpha_business_history:{Args:{before_id:number|null};Returns:{id:number;action:string;subject_name:string;actor:string;occurred_at:string;payload:Record<string,unknown>}[]};
+      alpha_complete_warranty_policy:{Args:{target:string;policy:string;reason:string;request_id:string};Returns:string};
+      alpha_business_report: { Args:{date_from:string;date_to:string;entity:string|null}; Returns:import('./business').BusinessReport };
+      alpha_price_review_data: { Args:Record<never,never>; Returns:import('./business').PriceReviewData };
+      alpha_review_price: { Args:{command:string;body:Record<string,string|number|boolean|null>;request_id:string}; Returns:string };
       alpha_finance_data: { Args:Record<never,never>; Returns:import('./business').FinanceData };
       alpha_finance_command: { Args:{command:string;body:Record<string,string|number|boolean|null>;request_id:string}; Returns:string };
       alpha_warranty_data: { Args:Record<never,never>; Returns:import('./business').WarrantyData };

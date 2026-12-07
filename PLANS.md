@@ -1,6 +1,6 @@
 # Plano mestre da Alpha Tecnologia
 
-A autorização vigente abrange o Bloco 2, em ordem. O institucional, a autenticação da Fase 1 e a homologação separada são a base. Cada fase exige testes reais, regressão e commit próprio. A publicação e o Bloco 3 exigem autorização.
+A autorização vigente abrange o Bloco 3, Fases 5, 6 e 7, após o Bloco 2. O institucional, a autenticação da Fase 1 e a homologação separada são a base. Cada fase exige testes reais, regressão e commit próprio. Produção e Bloco 4 exigem nova autorização. O acesso do Pedro será criado depois da homologação pelo Nicolas, conforme orientação de 07/12/2026.
 
 | Fase | Resultado esperado |
 | --- | --- |

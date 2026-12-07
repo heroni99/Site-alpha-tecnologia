@@ -6,13 +6,15 @@ import {field as f,choose,choice,formBody,formKey,type BusinessForm} from '../..
 const client=Astro.locals.staffClient!;const {data}=await client.rpc('alpha_warranty_data');
 if(!data)return new Response('Acesso às garantias indisponível ou não permitido.',{status:403});
 const forms:BusinessForm[]=[];
+if(Astro.locals.staff!.owner)for(const w of data.warranties.filter(w=>!w.policy_id))forms.push({command:'complete_policy',title:'Definir prazo pendente · '+w.number+' · '+w.service,hidden:{id:w.id},fields:[choose('policy','Versão da política deste serviço',data.policies.filter(p=>p.service_id===w.service_id).map(p=>({...p,name:'Versão '+p.version+' · '+p.days+' + '+p.additional_days+' dias'}))),f('reason','Justificativa e conferência das condições prometidas','textarea')]});
 if(Astro.locals.staff!.owner)forms.push({command:'policy',title:'Publicar condições de garantia por serviço',fields:[choose('service_id','Serviço',data.services),f('days','Prazo base em dias','number',{min:1,max:3650}),f('additional_days','Garantia adicional em dias','number',{value:0,max:3650}),choice('starts_at','Início da contagem',{delivery:'Entrega',completion:'Conclusão técnica (pronto)'}),f('terms','Condições e cobertura','textarea')]});
 for(const w of data.warranties)forms.push({command:'claim',title:'Abrir retorno · '+w.number+' · '+w.service,hidden:{id:w.id},fields:[f('justification','Relato e justificativa técnica','textarea')]});
 const outcomes={review:'Em análise',accepted:'Atendimento em garantia autorizado',denied:'Cobertura recusada',completed:'Atendimento concluído'};
 for(const c of data.claims)forms.push({command:'resolve',title:'Registrar avaliação · '+c.number,hidden:{id:c.id,revision:c.revision},fields:[choice('outcome','Decisão',outcomes),f('resolution','Justificativa técnica e resolução','textarea')]});
 let message='';if(Astro.request.method==='POST')try{
  const form=await Astro.request.formData();const spec=forms.find(s=>formKey(s)===form.get('form'));if(!spec)throw new Error();
- const r=await client.rpc('alpha_warranty_command',{command:spec.command,body:formBody(form,spec),request_id:String(form.get('request_id'))});if(r.error)throw new Error();return Astro.redirect('/painel/garantias?salvo=1',303);
+ const body=formBody(form,spec);const request_id=String(form.get('request_id'));
+ const r=spec.command==='complete_policy'?await client.rpc('alpha_complete_warranty_policy',{target:String(body.id),policy:String(body.policy),reason:String(body.reason),request_id}):await client.rpc('alpha_warranty_command',{command:spec.command,body,request_id});if(r.error)throw new Error();return Astro.redirect('/painel/garantias?salvo=1',303);
 }catch{Astro.response.status=400;message='Não foi possível registrar. Confira as permissões de recebimento de OS, os campos e atualize a página.';}
 ---
 <StaffLayout title="Garantias e retornos">

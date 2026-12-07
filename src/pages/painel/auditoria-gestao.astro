@@ -1,0 +1,10 @@
+---
+export const prerender=false;
+import StaffLayout from '../../layouts/StaffLayout.astro';
+const before=Astro.url.searchParams.get('antes');
+if(before&&!/^\d{1,15}$/.test(before))return new Response('Página inválida.',{status:400});
+const {data}=await Astro.locals.staffClient!.rpc('alpha_business_history',{before_id:before?Number(before):null});
+if(!data)return new Response('Histórico reservado aos proprietários.',{status:403});
+const labels:Record<string,string>={id:'Referência',name:'Nome',contact:'Contato',notes:'Observações',active:'Ativo',revision:'Revisão',sku:'SKU',kind:'Tipo',destination:'Destinação',category:'Categoria',compatibility:'Compatibilidade',minimum:'Mínimo',quantity:'Quantidade',reason:'Justificativa',unit_cost:'Custo unitário (centavos)',freight:'Frete unitário (centavos)',other_cost:'Outros custos (centavos)',amount:'Valor (centavos)',fee:'Taxa (centavos)',discount:'Desconto (centavos)',paid_on:'Data do pagamento',method:'Meio de pagamento',description:'Descrição',resolution:'Resolução',outcome:'Decisão',source:'Fonte',observed_at:'Data de consulta'};
+---
+<StaffLayout title="Histórico da gestão empresarial"><h1>Histórico da gestão empresarial</h1><p>Registro por operador e data. Os valores monetários do registro técnico estão em centavos. As telas de estoque e financeiro apresentam os valores em reais.</p>{data.map(r=><details class="staff-card"><summary>{r.occurred_at} · {r.actor} · {r.action} · {r.subject_name}</summary><dl>{Object.entries(r.payload).map(([key,value])=><><dt>{labels[key]??key}</dt><dd>{value===null?'Sem vínculo':typeof value==='object'?JSON.stringify(value):String(value)}</dd></>)}</dl></details>)}<nav class="staff-actions"><a href="/painel/auditoria-gestao">Mais recentes</a>{data.length===100&&<a href={'?antes='+data.at(-1)!.id}>Mais antigos</a>}</nav></StaffLayout>
