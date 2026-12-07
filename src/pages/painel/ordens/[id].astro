@@ -45,6 +45,7 @@ const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', d
 <StaffLayout title={order.number}>
   <a href="/painel/ordens">Ordens de serviço</a>
   <h1>{order.number}</h1>
+  <a href={'/painel/ordens/documentos?os=' + id}>Documentos</a>
 {tracking && <a href={'/painel/ordens/acompanhamento?os=' + id}>Acompanhamento do cliente</a>}
 {analysis && <a href={'/painel/ordens/analise?os=' + id}>Taxa de análise</a>}
 {quotes && <a href={'/painel/ordens/orcamentos?os=' + id}>Orçamentos</a>}

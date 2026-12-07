@@ -1,0 +1,45 @@
+---
+export const prerender = false;
+import StaffLayout from '../../layouts/StaffLayout.astro';
+if (!Astro.locals.staff?.owner) return new Response('Acesso não autorizado.',{status:403});
+const client=Astro.locals.staffClient!;
+const args={kind_code:null,expected:0,new_title:'',new_company:'',new_contact:'',new_body:''};
+const {data:templates}=await client.rpc('alpha_document_settings',args);
+if (!templates) return new Response('Modelos indisponíveis.',{status:503});
+let feedback='';
+if (Astro.request.method==='POST') {
+  const form=await Astro.request.formData().catch(()=>null);
+  const get=(key:string)=>String(form?.get(key) ?? '').trim();
+  const kind=get('kind');
+  const version=get('version');
+  if (!templates.some(t=>t.kind===kind)||!/^\d{1,9}$/.test(version)) {
+    Astro.response.status=400;
+    feedback='Confira o modelo selecionado.';
+  } else {
+    const {error}=await client.rpc('alpha_document_settings',{
+      kind_code:kind,expected:Number(version),new_title:get('title'),new_company:get('company'),new_contact:get('contact'),new_body:get('body'),
+    });
+    if (!error) return Astro.redirect('/painel/documentos-modelos?salvo=1',303);
+    Astro.response.status=error.code==='PT409'?409:400;
+    feedback=error.code==='PT409'?'O modelo mudou. Confira a versão atual.':'Confira os campos do modelo.';
+  }
+}
+---
+<StaffLayout title="Modelos de documentos">
+  <h1>Modelos de documentos</h1>
+  <p>As alterações valem para novas emissões. Documentos existentes preservam o texto aplicado.</p>
+  {feedback && <p role="alert">{feedback}</p>}
+  {!feedback && Astro.url.searchParams.get('salvo')==='1' && <p role="status">Modelo atualizado.</p>}
+  {templates.map(t=>(
+    <form class="staff-card" method="post" action="/painel/documentos-modelos">
+      <h2>{t.title}</h2>
+      <input type="hidden" name="kind" value={t.kind} />
+      <input type="hidden" name="version" value={t.version} />
+      <label>Título <input name="title" value={t.title} minlength="2" maxlength="120" required /></label>
+      <label>Identificação da empresa <input name="company" value={t.company} minlength="2" maxlength="120" required /></label>
+      <label>Contato <input name="contact" value={t.contact} maxlength="240" /></label>
+      <label>Texto ou condições <textarea name="body" maxlength="4000">{t.body}</textarea></label>
+      <button class="button-primary">Salvar nova versão</button>
+    </form>
+  ))}
+</StaffLayout>

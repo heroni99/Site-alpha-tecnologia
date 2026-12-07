@@ -93,6 +93,15 @@ const states:Record<string,string>={issued:'Aguardando decisão',approved:'Aprov
           {data.photos.map(photo=><figure><img src={'/acompanhar/foto?id='+photo.id} alt={photo.caption||'Fotografia autorizada'} loading="lazy" />
             {photo.caption && <figcaption>{photo.caption}</figcaption>}</figure>)}
         </section>}
+        {data.documents.length>0 && <section class="tracking-card">
+          <h2>Documentos autorizados</h2>
+          {data.documents.map(doc=><details>
+            <summary>{doc.title}</summary>
+            <p>{doc.company} · {doc.number} · {doc.equipment}</p>
+            <p>{doc.contact}</p><p>{doc.body}</p>
+            <dl>{Object.entries(doc.fields).map(([key,value])=><><dt>{key}</dt><dd>{value}</dd></>)}</dl>
+          </details>)}
+        </section>}
         {data.diagnostic && <section class="tracking-card"><h2>Diagnóstico</h2><p>{data.diagnostic}</p></section>}
         {data.receipt && <section class="tracking-card"><h2>Comprovante de recebimento</h2>
           <p>Defeito relatado: {data.receipt.issue}</p><p>Acessórios: {data.receipt.accessories||'Sem registro'}</p>

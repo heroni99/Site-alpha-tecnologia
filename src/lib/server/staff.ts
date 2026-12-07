@@ -27,6 +27,8 @@ export function staffClient({ request, cookies, url }: Pick<APIContext, 'request
 export type StaffClient = NonNullable<ReturnType<typeof staffClient>>;
 export type StaffMember = { display_name: string; owner: boolean };
 type AccessOption = { code: string; label: string };
+type OrderDocument = { title: string; company: string; contact: string; body: string; number: string;
+  issued_at: string; customer: string; equipment: string; fields: Record<string,string|number> };
 type StaffEvent = {
   id: number;
   action: string;
@@ -104,6 +106,11 @@ export type StaffDatabase = {
         Args: { customer: string };
         Returns: { categories: { code: string; label: string }[]; devices: { id: string; brand: string; model: string }[] };
       };
+      alpha_documents_for_order: { Args: { target: string }; Returns: { number: string; can_issue: boolean; can_share: boolean;
+        documents: { id: string; snapshot: OrderDocument; shared: boolean }[] } };
+      alpha_order_document_action: { Args: { target: string; operation: string; document_kind: string; document_id: string|null; share: boolean }; Returns: undefined };
+      alpha_document_settings: { Args: { kind_code: string|null; expected: number; new_title: string; new_company: string; new_contact: string; new_body: string };
+        Returns: { kind: string; version: number; title: string; company: string; contact: string; body: string }[] };
       alpha_tracking_photo_options: { Args: { target: string; selected: string[]|null }; Returns: { id: string; caption: string; shared: boolean }[] };
       alpha_tracking_public_photo: { Args: { token_digest: string|null; order_number: string|null; code_digest: string|null; photo: string };
         Returns: { path: string; mime: string } };
@@ -115,7 +122,7 @@ export type StaffDatabase = {
       };
       alpha_tracking_public_view: { Args: { token_digest: string|null; order_number: string|null; code_digest: string|null };
         Returns: { number: string; status: string; equipment: string; received_at: string; due_on: string|null;
-          timeline: { status: string; date: string }[]; diagnostic: string|null; photos: { id: string; caption: string }[];
+          timeline: { status: string; date: string }[]; diagnostic: string|null; photos: { id: string; caption: string }[]; documents: OrderDocument[];
           receipt: { issue: string; accessories: string; condition: string }|null;
           quote: { id: string; version: number; state: string; terms: string; warranty: string; deadline: string;
             valid_until: string|null; total: number; analysis_credit: number;

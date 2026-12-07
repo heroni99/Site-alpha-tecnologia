@@ -1,0 +1,75 @@
+---
+export const prerender = false;
+import StaffLayout from '../../../layouts/StaffLayout.astro';
+import { orderIdentifier } from '../../../lib/server/order-photos';
+const target=Astro.url.searchParams.get('os');
+if (!target || !orderIdentifier.test(target)) return new Response('Ordem não encontrada.',{status:404});
+const client=Astro.locals.staffClient!;
+const {data}=await client.rpc('alpha_documents_for_order',{target});
+if (!data) return new Response('Documentos indisponíveis.',{status:403});
+const page='/painel/ordens/documentos?os='+target;
+const kinds:Record<string,string>={order:'Ordem de serviço',analysis:'Autorização de análise',maintenance:'Autorização de manutenção',
+  technical:'Relatório técnico autorizado',delivery:'Comprovante de entrega'};
+let feedback='';
+if (Astro.request.method==='POST') {
+  const form=await Astro.request.formData().catch(()=>null);
+  const operation=String(form?.get('action')??'');
+  const kind=String(form?.get('kind')??'');
+  const documentId=String(form?.get('document')??'');
+  if ((operation!=='issue'&&operation!=='share') || (operation==='issue'&&!Object.hasOwn(kinds,kind))
+    || (operation==='share'&&!orderIdentifier.test(documentId))) {
+    Astro.response.status=400;
+    feedback='Selecione um documento válido.';
+  } else {
+    const {error}=await client.rpc('alpha_order_document_action',{
+      target,operation,document_kind:kind,document_id:documentId||null,share:form?.get('share')==='true',
+    });
+    if (!error) return Astro.redirect(page,303);
+    Astro.response.status=error.code==='42501'?403:400;
+    feedback=error.code==='P0002'?'A OS ainda não tem o registro de origem exigido para este documento.':'Não foi possível alterar o documento.';
+  }
+}
+const selected=data.documents.find(item=>item.id===Astro.url.searchParams.get('documento'));
+const snapshot=selected?.snapshot;
+const date=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
+---
+<StaffLayout title={'Documentos · '+data.number}>
+  <a class="print-hidden" href={'/painel/ordens/'+target}>Voltar à ordem</a>
+  <h1>{snapshot?.title ?? 'Documentos · '+data.number}</h1>
+  {feedback && <p role="alert">{feedback}</p>}
+  {snapshot && <article>
+    <h2>{snapshot.company} · {snapshot.number}</h2>
+    <p>{snapshot.customer} · {snapshot.equipment}</p>
+    <p>Emitido em {date.format(new Date(snapshot.issued_at))}</p>
+    {snapshot.contact && <p>{snapshot.contact}</p>}
+    <dl>{Object.entries(snapshot.fields).map(([key,value])=><><dt>{key}</dt><dd>{value}</dd></>)}</dl>
+    <p class="body-copy">{snapshot.body}</p>
+    <p class="print-hidden">Use Imprimir no navegador para salvar o documento em PDF A4.</p>
+  </article>}
+  <div class="print-hidden">
+    {data.can_issue && <form class="staff-card" method="post" action={page}>
+      <label>Tipo de documento <select name="kind">{Object.entries(kinds).map(([key,label])=><option value={key}>{label}</option>)}</select></label>
+      <button class="button-primary" name="action" value="issue">Emitir documento</button>
+    </form>}
+    {data.documents.map(item=>(
+      <form class="staff-card" method="post" action={page}>
+        <a href={page+'&documento='+item.id}>{item.snapshot.title} · {date.format(new Date(item.snapshot.issued_at))}</a>
+        <p>{item.shared?'Autorizado para o portal':'Interno'}</p>
+        {data.can_share && <>
+          <input type="hidden" name="document" value={item.id} />
+          <input type="hidden" name="share" value={String(!item.shared)} />
+          <button class="button-secondary" name="action" value="share">{item.shared?'Remover do portal':'Autorizar no portal'}</button>
+        </>}
+      </form>
+    ))}
+  </div>
+</StaffLayout>
+<style>
+  .body-copy { white-space:pre-wrap; }
+  dt { font-weight: bold; margin-top:.5rem; }
+  @media print {
+    :global(body) { background:#fff !important; color:#000 !important; }
+    :global(.staff-header nav),:global(.skip-link),.print-hidden { display:none !important; }
+    :global(.staff-header) { background:#fff !important;color:#000 !important; }
+  }
+</style>
