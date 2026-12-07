@@ -109,3 +109,7 @@ Usar somente dados fictícios nesta etapa e a conta proprietária existente. Nã
 - [ ] Preparar seu autenticador e planejar recuperação administrativa; aprovar as decisões externas listadas acima.
 
 Procedimentos de implantação, custos, backup e incidente: [operação e publicação](operacao-publicacao.md). A liberação online deve registrar exatamente o ambiente, commit e banco utilizados.
+
+## Conferência dos links de entrada
+
+Após o relato de ausência dos acessos em `alphatecnologia.vercel.app`, o histórico da Vercel confirmou que a produção ainda usa o commit inicial `29464e8` da branch main. A versão dos blocos implementados não foi implantada. No código atual, o menu passou a identificar explicitamente **Rastrear OS**, e o rodapé oferece **Rastrear ordem de serviço** e **Acesso dos funcionários** (`/login`). O link para login não existia no rodapé; sua inclusão facilita encontrar o acesso, sem alterar autenticação ou permissões. Os bloqueios de implantação permanecem registrados; não se trata de cache do navegador.
