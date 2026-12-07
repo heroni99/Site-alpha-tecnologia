@@ -1,6 +1,7 @@
 ---
 export const prerender = false;
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { getWhatsAppUrl } from '../lib/whatsapp';
 import { staffAdmin, takeAuthAttempt } from '../lib/server/staff-admin';
 import { trackingCookie, trackingCredentials, trackingLookup } from '../lib/server/tracking';
 import { orderIdentifier } from '../lib/server/order-photos';
@@ -14,14 +15,16 @@ if (Astro.request.method==='POST') {
     trackingCookie(Astro,null);
     return Astro.redirect('/acompanhar',303);
   }
-  const allowed=await takeAuthAttempt('tracking',Astro.clientAddress);
+    const loginScope=action==='enter' ? 'tracking' : 'tracking_decision';
+  const allowed=await takeAuthAttempt(loginScope,Astro.clientAddress);
   if (!admin || allowed!==true) {
     Astro.response.status=allowed===false?429:503;
     feedback='Consulta indisponível no momento. Tente novamente mais tarde.';
   } else if (action==='enter') {
     const credentials=trackingCredentials(form);
     const lookup=credentials ? trackingLookup(Astro.cookies,credentials) : null;
-    const result=lookup ? await admin.rpc('alpha_tracking_public_view',lookup) : null;
+    const codeAllowed=lookup?.order_number ? await takeAuthAttempt('tracking_code',lookup.order_number) : true;
+    const result=lookup && codeAllowed===true ? await admin.rpc('alpha_tracking_public_view',lookup) : null;
     if (credentials && result?.data) {
       trackingCookie(Astro,credentials);
       return Astro.redirect('/acompanhar',303);
@@ -84,6 +87,12 @@ const states:Record<string,string>={issued:'Aguardando decisão',approved:'Aprov
           {data.due_on && <p>Prazo informado: {data.due_on.split('-').reverse().join('/')}</p>}
           <ol>{data.timeline.map(event=><li>{date.format(new Date(event.date))} · {event.status}</li>)}</ol>
         </section>
+        <a class="button-secondary" href={getWhatsAppUrl()} target="_blank" rel="noopener noreferrer">Falar com a Alpha pelo WhatsApp</a>
+        {data.photos.length>0 && <section class="tracking-card">
+          <h2>Fotografias autorizadas</h2>
+          {data.photos.map(photo=><figure><img src={'/acompanhar/foto?id='+photo.id} alt={photo.caption||'Fotografia autorizada'} loading="lazy" />
+            {photo.caption && <figcaption>{photo.caption}</figcaption>}</figure>)}
+        </section>}
         {data.diagnostic && <section class="tracking-card"><h2>Diagnóstico</h2><p>{data.diagnostic}</p></section>}
         {data.receipt && <section class="tracking-card"><h2>Comprovante de recebimento</h2>
           <p>Defeito relatado: {data.receipt.issue}</p><p>Acessórios: {data.receipt.accessories||'Sem registro'}</p>

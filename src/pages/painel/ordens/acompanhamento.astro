@@ -11,13 +11,22 @@ const inputs={target,token_hash:'',code_hash:'',days:90,allow_receipt:false};
 const {data}=await client.rpc('alpha_tracking_admin',{...inputs,operation:'read'});
 if (!data) return new Response('Acompanhamento indisponível.',{status:403});
 let feedback='';
+const {data: photos}=await client.rpc('alpha_tracking_photo_options',{target,selected:null});
 let link='';
 let code='';
 if (Astro.request.method==='POST') {
   const form=await Astro.request.formData().catch(()=>null);
   const operation=form?.get('operation');
   const days=Number(form?.get('days'));
-  if ((operation!=='issue'&&operation!=='revoke') || (operation==='issue'&&(!Number.isInteger(days)||days<1||days>365))) {
+  if (operation==='photos') {
+    const chosen=form?.getAll('photo')??[];
+    if (chosen.length<=30 && chosen.every(item=>typeof item==='string'&&orderIdentifier.test(item))) {
+      const result=await client.rpc('alpha_tracking_photo_options',{target,selected:chosen as string[]});
+      if(!result.error) return Astro.redirect('/painel/ordens/acompanhamento?os='+target+'&fotos=1',303);
+    }
+    Astro.response.status=400;
+    feedback='Confira o link vigente e as fotografias selecionadas.';
+  } else if ((operation!=='issue'&&operation!=='revoke') || (operation==='issue'&&(!Number.isInteger(days)||days<1||days>365))) {
     Astro.response.status=400;
     feedback='Confira a validade configurada.';
   } else {
@@ -70,4 +79,16 @@ const share = link ? 'https://wa.me/?text=' + encodeURIComponent('Alpha Tecnolog
   {((data.access && !data.access.revoked_at)||link) && <form class="staff-card" method="post">
     <button class="button-secondary" name="operation" value="revoke">Revogar acesso atual</button>
   </form>}
+  {Astro.url.searchParams.get('fotos')==='1' && <p role="status">Fotografias autorizadas atualizadas.</p>}
+  {photos?.length && ((data.access && !data.access.revoked_at)||link) ? (
+    <form class="staff-card" method="post">
+      <h2>Fotografias autorizadas</h2>
+      {photos.map((item,index)=><label>
+        <input type="checkbox" name="photo" value={item.id} checked={item.shared} />
+        {item.caption||'Fotografia '+(index+1)}
+        <a href={'/painel/ordens/imagem?os='+target+'&foto='+item.id}>Ver fotografia</a>
+      </label>)}
+      <button class="button-secondary" name="operation" value="photos">Salvar visibilidade</button>
+    </form>
+  ) : null}
 </StaffLayout>

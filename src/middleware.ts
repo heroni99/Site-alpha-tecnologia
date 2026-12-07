@@ -4,7 +4,7 @@ import { currentStaff, staffClient } from './lib/server/staff';
 export const onRequest = defineMiddleware(async (context, next) => {
   const path = context.url.pathname.replace(/\/+$/, '');
   const panel = path === '/painel' || path.startsWith('/painel/');
-  if (!panel && !path.startsWith('/acesso/') && path !== '/login' && path !== '/sair' && path !== '/acompanhar') return next();
+  if (!panel && !path.startsWith('/acesso/') && path !== '/login' && path !== '/sair' && path !== '/acompanhar' && !path.startsWith('/acompanhar/')) return next();
 
   async function handle() {
     if (context.request.method === 'POST') {

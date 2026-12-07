@@ -69,7 +69,7 @@ export type StaffDatabase = {
       alpha_order_overview: { Args: Record<never, never>; Returns: {
         open: number; late: number; today: number; statuses: { code: string; label: string; color: string; sort_order: number; total: number }[];
       } };
-      alpha_status_catalog: { Args: Record<never, never>; Returns: { code: string; label: string; color: string; sort_order: number }[] };
+      alpha_status_catalog: { Args: Record<never, never>; Returns: { code: string; label: string; color: string; sort_order: number; public_label: string|null }[] };
       alpha_status_settings: { Args: { status_code: string; new_label: string; new_color: string; new_sort: number }; Returns: undefined };
       alpha_order_receipt: { Args: { target: string; issue_document: boolean }; Returns: {
         issued_at: string | null; can_issue: boolean; document: {
@@ -104,6 +104,10 @@ export type StaffDatabase = {
         Args: { customer: string };
         Returns: { categories: { code: string; label: string }[]; devices: { id: string; brand: string; model: string }[] };
       };
+      alpha_tracking_photo_options: { Args: { target: string; selected: string[]|null }; Returns: { id: string; caption: string; shared: boolean }[] };
+      alpha_tracking_public_photo: { Args: { token_digest: string|null; order_number: string|null; code_digest: string|null; photo: string };
+        Returns: { path: string; mime: string } };
+      alpha_update_public_status: { Args: { status_code: string; new_public_label: string }; Returns: undefined };
       alpha_tracking_admin: { Args: { target: string; operation: string; token_hash: string; code_hash: string;
         days: number; allow_receipt: boolean }; Returns: { number: string; access: {
           issued_at: string; revoked_at: string|null; lifetime_days: number; receipt_allowed: boolean;
@@ -111,7 +115,7 @@ export type StaffDatabase = {
       };
       alpha_tracking_public_view: { Args: { token_digest: string|null; order_number: string|null; code_digest: string|null };
         Returns: { number: string; status: string; equipment: string; received_at: string; due_on: string|null;
-          timeline: { status: string; date: string }[]; diagnostic: string|null;
+          timeline: { status: string; date: string }[]; diagnostic: string|null; photos: { id: string; caption: string }[];
           receipt: { issue: string; accessories: string; condition: string }|null;
           quote: { id: string; version: number; state: string; terms: string; warranty: string; deadline: string;
             valid_until: string|null; total: number; analysis_credit: number;

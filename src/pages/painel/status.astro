@@ -9,11 +9,18 @@ const palette = { neutral:'Neutra',blue:'Azul',amber:'Âmbar',green:'Verde',red:
 let message = '';
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData().catch(() => null);
+  const publicLabel=form?.get('public_label');
+  const action=form?.get('action');
   const code = form?.get('status');
   const label = form?.get('label');
   const color = form?.get('color');
   const sort = form?.get('sort');
-  if (!statuses.some(item => item.code === code) || typeof code !== 'string' ||
+  if (action==='public' && typeof code==='string' && typeof publicLabel==='string' && publicLabel.length<=100) {
+    const {error}=await client.rpc('alpha_update_public_status',{status_code:code,new_public_label:publicLabel});
+    if (!error) return Astro.redirect('/painel/status?salvo=1',303);
+    Astro.response.status=400;
+    message='Use um rótulo entre 2 e 100 caracteres ou limpe para restaurar o padrão.';
+  } else if (!statuses.some(item => item.code === code) || typeof code !== 'string' ||
       typeof label !== 'string' || label.trim().length < 2 || label.length > 100 ||
       typeof color !== 'string' || !Object.hasOwn(palette,color) || typeof sort !== 'string' || !/^\d{1,3}$/.test(sort)) {
     Astro.response.status=400;
@@ -40,7 +47,9 @@ if (Astro.request.method === 'POST') {
       <label>Cor <select name="color">
         {Object.entries(palette).map(([code,label]) => <option value={code} selected={code===item.color}>{label}</option>)}
       </select></label>
-      <button class="button-primary">Salvar status</button>
+      <button class="button-primary" name="action" value="internal">Salvar status interno</button>
+      <label>Nome público no acompanhamento <input name="public_label" maxlength="100" value={item.public_label ?? ''} /></label>
+      <button class="button-secondary" name="action" value="public">Salvar nome público</button>
     </form>
   ))}
 </StaffLayout>

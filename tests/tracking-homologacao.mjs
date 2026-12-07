@@ -9,7 +9,7 @@ function client(){
  return async (path,data,extras={})=>{
   const headers={cookie:[...jar].map(([k,v])=>k+'='+v).join('; '),...extras};
   if(data) headers.origin=base;
-  const r=await fetch(base+path,{headers,method:data?'POST':'GET',body:data?new URLSearchParams(data):undefined,redirect:'manual'});
+  const r=await fetch(base+path,{headers,method:data?'POST':'GET',body:data instanceof FormData?data:data?new URLSearchParams(data):undefined,redirect:'manual'});
   for(const value of r.headers.getSetCookie()){
    const [pair]=value.split(';');const i=pair.indexOf('=');if(pair.slice(i+1))jar.set(pair.slice(0,i),pair.slice(i+1));else jar.delete(pair.slice(0,i));
   }
@@ -52,6 +52,22 @@ const forged=await client()('/acompanhar',undefined,{cookie:'alpha-tracking='+to
 assert.doesNotMatch(await forged.text(),new RegExp(number),'Cookie sem assinatura não abre a OS');
 check(await visitor('/acompanhar',{action:'enter',token}),303,'Acesso por link');
 check(await codeVisitor('/acompanhar',{action:'enter',number,code}),303,'Acesso por código');
+const privateBytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRuoAAAAASUVORK5CYII=','base64');
+const photoForm=new FormData();
+photoForm.set('photo',new Blob([privateBytes],{type:'image/png'}),'fixture.png');
+photoForm.set('description','Imagem fictícia autorizável');
+const photos='/painel/ordens/fotos?os='+order;
+check(await staff(photos,photoForm),303,'Upload de fotografia privada');
+const photoHtml=await (await staff(photos)).text();
+const photoId=photoHtml.match(/(?:&amp;|&)foto=([a-f0-9-]+)/i)?.[1];
+assert.ok(photoId,'Foto registrada');
+const publicPhoto='/acompanhar/foto?id='+photoId;
+check(await visitor(publicPhoto),404,'Foto não autorizada bloqueada');
+check(await staff(admin,{operation:'photos',photo:photoId}),303,'Publicação seletiva');
+const published=await visitor(publicPhoto);
+check(published,200,'Foto autorizada visível');
+assert.deepEqual(Buffer.from(await published.arrayBuffer()),privateBytes);
+check(await client()(publicPhoto),404,'Visitante não pode ler foto publicada');
 const page=await (await visitor('/acompanhar')).text();
 assert.match(page,new RegExp(number));
 assert.match(page,/600,03/);
@@ -60,6 +76,7 @@ check(await visitor('/acompanhar',{action:'decide',decision:'approve',quote:draf
 check(await visitor('/acompanhar',{action:'decide',decision:'decline',quote:draftId,confirm:'on'}),409,'Segunda decisão');
 check(await staff(admin,{operation:'revoke'}),303,'Revogação');
 assert.doesNotMatch(await (await codeVisitor('/acompanhar')).text(),new RegExp(number));
+check(await visitor(publicPhoto),404,'Foto revogada');
 check(await visitor('/acompanhar',{action:'enter',token}),403,'Token revogado');
 check(await staff('/sair',{}),303,'Logout');
 console.log('PASS: orçamento, link, QR, código, cookie autenticado, aprovação e revogação via HTTP real');
