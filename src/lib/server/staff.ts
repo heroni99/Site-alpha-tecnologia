@@ -56,6 +56,7 @@ export type StaffDatabase = {
     Tables: Record<never, never>;
     Views: Record<never, never>;
     Functions: {
+      alpha_owner_mfa_required: { Args: Record<never, never>; Returns: boolean };
       alpha_register_invited_staff: { Args: { email_address: string; full_name: string }; Returns: string };
       alpha_revoke_staff_sessions: { Args: { subject: string }; Returns: undefined };
       alpha_take_auth_attempt: { Args: { operation: string; fingerprint: string }; Returns: boolean };

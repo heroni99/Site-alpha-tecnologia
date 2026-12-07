@@ -33,9 +33,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
     if (staff.error) return new Response('Painel indisponível.', { status: 503 });
     if (!staff.data) return new Response('Acesso não autorizado.', { status: 403 });
     if (staff.data.owner) {
+      const policy = await client.rpc('alpha_owner_mfa_required');
+      if (policy.error || typeof policy.data !== 'boolean') return new Response('Painel indisponível.', { status: 503 });
       const { data, error } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
       if (error) return new Response('Painel indisponível.', { status: 503 });
-      if (data.currentLevel !== 'aal2') return context.redirect('/acesso/mfa', 303);
+      if (policy.data && data.currentLevel !== 'aal2') return context.redirect('/acesso/mfa', 303);
     }
     context.locals.staff = staff.data;
     return next();

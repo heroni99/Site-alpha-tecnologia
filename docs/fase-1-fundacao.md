@@ -90,3 +90,7 @@ Antes de liberar produção, valide a recuperação do banco em ambiente isolado
 O aceite funcional da Fase 1 foi concluído na homologação local integrada ao Supabase hospedado. A Fase 2 depende de autorização explícita. Seu escopo inclui clientes, equipamentos, ordens de serviço, checklist, fotografias, comprovantes, dashboard e rastreamento público por link, QR Code e número da OS com código de segurança.
 
 O formulário de login usa Referrer-Policy same-origin para preservar o Origin nos envios nativos. A verificação continua rejeitando origem nula ou externa. O envio foi conferido no navegador local com credenciais fictícias. A origem local atual é http://localhost:4321.
+
+## Acesso temporário simplificado na homologação
+
+Por solicitação do proprietário, a homologação utiliza login com e-mail e senha sem exigir TOTP. A política privada owner_access_policy guarda require_mfa=false apenas nesse ambiente. A migration inicia a política com true para novos ambientes. Para reativar a exigência na homologação, um operador administrativo deve configurar require_mfa=true. A aplicação consulta a mesma política usada pelas funções do banco. O teste transacional confirmou acesso de proprietário com AAL1 no modo temporário e recusa de AAL1 ao reativar a exigência.
