@@ -1,0 +1,52 @@
+---
+export const prerender=false;
+import StaffLayout from '../../layouts/StaffLayout.astro';
+import Form from '../../components/BusinessForm.astro';
+import {field as f,choose,choice,formKey,formBody,type BusinessForm} from '../../lib/server/business';
+const client=Astro.locals.staffClient!;const target=Astro.url.searchParams.get('atendimento');
+const {data}=await client.rpc('alpha_crm_data',{target,search_text:Astro.url.searchParams.get('q')??'',before_date:Astro.url.searchParams.get('antes')});
+if(!data)return new Response('Atendimento indisponível ou acesso não permitido.',{status:403});
+const selected=data.cases.find(c=>c.id===target);const forms:BusinessForm[]=[];
+const maybe=(name:string,label:string)=>f(name,label,'text',{required:false});
+if(data.can_manage){
+ const fields=[f('name','Nome'),maybe('phone','WhatsApp com país e DDD (somente dígitos)'),f('source','Origem'),choose('stage_id','Etapa',data.stages.filter(s=>s.active),'label'),choose('responsible','Responsável',data.staff,'name',true),maybe('tags','Etiquetas separadas por vírgula'),f('followup_on','Repescagem em','date',{required:false}),choose('customer_id','Cliente vinculado',data.customers,'name',true),choose('device_id','Equipamento vinculado',data.devices,'name',true),choose('order_id','Ordem de serviço',data.orders,'name',true),choose('quote_id','Orçamento (preenche OS e cliente)',data.quotes,'name',true)];
+ forms.push({command:'create',title:'Novo atendimento',fields:[...fields,f('note','Relato inicial','textarea')]});
+ if(selected){
+  forms.push({command:'update',title:'Editar atendimento e vínculos',hidden:{id:selected.id,revision:selected.revision},fields:[...fields,choice('human_control','Condução do atendimento',{true:'Humano (assistente pausado)',false:'Assistente permitido se habilitado globalmente'})].map(v=>({...v,value:selected[v.name]}))});
+  forms.push({command:'note',title:'Acrescentar observação interna',hidden:{id:selected.id},fields:[f('note','Observação','textarea')]});
+  forms.push({command:'consent',title:'Registrar consentimento ou opt-out',hidden:{id:selected.id},fields:[choice('purpose','Finalidade',{utility:'Comunicação da OS',marketing:'Repescagem e pós-venda',all:'Todas as comunicações'}),choice('state','Decisão',{denied:'Não autorizado / opt-out',granted:'Autorizado explicitamente'}),f('evidence','Evidência e canal da autorização','textarea')]});
+  if(data.can_compose)forms.push({command:'queue',title:'Preparar mensagem de teste',hidden:{id:selected.id},fields:[choice('code','Tipo',{quote:'Orçamento disponível',status:'Atualização de status',ready:'Equipamento pronto',followup:'Repescagem',aftersale:'Pós-venda'})],button:'Criar rascunho (não envia)'});
+  for(const m of data.messages.filter(m=>['draft','blocked','failed'].includes(String(m.state)))){
+   if(data.can_compose)forms.push({command:'simulate',title:'Simular mensagem · '+m.code+' · '+m.created_at,hidden:{id:m.id},fields:[],button:'Simular sem enviar'});
+   forms.push({command:'cancel',title:'Cancelar rascunho · '+m.code+' · '+m.created_at,hidden:{id:m.id},fields:[],button:'Cancelar'});
+  }
+  if(Astro.locals.staff!.owner)forms.push({command:'incoming',title:'Simular mensagem recebida',hidden:{id:selected.id,fictional:true},fields:[f('note','Texto fictício (SAIR testa opt-out)','textarea')],button:'Registrar teste local'});
+ }
+}
+if(Astro.locals.staff!.owner){
+ const sf=[f('label','Nome da etapa'),f('position','Posição','number',{max:1000}),choice('outcome','Resultado comercial',{open:'Em andamento',won:'Convertido',lost:'Sem conversão'})];
+ forms.push({command:'stage',title:'Criar etapa do funil',fields:sf});
+ for(const s of data.stages)forms.push({command:'stage',title:'Editar etapa · '+s.label,hidden:{id:s.id},fields:[...sf,choice('active','Situação',{true:'Ativa',false:'Inativa'})].map(v=>({...v,value:s[v.name]}))});
+ for(const t of data.templates.filter((t,_,a)=>!a.some(v=>v.code===t.code&&Number(v.version)>Number(t.version))))forms.push({command:'template',title:'Nova versão do template · '+t.code,hidden:{code:t.code},fields:[f('text','Mensagem · variáveis: {nome}, {os}, {status}, {valor}, {link}','textarea',{value:t.body}),choice('purpose','Finalidade',{utility:'Utilidade',marketing:'Marketing'}),maybe('meta_name','Nome do template na Meta (aprovação externa pendente)')]});
+ if(data.settings)forms.push({command:'settings',title:'Configurar assistente e horário comercial',fields:[choice('assistant_enabled','Assistente',{false:'Desabilitado',true:'Habilitar preparação de respostas'}),f('week_open','Abertura segunda a sexta (HH:MM)'),f('week_close','Fechamento segunda a sexta (HH:MM)'),f('sat_open','Abertura sábado (HH:MM)'),f('sat_close','Fechamento sábado (HH:MM)'),f('closed_message','Mensagem fora do horário','textarea'),f('handoff_message','Transferência para a equipe','textarea')].map(v=>({...v,value:data.settings![v.name]}))});
+}
+let message='';if(Astro.request.method==='POST')try{
+ const form=await Astro.request.formData();const spec=forms.find(s=>formKey(s)===form.get('form'));if(!spec)throw new Error();
+ const r=await client.rpc('alpha_crm_command',{command:spec.command,body:formBody(form,spec),request_id:String(form.get('request_id'))});if(r.error)throw new Error();
+ return Astro.redirect('/painel/crm?atendimento='+(['create','update','note','consent','incoming'].includes(spec.command)?r.data:target??''),303);
+}catch{Astro.response.status=400;message='Confira os vínculos do cliente/equipamento/OS, telefone, permissões e campos. Atualize antes de repetir.';}
+const list=data.cases.filter(c=>(!Astro.url.searchParams.get('etapa')||c.stage_id===Astro.url.searchParams.get('etapa'))&&(!Astro.url.searchParams.has('pendentes')||c.awaiting_approval)&&(!Astro.url.searchParams.has('repescagem')||(c.followup_on&&String(c.followup_on)<=new Date().toISOString().slice(0,10))));
+---
+<StaffLayout title="CRM e atendimento"><h1>CRM e atendimento</h1><p>WhatsApp em modo de teste: preparar ou simular nunca envia mensagem externa. Observações internas não aparecem no portal.</p>
+ <nav class="staff-actions"><a href="/painel/crm">Funil</a><a href="?pendentes=1">Orçamentos sem aprovação</a><a href="?repescagem=1">Repescagens vencidas</a><a href="#operacoes">Operações</a><a href="/painel/assistente">Assistente de atendimento</a></nav>
+ {message&&<p role="alert">{message}</p>}
+ <form class="staff-card" method="get"><label>Nome, telefone, etiqueta ou origem<input name="q" value={Astro.url.searchParams.get('q')} maxlength="120"/></label><label>Etapa<select name="etapa"><option value="">Todas</option>{data.stages.map(s=><option value={String(s.id)} selected={s.id===Astro.url.searchParams.get('etapa')}>{s.label}</option>)}</select></label><button class="button-primary">Filtrar</button></form>
+ <div class="business-table"><table><caption>Atendimentos · até 100 por página; filtros de etapa/pendência nesta página</caption><thead><tr><th>Cliente / origem</th><th>Etapa / responsável</th><th>Etiquetas / repescagem</th><th>Orçamento</th></tr></thead><tbody>{list.map(c=><tr><td><a href={'?atendimento='+c.id}>{c.name}</a> · {c.phone}<br/>{c.source}</td><td>{c.stage} · {data.staff.find(s=>s.id===c.responsible)?.name??'Fila sem responsável'}</td><td>{c.tags} · {c.followup_on??'Sem agendamento'}</td><td>{c.awaiting_approval?'Aguardando aprovação':'—'}</td></tr>)}</tbody></table></div>
+ {data.cases.length===100&&<a href={'?antes='+encodeURIComponent(String(data.cases.at(-1)!.created_at))}>Atendimentos anteriores</a>}
+ <section class="staff-card"><h2>Conversão por origem (atendimentos visíveis)</h2><ul>{data.metrics.map(m=><li>{m.source}: {m.total} atendimentos · {m.won} convertidos · {m.lost} encerrados · {Number(m.total)?(100*Number(m.won)/Number(m.total)).toFixed(1):0}% de conversão</li>)}</ul></section>
+ {selected&&<section><h2>{selected.name} · histórico</h2><p>{selected.order_id&&<a href={'/painel/ordens/'+selected.order_id}>Abrir OS</a>} · Controle {selected.human_control?'humano':'assistido'}</p><p>Os outros atendimentos do mesmo cliente aparecem na lista, respeitando as permissões.</p>{data.events.map(e=><article class="staff-card"><strong>{e.created_at} · {e.kind}</strong><p>{e.body}</p></article>)}
+ <h3>Mensagens preparadas e falhas</h3>{data.messages.map(m=><article class="staff-card"><strong>{m.code} · {m.state} · versão {m.template_version}</strong><p>{m.body}</p><p>{m.reason}</p></article>)}
+ <h3>Recebidas e eventos do provedor de teste</h3>{data.provider_events.map(e=><p>{e.created_at} · {e.provider_status} · {e.body}</p>)}
+ <h3>Histórico de consentimentos</h3><ul>{data.consents.map(c=><li>{c.created_at} · {c.purpose} · {c.state} · {c.evidence}</li>)}</ul></section>}
+ <section id="operacoes"><h2>Operações e configurações</h2>{forms.map((spec,index)=><Form spec={spec} index={index}/>)}</section>
+</StaffLayout>

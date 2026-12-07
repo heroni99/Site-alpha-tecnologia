@@ -11,6 +11,7 @@ const { error: customersError } = await Astro.locals.staffClient!.rpc('alpha_fin
   <p>Olá, {staff.display_name}.</p>
   {!customersError && <a class="button-text" href="/painel/clientes">Clientes</a>}
   <a class="button-text" href="/painel/ordens">Ordens de serviço</a>
+  <a class="button-text" href="/painel/crm">CRM e atendimento</a>
   {business?.stock&&<a class="button-text" href="/painel/estoque">Estoque, fornecedores e compras</a>}
   {business?.finance&&<a class="button-text" href="/painel/financeiro">Financeiro e caixa</a>}
   {business?.warranty&&<a class="button-text" href="/painel/garantias">Garantias e retornos</a>}

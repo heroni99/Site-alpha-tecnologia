@@ -8,6 +8,7 @@ export type InventoryData = {
 export type FinanceData={can_manage:boolean;can_discount:boolean;entities:BusinessRow[];categories:BusinessRow[];methods:BusinessRow[];
  invoices:BusinessRow[];accounts:BusinessRow[];payments:BusinessRow[];cash:BusinessRow[];costs:BusinessRow[];orders:BusinessRow[];purchases:BusinessRow[]};
 export type WarrantyData={services:BusinessRow[];policies:BusinessRow[];warranties:BusinessRow[];claims:BusinessRow[]};
+export type CrmData={cases:BusinessRow[];events:BusinessRow[];messages:BusinessRow[];consents:BusinessRow[];provider_events:BusinessRow[];stages:BusinessRow[];staff:BusinessRow[];customers:BusinessRow[];orders:BusinessRow[];quotes:BusinessRow[];devices:BusinessRow[];templates:BusinessRow[];settings:BusinessRow|null;can_manage:boolean;can_compose:boolean;metrics:BusinessRow[]};
 export type BusinessReport = Record<string,number|string|BusinessRow[]> & {
  categories:BusinessRow[];demand:BusinessRow[];services:BusinessRow[];profitable_services:BusinessRow[];technicians:BusinessRow[];
  stock_alerts:BusinessRow[];expense_categories:BusinessRow[];daily:BusinessRow[];order_profit:BusinessRow[];

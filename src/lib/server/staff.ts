@@ -56,6 +56,8 @@ export type StaffDatabase = {
     Tables: Record<never, never>;
     Views: Record<never, never>;
     Functions: {
+      alpha_crm_data:{Args:{target:string|null;search_text:string;before_date:string|null};Returns:import('./business').CrmData};
+      alpha_crm_command:{Args:{command:string;body:Record<string,string|number|boolean|null>;request_id:string};Returns:string};
       alpha_review_analysis_proposal:{Args:{target:string;category:string;complexity:string;amount:number;credit:number;days:number;request_id:string};Returns:string};
       alpha_business_capabilities:{Args:Record<never,never>;Returns:{stock:boolean;finance:boolean;warranty:boolean;reports:boolean}};
       alpha_business_history:{Args:{before_id:number|null};Returns:{id:number;action:string;subject_name:string;actor:string;occurred_at:string;payload:Record<string,unknown>}[]};
