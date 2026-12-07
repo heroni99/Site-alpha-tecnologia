@@ -19,7 +19,7 @@ export function staffPasswordUrl() {
   const origin = setting('STAFF_APP_ORIGIN');
   if (!origin) return null;
   const url = new URL('/acesso/senha', origin);
-  return url.protocol === 'https:' || (import.meta.env.DEV && url.hostname === '127.0.0.1')
+  return url.protocol === 'https:' || (import.meta.env.DEV && url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname))
     ? url.href : null;
 }
 

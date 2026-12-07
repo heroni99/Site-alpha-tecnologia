@@ -19,7 +19,7 @@ O projeto original **ALPHA TECNOLOGIA** estava inativo e a consulta de tabelas r
 
 4. Em **Authentication → Emails → Templates**, aplique o [HTML do convite](../supabase/templates/invite.html) com o assunto **Seu convite para o painel | Alpha Tecnologia** e o [HTML da recuperação](../supabase/templates/recovery.html) com o assunto **Redefinição de senha | Alpha Tecnologia**. Preserve as variáveis do Supabase e mantenha a reescrita de links desativada. O formulário consome o token quando a pessoa envia a nova senha por POST.
 
-A URL de redirecionamento enviada pela aplicação é `<STAFF_APP_ORIGIN>/acesso/senha`. Restrinja a exportação de URLs ou query strings dessas rotas em ferramentas de logs. O aplicativo retorna `no-store` e `no-referrer` nas rotas de acesso.
+A URL de redirecionamento enviada pela aplicação é `<STAFF_APP_ORIGIN>/acesso/senha`. Restrinja a exportação de URLs ou query strings dessas rotas em ferramentas de logs. O aplicativo retorna `no-store` e `same-origin` nas rotas de acesso.
 
 ### Conferir o arquivo de ambiente no Windows
 
@@ -72,7 +72,7 @@ Preços, serviços, multiplicadores, taxas de análise, garantias, fornecedores 
 | SMTP Resend | O Resend marcou convite e recuperação como **Delivered** ao destinatário autorizado no Proton. |
 | Convite | Enviado pelo Supabase Dashboard. O Auth registrou a emissão e o Resend exibiu o template em português com o botão apontando para o retorno de convite. |
 | Recuperação | A API do Supabase Auth retornou HTTP 200, registrou a solicitação e o Resend confirmou a entrega com o assunto em português. |
-| Retorno local | O Site URL do projeto isolado aponta para `http://127.0.0.1:4317/acesso/senha`. Os dois tipos de retorno abriram o formulário local com tokens de teste sem consumir credenciais reais. A resposta inclui `Cache-Control: no-store` e `Referrer-Policy: no-referrer`. |
+| Retorno local | O Site URL do projeto isolado aponta para `http://127.0.0.1:4317/acesso/senha`. Os dois tipos de retorno abriram o formulário local com tokens de teste sem consumir credenciais reais. A resposta inclui `Cache-Control: no-store` e `Referrer-Policy: same-origin`. |
 | Chave administrativa | A substituta foi carregada do arquivo local ignorado pelo Git. A API administrativa respondeu HTTP 200. A chave anterior recebeu HTTP 401. |
 | Definição inicial de senha | O token real do convite foi consumido no Supabase Auth. A conta confirmou o e-mail, definiu senha e autenticou com sucesso. |
 | Recuperação e login pelo painel | A solicitação partiu do aplicativo local. O formulário aceitou o token real, redefiniu a senha e recusou a reutilização. O funcionário acessou o painel com a senha nova após ativação. |
@@ -88,3 +88,5 @@ Astro foi atualizado para 7.4.14 e o adaptador Vercel para 11.0.22. A auditoria 
 Antes de liberar produção, valide a recuperação do banco em ambiente isolado, defina retenção para auditoria e contadores de autenticação e registre os responsáveis pela recuperação do Auth. Para reverter a aplicação, restaure o deployment anterior e confira o institucional. Preserve as migrations e o histórico. Prefira uma migration corretiva para mudanças no banco.
 
 O aceite funcional da Fase 1 foi concluído na homologação local integrada ao Supabase hospedado. A Fase 2 depende de autorização explícita. Seu escopo inclui clientes, equipamentos, ordens de serviço, checklist, fotografias, comprovantes, dashboard e rastreamento público por link, QR Code e número da OS com código de segurança.
+
+O formulário de login usa Referrer-Policy same-origin para preservar o Origin nos envios nativos. A verificação continua rejeitando origem nula ou externa. O envio foi conferido no navegador local com credenciais fictícias. A origem local atual é http://localhost:4321.

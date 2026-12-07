@@ -79,8 +79,11 @@ assert.equal(login.status, 200);
 assert.match(login.headers.get('content-security-policy'), /frame-ancestors 'none'/);
 assert.match(await login.text(), /autocomplete="current-password"/);
 assert.equal(login.headers.get('cache-control'), 'private, no-store');
+assert.equal(login.headers.get('referrer-policy'), 'same-origin');
 assert.equal((await request('/painel')).headers.get('location'), '/login');
 assert.equal((await post('/login', {}, '', 'https://other.example.invalid')).status, 403);
+assert.equal((await post('/login', {}, '', 'null')).status, 403);
+assert.equal((await post('/login', {})).status, 400);
 
 rateAllowed = false;
 assert.equal((await post('/login', { email: user.email, password: 'mock-password' })).status, 429);

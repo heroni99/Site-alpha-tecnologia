@@ -45,6 +45,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const headers = new Headers(response.headers);
   headers.set('Cache-Control', 'private, no-store');
   headers.set('X-Robots-Tag', 'noindex, nofollow');
-  headers.set('Referrer-Policy', 'no-referrer');
+  // Keep the origin on same-origin form POSTs so CSRF validation can verify it.
+  headers.set('Referrer-Policy', 'same-origin');
   return new Response(response.body, { status: response.status, headers });
 });
