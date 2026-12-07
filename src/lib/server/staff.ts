@@ -104,6 +104,20 @@ export type StaffDatabase = {
         Args: { customer: string };
         Returns: { categories: { code: string; label: string }[]; devices: { id: string; brand: string; model: string }[] };
       };
+      alpha_price_settings: { Args: Record<never, never>; Returns: {
+        services: { id: string; label: string; category: string | null; active: boolean }[];
+        categories: { code: string; label: string }[];
+        rules: { rule_id: string; name: string; version: number; method: string; criteria: Record<string,string>;
+          parameters: Record<string,number|string[]>; priority: number; cost_min: number|null; cost_max: number|null;
+          active: boolean; effective_at: string }[];
+      } };
+      alpha_resolve_price: { Args: { context_values: Record<string,string>; costs: Record<string,number> }; Returns: {
+        reason: string; amount?: number; name?: string; version?: number; priority?: number; specificity?: number; rule?: string;
+      } };
+      alpha_publish_price_rule: { Args: { target: string|null; expected: number; rule_name: string; method: string;
+        criteria: Record<string,string>; parameters: Record<string,number|string[]>; priority: number;
+        cost_min: number|null; cost_max: number|null; active: boolean; effective_at: string }; Returns: string };
+      alpha_save_catalog_service: { Args: { target: string|null; service_name: string; device_category: string; enabled: boolean }; Returns: string };
       alpha_diagnostic_for_order: { Args: { target: string }; Returns: {
         version: number; technical: Record<string,string>; issue: string; summary: string; released: boolean;
         can_write: boolean; can_release: boolean; instructions: string;

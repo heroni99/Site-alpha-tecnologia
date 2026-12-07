@@ -1,0 +1,172 @@
+---
+export const prerender = false;
+import StaffLayout from '../../layouts/StaffLayout.astro';
+import { pricingMethods, pricingComponents, pricingScopes, decimalInput } from '../../lib/pricing-fields';
+if (!Astro.locals.staff?.owner) return new Response('Acesso não autorizado.',{status:403});
+const client = Astro.locals.staffClient!;
+const {data: settings} = await client.rpc('alpha_price_settings');
+if (!settings) return new Response('Configuração indisponível.',{status:503});
+const latest = [...Map.groupBy(settings.rules, r => r.rule_id).values()].map(versions => versions[0]);
+const requested = Astro.url.searchParams.get('regra');
+const requestedVersion = Astro.url.searchParams.get('versao');
+const selected = requestedVersion
+  ? settings.rules.find(r => r.rule_id===requested && String(r.version)===requestedVersion)
+  : latest.find(r => r.rule_id===requested);
+const current = latest.find(r => r.rule_id===requested);
+const clone = Astro.url.searchParams.has('duplicar');
+let message = '';
+let price: {reason:string; amount?:number; name?:string; version?:number;priority?:number;specificity?:number} | null = null;
+const existingParameters = selected?.parameters ?? {};
+const p = (key:string,places=2) => typeof existingParameters[key]==='number' ? String(existingParameters[key] / 10 ** places) : '';
+const cents = (value:number|null|undefined) => value==null ? '' : String(value/100);
+const format = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+if (Astro.request.method==='POST') {
+  const form = await Astro.request.formData().catch(() => null);
+  const value = (key:string) => String(form?.get(key) ?? '').trim();
+  try {
+    const action=value('action');
+    const criteria:Record<string,string> = {};
+    for (const key of ['service','category',...Object.keys(pricingScopes)]) {
+      if (value(key)) criteria[key]=value(key);
+    }
+    if (action==='service') {
+      const result=await client.rpc('alpha_save_catalog_service',{target:value('target')||null,service_name:value('name'),
+        device_category:value('category'),enabled:form?.has('active')??false});
+      if (!result.error) return Astro.redirect('/painel/precificacao?salvo=1',303);
+      Astro.response.status=result.error.code==='23505' ? 409 : 400;
+      message='Confira o nome e a categoria do serviço.';
+    } else if (action==='simulate') {
+      const costs:Record<string,number> = {};
+      for (const key of [...Object.keys(pricingComponents),'manual','minutes']) {
+        if (value(key)) costs[key]=decimalInput(value(key),key==='minutes'?0:2,key==='minutes'?100000:100000000);
+      }
+      const result=await client.rpc('alpha_resolve_price',{context_values:criteria,costs});
+      price=result.data;
+      if (result.error) {
+        Astro.response.status=400;
+        message='Confira os valores informados e os componentes exigidos pela metodologia.';
+      }
+    } else if (action==='rule') {
+      const method=value('method');
+      if (!Object.hasOwn(pricingMethods,method)) throw new Error('Metodologia inválida');
+      const expected=decimalInput(value('expected'),0,100000000);
+      const parameters:Record<string,number|string[]> = {base:Object.keys(pricingComponents).filter(key=>form?.has('base:'+key))};
+      const amountKeys=['amount','surcharge','minimum','minimum_profit','round_to'];
+      for (const key of amountKeys) if (value(key)) parameters[key]=decimalInput(value(key),2,key==='round_to'?100000:100000000);
+      if (value('rate')) {
+        const multiply=['multiplier','multiplier_labor','combined'].includes(method);
+        parameters.rate=decimalInput(value('rate'),multiply?4:2,1000000);
+      }
+      for (const key of ['discount','minimum_margin']) if (value(key)) parameters[key]=decimalInput(value(key),2,key==='discount'?10000:9999);
+      const date=value('effective');
+      if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Vigência inválida');
+      const result=await client.rpc('alpha_publish_price_rule',{
+        target:value('target')||null,expected,rule_name:value('name'),method,criteria,parameters,
+        priority:decimalInput(value('priority'),0,1000),
+        cost_min:value('cost_min')?decimalInput(value('cost_min'),2,100000000):null,
+        cost_max:value('cost_max')?decimalInput(value('cost_max'),2,100000000):null,
+        active:form?.has('active')??false,effective_at:date?new Date(date+'T00:00:00-03:00').toISOString():new Date().toISOString(),
+      });
+      if (!result.error) return Astro.redirect('/painel/precificacao?salvo=1&regra='+result.data,303);
+      Astro.response.status=result.error.code==='PT409'?409:400;
+      message=result.error.code==='PT409'?'Existe uma versão mais recente. Revise antes de salvar.':'Confira metodologia, componentes, faixas e vigência.';
+    }
+  } catch {
+    Astro.response.status=400;
+    message='Confira os valores, as casas decimais e as datas.';
+  }
+}
+---
+<StaffLayout title="Configuração de precificação">
+  <h1>Configuração de precificação</h1>
+  <nav class="staff-actions" aria-label="Configurações comerciais">
+    <a href="#regras">Regras</a><a href="#simulador">Simulador</a><a href="#servicos">Serviços</a>
+  </nav>
+  {message && <p role="alert">{message}</p>}
+  {!message && Astro.url.searchParams.get('salvo')==='1' && <p role="status">Configuração salva.</p>}
+  <section id="regras" class="staff-card">
+    <h2>Regras e versões</h2>
+    <a href="/painel/precificacao#editor">Criar regra</a>
+    {latest.map(rule => (
+      <details open={rule.rule_id===requested}>
+        <summary>{rule.name} · versão {rule.version} · {rule.active ? 'Ativa' : 'Inativa'}</summary>
+        <ul>
+          <li><a href={'?regra='+rule.rule_id+'#editor'}>Editar próxima versão</a></li>
+          <li><a href={'?regra='+rule.rule_id+'&duplicar=1#editor'}>Duplicar como nova regra</a></li>
+          {settings.rules.filter(v=>v.rule_id===rule.rule_id && v.version!==rule.version).map(v=>(
+            <li><a href={'?regra='+v.rule_id+'&versao='+v.version+'#editor'}>Usar configuração da versão {v.version}</a></li>
+          ))}
+        </ul>
+      </details>
+    ))}
+  </section>
+  <form id="editor" class="staff-card" method="post" action="/painel/precificacao#editor">
+    <h2>{selected ? clone?'Duplicar regra':'Editar e publicar versão' : 'Criar regra'}</h2>
+    <input type="hidden" name="action" value="rule" />
+    <input type="hidden" name="target" value={clone?'':current?.rule_id ?? ''} />
+    <input type="hidden" name="expected" value={clone?0:current?.version ?? 0} />
+    <label>Nome <input name="name" minlength="2" maxlength="120" required value={selected?.name} /></label>
+    <label>Metodologia <select name="method">{Object.entries(pricingMethods).map(([key,label])=>(
+      <option value={key} selected={selected?.method===key}>{label}</option>
+    ))}</select></label>
+    <label>Prioridade (0 a 1000) <input name="priority" type="number" min="0" max="1000" required value={selected?.priority ?? 100} /></label>
+    <label>Vigência a partir de <input name="effective" type="date" /></label>
+    <label><input name="active" type="checkbox" checked={selected?.active ?? false} /> Ativar esta versão</label>
+    <fieldset><legend>Quando aplicar</legend>
+      <label>Serviço <select name="service"><option value="">Qualquer</option>
+        {settings.services.map(s=><option value={s.id} selected={selected?.criteria.service===s.id}>{s.label}</option>)}
+      </select></label>
+      <label>Categoria <select name="category"><option value="">Qualquer</option>
+        {settings.categories.map(c=><option value={c.code} selected={selected?.criteria.category===c.code}>{c.label}</option>)}
+      </select></label>
+      {Object.entries(pricingScopes).map(([key,label])=><label>{label}<input name={key} value={selected?.criteria[key]} maxlength="120" /></label>)}
+      <label>Custo mínimo da peça em R$ <input name="cost_min" value={cents(selected?.cost_min)} inputmode="decimal" /></label>
+      <label>Custo máximo da peça em R$ <input name="cost_max" value={cents(selected?.cost_max)} inputmode="decimal" /></label>
+    </fieldset>
+    <fieldset><legend>Componentes da base de custo</legend>
+      {Object.entries(pricingComponents).map(([key,label])=><label>
+        <input type="checkbox" name={'base:'+key} checked={Array.isArray(existingParameters.base) ? existingParameters.base.includes(key) : key==='part'} /> {label}
+      </label>)}
+    </fieldset>
+    <label>Multiplicador ou percentual <input name="rate" inputmode="decimal"
+      value={p('rate',selected && ['multiplier','multiplier_labor','combined'].includes(selected.method)?4:2)} /></label>
+    <p>Exemplos: 3,5 para um multiplicador de 3,5×. Use 25 para uma margem ou acréscimo de 25%.</p>
+    <label>Valor fixo, por faixa ou por hora em R$ <input name="amount" value={p('amount')} inputmode="decimal" /></label>
+    <label>Acréscimo em R$ <input name="surcharge" value={p('surcharge')} inputmode="decimal" /></label>
+    <label>Desconto percentual <input name="discount" value={p('discount')} inputmode="decimal" /></label>
+    <label>Preço mínimo em R$ <input name="minimum" value={p('minimum')} inputmode="decimal" /></label>
+    <label>Lucro mínimo em R$ <input name="minimum_profit" value={p('minimum_profit')} inputmode="decimal" /></label>
+    <label>Margem mínima percentual <input name="minimum_margin" value={p('minimum_margin')} inputmode="decimal" /></label>
+    <label>Arredondamento para cima em R$ <input name="round_to" value={p('round_to')} inputmode="decimal" /></label>
+    <button class="button-primary">Salvar versão</button>
+  </form>
+  <form id="simulador" class="staff-card" method="post" action="/painel/precificacao#simulador">
+    <h2>Simular regras vigentes</h2>
+    <input type="hidden" name="action" value="simulate" />
+    <label>Serviço <select name="service"><option value="">Nenhum</option>{settings.services.filter(s=>s.active).map(s=><option value={s.id}>{s.label}</option>)}</select></label>
+    <label>Categoria <select name="category"><option value="">Nenhuma</option>{settings.categories.map(c=><option value={c.code}>{c.label}</option>)}</select></label>
+    {Object.entries(pricingScopes).map(([key,label])=><label>{label}<input name={key} maxlength="120" /></label>)}
+    {Object.entries(pricingComponents).map(([key,label])=><label>{label} <input name={key} inputmode="decimal" /></label>)}
+    <label>Tempo técnico em minutos <input name="minutes" type="number" min="0" max="100000" /></label>
+    <label>Preço manual em R$ <input name="manual" inputmode="decimal" /></label>
+    <button class="button-primary">Calcular</button>
+    {price && <p role="status">{price.reason==='matched' && price.amount!==undefined
+      ? format.format(price.amount/100)+' · '+price.name+' v'+price.version+' · prioridade '+price.priority+' · '+price.specificity+' critérios'
+      : price.reason==='conflict' ? 'Regras empatadas. Ajuste a prioridade ou o escopo.' : 'Nenhuma regra vigente atende aos critérios.'}</p>}
+  </form>
+  <section id="servicos">
+    <h2>Catálogo interno</h2>
+    {[{id:'',label:'',category:null,active:false},...settings.services].map(s=>(
+      <form class="staff-card" method="post" action="/painel/precificacao#servicos">
+        <input type="hidden" name="action" value="service" />
+        <input type="hidden" name="target" value={s.id} />
+        <label>Serviço <input name="name" required minlength="2" maxlength="120" value={s.label} /></label>
+        <label>Categoria <select name="category"><option value="">Geral</option>
+          {settings.categories.map(c=><option value={c.code} selected={s.category===c.code}>{c.label}</option>)}
+        </select></label>
+        <label><input type="checkbox" name="active" checked={s.active} /> Serviço ativo</label>
+        <button class="button-primary">{s.id?'Salvar serviço':'Criar serviço'}</button>
+      </form>
+    ))}
+  </section>
+</StaffLayout>
