@@ -104,6 +104,22 @@ export type StaffDatabase = {
         Args: { customer: string };
         Returns: { categories: { code: string; label: string }[]; devices: { id: string; brand: string; model: string }[] };
       };
+      alpha_tracking_admin: { Args: { target: string; operation: string; token_hash: string; code_hash: string;
+        days: number; allow_receipt: boolean }; Returns: { number: string; access: {
+          issued_at: string; revoked_at: string|null; lifetime_days: number; receipt_allowed: boolean;
+        } | null };
+      };
+      alpha_tracking_public_view: { Args: { token_digest: string|null; order_number: string|null; code_digest: string|null };
+        Returns: { number: string; status: string; equipment: string; received_at: string; due_on: string|null;
+          timeline: { status: string; date: string }[]; diagnostic: string|null;
+          receipt: { issue: string; accessories: string; condition: string }|null;
+          quote: { id: string; version: number; state: string; terms: string; warranty: string; deadline: string;
+            valid_until: string|null; total: number; analysis_credit: number;
+            items: { id: string; description: string; quantity: number; unit_total: number }[] }|null;
+        };
+      };
+      alpha_tracking_decide: { Args: { token_digest: string|null; order_number: string|null; code_digest: string|null;
+        quote_id: string; decision: string; selected_items: string[] }; Returns: undefined };
       alpha_analysis_for_order: { Args: { target: string }; Returns: { can_propose: boolean;
         current: { state: string; amount: number; credit: number; days: number } | null;
         rules: { id: string; complexity: string; amount: number; credit: number; days: number }[];

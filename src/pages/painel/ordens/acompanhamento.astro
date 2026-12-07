@@ -1,0 +1,73 @@
+---
+export const prerender = false;
+import StaffLayout from '../../../layouts/StaffLayout.astro';
+import { trackingQrPath } from '../../../lib/server/tracking-qr';
+import { orderIdentifier } from '../../../lib/server/order-photos';
+import { issueTrackingCredentials, trackingDigest } from '../../../lib/server/tracking';
+const target=Astro.url.searchParams.get('os');
+if (!target || !orderIdentifier.test(target)) return new Response('Ordem não encontrada.',{status:404});
+const client=Astro.locals.staffClient!;
+const inputs={target,token_hash:'',code_hash:'',days:90,allow_receipt:false};
+const {data}=await client.rpc('alpha_tracking_admin',{...inputs,operation:'read'});
+if (!data) return new Response('Acompanhamento indisponível.',{status:403});
+let feedback='';
+let link='';
+let code='';
+if (Astro.request.method==='POST') {
+  const form=await Astro.request.formData().catch(()=>null);
+  const operation=form?.get('operation');
+  const days=Number(form?.get('days'));
+  if ((operation!=='issue'&&operation!=='revoke') || (operation==='issue'&&(!Number.isInteger(days)||days<1||days>365))) {
+    Astro.response.status=400;
+    feedback='Confira a validade configurada.';
+  } else {
+    const generated=issueTrackingCredentials();
+    const tokenHash=trackingDigest('token',generated.token);
+    const codeHash=trackingDigest('code',data.number+'|'+generated.code);
+    if (!tokenHash || !codeHash) {
+      Astro.response.status=503;
+      feedback='A emissão segura está indisponível.';
+    } else {
+      const changed=await client.rpc('alpha_tracking_admin',{
+        target,operation,token_hash:tokenHash,code_hash:codeHash,days:operation==='issue'?days:90,
+        allow_receipt:form?.has('receipt')??false,
+      });
+      if (!changed.error) {
+        if (operation==='revoke') return Astro.redirect('/painel/ordens/acompanhamento?os='+target+'&revogado=1',303);
+        const origin=process.env.STAFF_APP_ORIGIN ?? import.meta.env.STAFF_APP_ORIGIN ?? Astro.url.origin;
+        link=new URL('/acompanhar',origin).href+'#'+generated.token;
+        code=generated.code;
+      } else {
+        Astro.response.status=changed.error.code==='42501'?403:503;
+        feedback='Não foi possível atualizar o acompanhamento.';
+      }
+    }
+  }
+}
+const qr = link ? trackingQrPath(link) : null;
+const share = link ? 'https://wa.me/?text=' + encodeURIComponent('Alpha Tecnologia\nAcompanhe a OS '+data.number+': '+link+'\nCódigo de segurança: '+code) : '';
+---
+<StaffLayout title="Acompanhamento do cliente">
+  <a href={'/painel/ordens/'+target}>Voltar à ordem</a>
+  <h1>Acompanhamento do cliente</h1>
+  <p>{data.number}</p>
+  {feedback && <p role="alert">{feedback}</p>}
+  {Astro.url.searchParams.get('revogado')==='1' && <p role="status">Acesso revogado.</p>}
+  {link && <section class="staff-card">
+    <h2>Compartilhar acesso</h2>
+    {qr && <svg role="img" aria-label="QR Code do acompanhamento" viewBox="0 0 49 49" width="196" height="196" shape-rendering="crispEdges"><rect width="49" height="49" fill="white" /><path d={qr} fill="black" /></svg>}
+    <a href={link} rel="noreferrer">{link}</a>
+    <p>Código de segurança: <strong>{code}</strong></p>
+    <a href={share} target="_blank" rel="noopener noreferrer">Compartilhar pelo WhatsApp</a>
+    <p>Copie o link e o código agora. A reemissão invalida as credenciais anteriores.</p>
+  </section>}
+  <form class="staff-card" method="post">
+    <h2>Emitir acesso</h2>
+    <label>Validade em dias <input name="days" type="number" min="1" max="365" value={data.access?.lifetime_days??90} required /></label>
+    <label><input name="receipt" type="checkbox" checked={data.access?.receipt_allowed??false} /> Exibir comprovante de recebimento ao cliente</label>
+    <button class="button-primary" name="operation" value="issue">Emitir ou renovar acesso</button>
+  </form>
+  {((data.access && !data.access.revoked_at)||link) && <form class="staff-card" method="post">
+    <button class="button-secondary" name="operation" value="revoke">Revogar acesso atual</button>
+  </form>}
+</StaffLayout>

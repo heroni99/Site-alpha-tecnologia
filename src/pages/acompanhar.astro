@@ -1,0 +1,136 @@
+---
+export const prerender = false;
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { staffAdmin, takeAuthAttempt } from '../lib/server/staff-admin';
+import { trackingCookie, trackingCredentials, trackingLookup } from '../lib/server/tracking';
+import { orderIdentifier } from '../lib/server/order-photos';
+
+const admin=staffAdmin();
+let feedback='';
+if (Astro.request.method==='POST') {
+  const form=await Astro.request.formData().catch(()=>null);
+  const action=form?.get('action');
+  if (action==='leave') {
+    trackingCookie(Astro,null);
+    return Astro.redirect('/acompanhar',303);
+  }
+  const allowed=await takeAuthAttempt('tracking',Astro.clientAddress);
+  if (!admin || allowed!==true) {
+    Astro.response.status=allowed===false?429:503;
+    feedback='Consulta indisponível no momento. Tente novamente mais tarde.';
+  } else if (action==='enter') {
+    const credentials=trackingCredentials(form);
+    const lookup=credentials ? trackingLookup(Astro.cookies,credentials) : null;
+    const result=lookup ? await admin.rpc('alpha_tracking_public_view',lookup) : null;
+    if (credentials && result?.data) {
+      trackingCookie(Astro,credentials);
+      return Astro.redirect('/acompanhar',303);
+    }
+    Astro.response.status=403;
+    trackingCookie(Astro,null);
+    feedback='Acesso não localizado. Confira o código ou solicite um novo link.';
+  } else if (action==='decide') {
+    const lookup=trackingLookup(Astro.cookies);
+    const id=form?.get('quote');
+    const decision=form?.get('decision');
+    const items=form?.getAll('item')??[];
+    if (lookup && typeof id==='string' && orderIdentifier.test(id) && ['approve','partial','decline'].includes(String(decision))
+      && items.length<=50 && items.every(item=>typeof item==='string'&&orderIdentifier.test(item)) && form?.has('confirm')) {
+      const result=await admin.rpc('alpha_tracking_decide',{...lookup,quote_id:id,decision:String(decision),selected_items:items as string[]});
+      if (!result.error) return Astro.redirect('/acompanhar?decisao=1',303);
+      Astro.response.status=result.error.code==='PT409'?409:403;
+      feedback='A versão mudou ou a autorização está indisponível. Confira o orçamento atual.';
+    } else {
+      Astro.response.status=400;
+      feedback='Confirme a decisão e confira os serviços selecionados.';
+    }
+  }
+}
+const lookup=trackingLookup(Astro.cookies);
+const result=admin&&lookup ? await admin.rpc('alpha_tracking_public_view',lookup) : null;
+const data=result?.data;
+if (lookup && !data && !result?.error) trackingCookie(Astro,null);
+const quote=data?.quote;
+const fmt=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+const date=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
+const states:Record<string,string>={issued:'Aguardando decisão',approved:'Aprovado',declined:'Recusado'};
+---
+<BaseLayout title="Acompanhar ordem | Alpha Tecnologia">
+  <meta slot="head" name="robots" content="noindex, nofollow" />
+  <section class="container tracking">
+    <h1>Acompanhar ordem</h1>
+    {feedback && <p role="alert">{feedback}</p>}
+<form id="link-tracking" method="post" action="/acompanhar" hidden>
+          <input type="hidden" name="action" value="enter" />
+          <input type="hidden" name="token" />
+        </form>
+    {!data ? (
+      <>
+
+        <form class="tracking-card" method="post" action="/acompanhar">
+          <input type="hidden" name="action" value="enter" />
+          <label>Número da ordem <input name="number" maxlength="40" required /></label>
+          <label>Código de segurança <input name="code" type="password" inputmode="numeric" minlength="8" maxlength="8" autocomplete="off" required /></label>
+          <button class="button-primary">Consultar</button>
+        </form>
+      </>
+    ) : (
+      <>
+        {!feedback && Astro.url.searchParams.get('decisao')==='1' && <p role="status">Sua decisão foi registrada.</p>}
+        <section class="tracking-card">
+          <h2>{data.number} · {data.equipment}</h2>
+          <p>{data.status}</p>
+          <p>Recebido em {date.format(new Date(data.received_at))}</p>
+          {data.due_on && <p>Prazo informado: {data.due_on.split('-').reverse().join('/')}</p>}
+          <ol>{data.timeline.map(event=><li>{date.format(new Date(event.date))} · {event.status}</li>)}</ol>
+        </section>
+        {data.diagnostic && <section class="tracking-card"><h2>Diagnóstico</h2><p>{data.diagnostic}</p></section>}
+        {data.receipt && <section class="tracking-card"><h2>Comprovante de recebimento</h2>
+          <p>Defeito relatado: {data.receipt.issue}</p><p>Acessórios: {data.receipt.accessories||'Sem registro'}</p>
+          <p>Estado físico: {data.receipt.condition||'Sem registro'}</p>
+        </section>}
+        {quote && <section class="tracking-card">
+          <h2>Orçamento · versão {quote.version}</h2>
+          <p>{states[quote.state] ?? quote.state}</p>
+          <p>Validade: {quote.valid_until?.split('-').reverse().join('/')}</p>
+          <p>Prazo: {quote.deadline}</p><p>Pagamento: {quote.terms}</p><p>Garantia: {quote.warranty}</p>
+          <ul>{quote.items.map(item=><li>{item.quantity} × {item.description} · {fmt.format(item.unit_total*item.quantity/100)}</li>)}</ul>
+          {quote.analysis_credit > 0 && <p>Abatimento da análise: {fmt.format(quote.analysis_credit/100)}</p>}
+          <p><strong>Total {fmt.format(quote.total/100)}</strong></p>
+          {quote.state==='issued' && (
+            <form class="tracking-card" method="post" action="/acompanhar">
+              <input type="hidden" name="action" value="decide" /><input type="hidden" name="quote" value={quote.id} />
+              {quote.items.length>1 && <fieldset><legend>Para aprovar apenas parte do orçamento, selecione os serviços</legend>
+                {quote.items.map(item=><label><input type="checkbox" name="item" value={item.id} /> {item.description}</label>)}
+              </fieldset>}
+              <label><input type="checkbox" name="confirm" required /> Confirmo minha decisão sobre esta versão</label>
+              <div class="tracking-actions">
+                <button class="button-primary" name="decision" value="approve">Aprovar orçamento</button>
+                {quote.items.length>1 && <button class="button-secondary" name="decision" value="partial">Aprovar itens selecionados</button>}
+                <button class="button-secondary" name="decision" value="decline">Recusar</button>
+              </div>
+            </form>
+          )}
+        </section>}
+        <form method="post" action="/acompanhar"><button class="button-secondary" name="action" value="leave">Encerrar consulta</button></form>
+      </>
+    )}
+  </section>
+</BaseLayout>
+<script>
+  const hash = window.location.hash.slice(1);
+  const form = document.querySelector<HTMLFormElement>('#link-tracking');
+  const field = form?.querySelector<HTMLInputElement>('input[name="token"]');
+  if (field && /^[A-Za-z0-9_-]{43}$/.test(hash)) {
+    window.history.replaceState(null,'',window.location.pathname);
+    field.value=hash;
+    form?.requestSubmit();
+  }
+</script>
+<style>
+  .tracking { max-width: 62rem; padding-block: 3rem; }
+  .tracking-card { display:grid; gap: 1rem; padding: 1.5rem; margin-block:1.25rem; border:1px solid var(--color-border); }
+  .tracking-card input:not([type="checkbox"]) { display:block; min-height:2.75rem; padding:.5rem; width:min(100%,24rem); background:var(--color-surface);color:inherit;border:1px solid #888; }
+  .tracking-card button { justify-self:start; }
+  .tracking-actions { display:flex; gap:.75rem; flex-wrap:wrap; }
+</style>
