@@ -104,6 +104,13 @@ export type StaffDatabase = {
         Args: { customer: string };
         Returns: { categories: { code: string; label: string }[]; devices: { id: string; brand: string; model: string }[] };
       };
+      alpha_diagnostic_for_order: { Args: { target: string }; Returns: {
+        version: number; technical: Record<string,string>; issue: string; summary: string; released: boolean;
+        can_write: boolean; can_release: boolean; instructions: string;
+      } };
+      alpha_save_diagnostic: { Args: { target: string; expected: number; technical_values: Record<string,string>; summary: string; release_summary: boolean }; Returns: number };
+      alpha_diagnostic_templates_catalog: { Args: Record<never, never>; Returns: { code: string; label: string; version: number; instructions: string }[] };
+      alpha_publish_diagnostic_template: { Args: { target: string; expected: number; instructions_text: string }; Returns: undefined };
       alpha_pickup_options: { Args: { target: string }; Returns: { revision: number; customer: string; authorized: string[] } };
       alpha_record_pickup: { Args: { target: string; expected: number; recipient_type: string; recipient_name: string; verified: boolean }; Returns: undefined };
       alpha_reception_numbering: { Args: Record<never, never>; Returns: { prefix: string; include_year: boolean; padding: number; revision: number } };

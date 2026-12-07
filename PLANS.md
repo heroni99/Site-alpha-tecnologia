@@ -32,4 +32,5 @@ A OS vincula os módulos. O cadastro inicial exige nome e WhatsApp, sem importa�
 - A numeração permite editar prefixo, ano e tamanho mínimo; a sequência permanece única e os números antigos ficam preservados.
 - O cenário HTTP real com atendente descartável validou login, cadastro, recebimento idempotente, checklist, fotografia privada, comprovante, dashboard e logout. Os registros fictícios e a fotografia foram removidos após o teste.
 - Retirada exige OS pronta, identificação conferida e cliente ou terceiro autorizado no cadastro. O teste SQL confirmou a recusa de terceiros não autorizados e a transição auditada para entregue. O fluxo para marcar como pronta será ligado ao diagnóstico e reparo.
+- Fase 3 iniciada com diagnósticos técnicos versionados, permissão separada para autorizar resumo de cliente e modelos editáveis por categoria. SQL confirmou isolamento, gravação pelo técnico atribuído e bloqueio de autorização pública sem permissão.
 - Domínio Resend verificado, proteção contra senhas vazadas, alerta de `tar` e condições de uso comercial da hospedagem seguem pendentes para produção.

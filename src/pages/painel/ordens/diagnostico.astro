@@ -1,0 +1,61 @@
+---
+export const prerender = false;
+import StaffLayout from '../../../layouts/StaffLayout.astro';
+import { orderIdentifier } from '../../../lib/server/order-photos';
+const target = Astro.url.searchParams.get('os');
+if (!target || !orderIdentifier.test(target)) return new Response('Ordem não encontrada.',{status:404});
+const client = Astro.locals.staffClient!;
+const {data: diagnostic,error} = await client.rpc('alpha_diagnostic_for_order',{target});
+if (!diagnostic) return new Response('Diagnóstico indisponível.',{status:error?.code === '42501' ? 403 : 503});
+const labels = {
+  identified:'Defeito identificado', tests:'Testes realizados', measurements:'Medições',
+  components:'Componentes analisados', causes:'Possíveis causas', parts:'Peças necessárias',
+  proposed:'Solução proposta', repair:'Resultado do reparo', final_tests:'Testes finais',
+};
+let feedback = '';
+let fields = diagnostic.technical;
+let summary = diagnostic.summary;
+let released = diagnostic.released;
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData().catch(() => null);
+  const version = form?.get('version');
+  const draft = Object.fromEntries(Object.keys(labels).map(key => [key,String(form?.get(key) ?? '').trim()]));
+  fields=draft;
+  summary=String(form?.get('summary') ?? '').trim();
+  released=form?.get('release')==='on';
+  if (!form || typeof version!=='string' || !/^\d{1,9}$/.test(version) || draft.identified.length<2 ||
+      Object.values(draft).some(value=>value.length>2000) || summary.length>2000) {
+    Astro.response.status=400;
+    feedback='Confira o defeito identificado e o tamanho das anotações.';
+  } else {
+    const {error:saveError} = await client.rpc('alpha_save_diagnostic',{
+      target,expected:Number(version),technical_values:draft,summary,release_summary:released,
+    });
+    if (!saveError) return Astro.redirect('/painel/ordens/diagnostico?os='+target+'&salvo=1',303);
+    Astro.response.status=saveError.code==='PT409' ? 409 : saveError.code==='42501' ? 403 : 400;
+    feedback=saveError.code==='PT409' ? 'Existe uma versão mais recente. Compare sua edição antes de salvar.'
+      : 'Seu acesso ou o estado da ordem não permite salvar estes dados.';
+  }
+}
+---
+<StaffLayout title="Diagnóstico técnico">
+  <a href={'/painel/ordens/' + target}>Voltar à ordem</a>
+  <h1>Diagnóstico técnico</h1>
+  <p>Defeito relatado pelo cliente: {diagnostic.issue}</p>
+  {diagnostic.instructions && <details><summary>Orientações da categoria</summary><p>{diagnostic.instructions}</p></details>}
+  {feedback && <p role="alert">{feedback}</p>}
+  {!feedback && Astro.url.searchParams.get('salvo')==='1' && <p role="status">Versão do diagnóstico salva.</p>}
+  <form class="staff-card" method="post">
+    <h2>Anotações internas</h2>
+    <input type="hidden" name="version" value={diagnostic.version} />
+    {Object.entries(labels).map(([key,label]) => (
+      <label>{label}<textarea name={key} maxlength="2000" required={key==='identified'} disabled={!diagnostic.can_write}>{fields[key]}</textarea></label>
+    ))}
+    <h2>Resumo para o cliente</h2>
+    <label>Resumo independente <textarea name="summary" maxlength="2000" disabled={!diagnostic.can_write}>{summary}</textarea></label>
+    {diagnostic.can_release && (
+      <label><input type="checkbox" name="release" checked={released} disabled={!diagnostic.can_write} /> Autorizar este resumo para o cliente</label>
+    )}
+    {diagnostic.can_write && <button class="button-primary">Salvar nova versão</button>}
+  </form>
+</StaffLayout>

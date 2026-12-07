@@ -1,0 +1,38 @@
+---
+export const prerender = false;
+import StaffLayout from '../../layouts/StaffLayout.astro';
+if (!Astro.locals.staff?.owner) return new Response('Acesso não autorizado.',{status:403});
+const client = Astro.locals.staffClient!;
+const {data: templates} = await client.rpc('alpha_diagnostic_templates_catalog');
+if (!templates) return new Response('Modelos indisponíveis.',{status:503});
+let feedback = '';
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData().catch(() => null);
+  const target = String(form?.get('category') ?? '');
+  const version = String(form?.get('version') ?? '');
+  const instructions = String(form?.get('instructions') ?? '').trim();
+  if (!templates.some(t => t.code===target) || !/^\d{1,9}$/.test(version) || instructions.length<2 || instructions.length>3000) {
+    Astro.response.status=400;
+    feedback='Confira a categoria e as orientações.';
+  } else {
+    const {error} = await client.rpc('alpha_publish_diagnostic_template',{target,expected:Number(version),instructions_text:instructions});
+    if (!error) return Astro.redirect('/painel/modelos-diagnostico?salvo=1',303);
+    Astro.response.status=error.code==='PT409' ? 409 : 503;
+    feedback=error.code==='PT409' ? 'Já existe uma versão mais recente.' : 'Não foi possível salvar o modelo.';
+  }
+}
+---
+<StaffLayout title="Modelos de diagnóstico">
+  <h1>Modelos de diagnóstico</h1>
+  {feedback && <p role="alert">{feedback}</p>}
+  {!feedback && Astro.url.searchParams.get('salvo')==='1' && <p role="status">Modelo atualizado.</p>}
+  {templates.map(item => (
+    <form class="staff-card" method="post" action="/painel/modelos-diagnostico">
+      <h2>{item.label}</h2>
+      <input type="hidden" name="category" value={item.code} />
+      <input type="hidden" name="version" value={item.version} />
+      <label>Orientações técnicas <textarea name="instructions" maxlength="3000" rows="4" required>{item.instructions}</textarea></label>
+      <button class="button-primary">Publicar modelo</button>
+    </form>
+  ))}
+</StaffLayout>
