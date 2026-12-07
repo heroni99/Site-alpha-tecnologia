@@ -139,6 +139,10 @@ export type StaffDatabase = {
         }[];
       } };
       alpha_quote_action: { Args: { target: string; selected: string|null; action: string; details: Record<string,unknown> }; Returns: string };
+      alpha_preview_price_rule: { Args: { method: string; criteria: Record<string,string>; parameters: Record<string,number|string[]>;
+        costs: Record<string,number> }; Returns: { amount: number; services: string[] } };
+      alpha_apply_price_method_batch: { Args: { targets: Record<string,number>; method: string;
+        parameters: Record<string,number|string[]>; effective_at: string }; Returns: number };
       alpha_price_settings: { Args: Record<never, never>; Returns: {
         services: { id: string; label: string; category: string | null; active: boolean }[];
         categories: { code: string; label: string }[];

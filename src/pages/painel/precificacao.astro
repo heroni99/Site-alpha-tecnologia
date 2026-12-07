@@ -15,6 +15,7 @@ const selected = requestedVersion
 const current = latest.find(r => r.rule_id===requested);
 const clone = Astro.url.searchParams.has('duplicar');
 let message = '';
+let preview: { amount: number; services: string[] } | null=null;
 let price: {reason:string; amount?:number; name?:string; version?:number;priority?:number;specificity?:number} | null = null;
 const existingParameters = selected?.parameters ?? {};
 const p = (key:string,places=2) => typeof existingParameters[key]==='number' ? String(existingParameters[key] / 10 ** places) : '';
@@ -46,7 +47,7 @@ if (Astro.request.method==='POST') {
         Astro.response.status=400;
         message='Confira os valores informados e os componentes exigidos pela metodologia.';
       }
-    } else if (action==='rule') {
+    } else if (['rule','preview','batch'].includes(action)) {
       const method=value('method');
       if (!Object.hasOwn(pricingMethods,method)) throw new Error('Metodologia inválida');
       const expected=decimalInput(value('expected'),0,100000000);
@@ -60,21 +61,44 @@ if (Astro.request.method==='POST') {
       for (const key of ['discount','minimum_margin']) if (value(key)) parameters[key]=decimalInput(value(key),2,key==='discount'?10000:9999);
       const date=value('effective');
       if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Vigência inválida');
+      const effective=date?new Date(date+'T00:00:00-03:00').toISOString():new Date().toISOString();
+      if (action==='preview') {
+        const costs:Record<string,number>={};
+        for (const key of [...Object.keys(pricingComponents),'manual','minutes']) {
+          if (value('preview:'+key)) costs[key]=decimalInput(value('preview:'+key),key==='minutes'?0:2,key==='minutes'?100000:100000000);
+        }
+        const result=await client.rpc('alpha_preview_price_rule',{method,criteria,parameters,costs});
+        preview=result.data;
+        if (!preview) {
+          Astro.response.status=400;
+          message='A simulação precisa de parâmetros e valores compatíveis com a metodologia.';
+        }
+      } else if (action==='batch') {
+        const targets=Object.fromEntries(latest.filter(rule=>form?.has('batch:'+rule.rule_id)).map(rule=>[rule.rule_id,decimalInput(value('batch:'+rule.rule_id),0,100000000)]));
+        const result=await client.rpc('alpha_apply_price_method_batch',{targets,method,parameters,effective_at:effective});
+        if (!result.error) return Astro.redirect('/painel/precificacao?salvo=1',303);
+        Astro.response.status=result.error.code==='PT409'?409:400;
+        message='Confira as regras escolhidas e os parâmetros do lote.';
+      } else {
       const result=await client.rpc('alpha_publish_price_rule',{
         target:value('target')||null,expected,rule_name:value('name'),method,criteria,parameters,
         priority:decimalInput(value('priority'),0,1000),
         cost_min:value('cost_min')?decimalInput(value('cost_min'),2,100000000):null,
         cost_max:value('cost_max')?decimalInput(value('cost_max'),2,100000000):null,
-        active:form?.has('active')??false,effective_at:date?new Date(date+'T00:00:00-03:00').toISOString():new Date().toISOString(),
+        active:form?.has('active')??false,effective_at:effective,
       });
       if (!result.error) return Astro.redirect('/painel/precificacao?salvo=1&regra='+result.data,303);
       Astro.response.status=result.error.code==='PT409'?409:400;
       message=result.error.code==='PT409'?'Existe uma versão mais recente. Revise antes de salvar.':'Confira metodologia, componentes, faixas e vigência.';
+      }
     }
   } catch {
     Astro.response.status=400;
     message='Confira os valores, as casas decimais e as datas.';
   }
+}
+if (Astro.request.headers.get('accept')==='application/json') {
+  return Response.json({preview,message},{status:Astro.response.status});
 }
 ---
 <StaffLayout title="Configuração de precificação">
@@ -102,7 +126,7 @@ if (Astro.request.method==='POST') {
   </section>
   <form id="editor" class="staff-card" method="post" action="/painel/precificacao#editor">
     <h2>{selected ? clone?'Duplicar regra':'Editar e publicar versão' : 'Criar regra'}</h2>
-    <input type="hidden" name="action" value="rule" />
+
     <input type="hidden" name="target" value={clone?'':current?.rule_id ?? ''} />
     <input type="hidden" name="expected" value={clone?0:current?.version ?? 0} />
     <label>Nome <input name="name" minlength="2" maxlength="120" required value={selected?.name} /></label>
@@ -138,7 +162,21 @@ if (Astro.request.method==='POST') {
     <label>Lucro mínimo em R$ <input name="minimum_profit" value={p('minimum_profit')} inputmode="decimal" /></label>
     <label>Margem mínima percentual <input name="minimum_margin" value={p('minimum_margin')} inputmode="decimal" /></label>
     <label>Arredondamento para cima em R$ <input name="round_to" value={p('round_to')} inputmode="decimal" /></label>
-    <button class="button-primary">Salvar versão</button>
+    <details>
+      <summary>Simular esta edição antes de salvar</summary>
+      {Object.entries(pricingComponents).map(([key,label])=><label>{label} <input name={'preview:'+key} inputmode="decimal" /></label>)}
+      <label>Tempo técnico em minutos <input name="preview:minutes" type="number" min="0" max="100000" /></label>
+      <label>Preço manual em R$ <input name="preview:manual" inputmode="decimal" /></label>
+      <button class="button-secondary" name="action" value="preview" formnovalidate>Simular edição</button>
+      <p id="preview-result" role="status">{preview && (format.format(preview.amount/100)+' · Serviços do escopo: '+(preview.services.join(', ')||'nenhum'))}</p>
+    </details>
+    <button class="button-primary" name="action" value="rule">Salvar versão</button>
+    <details>
+      <summary>Aplicar metodologia em lote</summary>
+      <p>As regras selecionadas preservam escopo, faixa, prioridade e ativação. A metodologia e os parâmetros acima entram em novas versões.</p>
+      {latest.map(rule=><label><input type="checkbox" name={'batch:'+rule.rule_id} value={rule.version} /> {rule.name}</label>)}
+      <button class="button-secondary" name="action" value="batch" formnovalidate>Aplicar às regras selecionadas</button>
+    </details>
   </form>
   <form id="simulador" class="staff-card" method="post" action="/painel/precificacao#simulador">
     <h2>Simular regras vigentes</h2>
@@ -170,3 +208,28 @@ if (Astro.request.method==='POST') {
     ))}
   </section>
 </StaffLayout>
+
+<script>
+  const editor=document.querySelector<HTMLFormElement>('#editor');
+  const output=document.querySelector<HTMLElement>('#preview-result');
+  editor?.addEventListener('submit',async event=>{
+    if (!(event.submitter instanceof HTMLButtonElement) || event.submitter.value!=='preview' || !output) return;
+    event.preventDefault();
+    const source=new FormData(editor,event.submitter);
+    const body=new URLSearchParams();
+    for (const [key,value] of source) if (typeof value==='string') body.append(key,value);
+    output.textContent='Calculando…';
+    try {
+      const response=await fetch(editor.action,{method:'POST',headers:{Accept:'application/json'},body});
+      const {preview,message}=await response.json();
+      if (!response.ok || !preview) {
+        output.textContent=message||'Simulação indisponível.';
+        return;
+      }
+      const formatter=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+      output.textContent=formatter.format(preview.amount/100)+' · Serviços do escopo: '+(preview.services.join(', ')||'nenhum');
+    } catch {
+      output.textContent='Não foi possível simular a edição.';
+    }
+  });
+</script>
