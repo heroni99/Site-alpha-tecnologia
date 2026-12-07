@@ -1,5 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
 import { currentStaff, staffClient } from './lib/server/staff';
+import { bodyWithinLimit, productionConfigurationSafe } from './lib/server/request-safety';
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const path = context.url.pathname.replace(/\/+$/, '');
@@ -7,12 +8,17 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (!panel && path !== '/contato' && !path.startsWith('/acesso/') && path !== '/login' && path !== '/sair' && path !== '/acompanhar' && !path.startsWith('/acompanhar/')) return next();
 
   async function handle() {
+    if (!productionConfigurationSafe(process.env)) return new Response('Configuração operacional pendente.', { status: 503 });
+    if (!['GET', 'HEAD', 'POST'].includes(context.request.method)) return new Response('Método não permitido.', { status: 405, headers: { Allow: 'GET, HEAD, POST' } });
     if (context.request.method === 'POST') {
       const contentType = context.request.headers.get('content-type')?.split(';')[0];
       if (context.request.headers.get('origin') !== context.url.origin ||
           (contentType !== 'application/x-www-form-urlencoded' &&
            !(path === '/painel/ordens/fotos' && contentType === 'multipart/form-data'))) {
         return new Response('Solicitação inválida.', { status: 403 });
+      }
+      if (!await bodyWithinLimit(context.request, path === '/painel/ordens/fotos' ? 3300000 : 131072)) {
+        return new Response('Solicitação muito grande ou incompleta. Reduza o envio e tente novamente.', { status: 413 });
       }
     }
 
@@ -35,6 +41,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     if (staff.data.owner) {
       const policy = await client.rpc('alpha_owner_mfa_required');
       if (policy.error || typeof policy.data !== 'boolean') return new Response('Painel indisponível.', { status: 503 });
+      if (process.env.VERCEL_ENV === 'production' && policy.data !== true) return new Response('Requisitos de segurança pendentes.', { status: 503 });
       const { data, error } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
       if (error) return new Response('Painel indisponível.', { status: 503 });
       if (policy.data && data.currentLevel !== 'aal2') return context.redirect('/acesso/mfa', 303);
@@ -43,8 +50,15 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return next();
   }
 
-  const response = await handle();
+  const reference = crypto.randomUUID();
+  let response: Response;
+  try { response = await handle(); }
+  catch {
+    response = new Response('Não foi possível concluir. Atualize a página antes de repetir. Referência: ' + reference, { status: 503 });
+  }
+  if (response.status >= 500) console.error(JSON.stringify({ event: 'alpha_request_failed', reference, area: panel ? 'panel' : 'access_or_portal', status: response.status }));
   const headers = new Headers(response.headers);
+  headers.set('X-Request-Id', reference);
   headers.set('Cache-Control', 'private, no-store');
   headers.set('X-Robots-Tag', 'noindex, nofollow');
   // Keep the origin on same-origin form POSTs so CSRF validation can verify it.

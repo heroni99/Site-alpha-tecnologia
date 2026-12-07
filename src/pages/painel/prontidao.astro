@@ -1,0 +1,14 @@
+---
+export const prerender=false;
+import StaffLayout from '../../layouts/StaffLayout.astro';
+if (!Astro.locals.staff?.owner) return new Response('Acesso não autorizado.',{status:403});
+const {data,error}=await Astro.locals.staffClient!.rpc('alpha_release_readiness');
+const labels:Record<string,string>={owner_mfa_required:'Verificação em duas etapas exigida no banco',all_tables_rls:'Tabelas protegidas por RLS',private_tables_protected:'Sem acesso direto às tabelas privadas',public_rpc_invoker:'Endpoints sem privilégio administrativo direto',v4_preserved:'140 propostas V4 preservadas e pendentes',test_accounts_inactive:'Contas fictícias sem acesso ativo'};
+if(error)Astro.response.status=503;
+---
+<StaffLayout title="Preparação para publicação">
+ <h1>Segurança e preparação para publicação</h1>
+ <p>Esta conferência não publica o sistema. A liberação depende da homologação final e da autorização dos proprietários.</p>
+ {data ? <ul>{Object.entries(labels).map(([key,label])=><li>{label}: <strong>{data[key]?'Verificado':'Pendente'}</strong></li>)}</ul>:<p role="alert">Não foi possível conferir o banco. Tente novamente mais tarde.</p>}
+ <section class="staff-card"><h2>Antes da entrada em operação</h2><p>Confirmar domínio, textos legais, backup restaurável, plano comercial da hospedagem e proteção nativa contra senhas vazadas. Essa proteção do Supabase exige plano Pro; nenhuma contratação foi realizada.</p><p>O SMTP de teste continua restrito pelo domínio Resend não verificado. WhatsApp e medições externas não estão conectados para envio.</p><a href="/acesso/mfa">Preparar meu autenticador</a></section>
+</StaffLayout>

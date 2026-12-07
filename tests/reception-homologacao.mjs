@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 const { ALPHA_RECEPTION_EMAIL:email,ALPHA_RECEPTION_PASSWORD:password }=process.env;
 assert.ok(email?.endsWith('@example.invalid') && password);
-const base=process.env.ALPHA_RECEPTION_ORIGIN??'http://127.0.0.1:4317';
-assert.equal(new URL(base).hostname,'127.0.0.1');
+const base=process.env.ALPHA_RECEPTION_ORIGIN??'http://localhost:4321';
+assert.ok(['127.0.0.1','localhost'].includes(new URL(base).hostname));
 const jar=new Map();
 async function request(path,method='GET',body){
  const headers={cookie:[...jar].map(([k,v])=>k+'='+v).join('; ')};

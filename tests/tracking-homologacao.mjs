@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-const base=process.env.ALPHA_RECEPTION_ORIGIN??'http://127.0.0.1:4317';
-assert.equal(new URL(base).hostname,'127.0.0.1');
+const base=process.env.ALPHA_RECEPTION_ORIGIN??'http://localhost:4321';
+assert.ok(['127.0.0.1','localhost'].includes(new URL(base).hostname));
 const email=process.env.ALPHA_RECEPTION_EMAIL;
 assert.ok(email?.endsWith('@example.invalid') && process.env.ALPHA_RECEPTION_PASSWORD);
 function client(){

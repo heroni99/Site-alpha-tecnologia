@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {bodyWithinLimit, productionConfigurationSafe} from '../src/lib/server/request-safety.ts';
+const request = (body, headers) => new Request('https://example.invalid/login', {method:'POST', body, headers, duplex:'half'});
+assert.equal(await bodyWithinLimit(request('safe'), 10), true);
+assert.equal(await bodyWithinLimit(request('oversized'), 4), false);
+assert.equal(await bodyWithinLimit(request('x', {'content-length':'10000'}), 10), false);
+assert.equal(await bodyWithinLimit(request(new ReadableStream({start(c){c.enqueue(new Uint8Array(12));c.close();}})), 10), false);
+const stalled = request(new ReadableStream({start(){}}));
+assert.equal(await bodyWithinLimit(stalled, 10, 20), false);
+void stalled.body.cancel();
+assert.equal(productionConfigurationSafe({}), true);
+const safe={VERCEL_ENV:'production',STAFF_APP_ORIGIN:'https://alpha.example.invalid',SUPABASE_URL:'https://production.example.invalid'};
+assert.equal(productionConfigurationSafe(safe),true);
+assert.equal(productionConfigurationSafe({...safe,SUPABASE_URL:'https://zkgxlxxhqayfuikmwxwl.supabase.co'}),false);
+assert.equal(productionConfigurationSafe({...safe,STAFF_APP_ORIGIN:'http://localhost:4321'}),false);
+assert.equal(productionConfigurationSafe({...safe,WHATSAPP_TEST_WEBHOOK_ENABLED:'true'}),false);
+console.log('PASS: corpo limitado com/sem Content-Length, timeout, produção isolada e webhook de teste bloqueado');

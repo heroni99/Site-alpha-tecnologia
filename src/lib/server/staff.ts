@@ -56,6 +56,10 @@ export type StaffDatabase = {
     Tables: Record<never, never>;
     Views: Record<never, never>;
     Functions: {
+      alpha_health_check:{Args:Record<never,never>;Returns:boolean};
+      alpha_can_use_crm:{Args:Record<never,never>;Returns:boolean};
+      alpha_release_readiness:{Args:Record<never,never>;Returns:Record<string,boolean>};
+      alpha_crm_page:{Args:{target:string|null;search_text:string;before_date:string|null;before_id:string|null;stage:string|null;responsible:string|null;awaiting:boolean;followups:boolean};Returns:import('./business').CrmData};
       alpha_crm_attribution_report:{Args:Record<never,never>;Returns:import('./business').BusinessRow[]};
       alpha_portal_contact:{Args:{token_digest:string|null;order_number:string|null;code_digest:string|null;request_id:string;fingerprint:string;message:string};Returns:string};
       alpha_crm_search:{Args:{target:string|null;search_text:string;before_date:string|null;stage:string|null;responsible:string|null;awaiting:boolean;followups:boolean};Returns:import('./business').CrmData};

@@ -3,6 +3,7 @@ export const prerender = false;
 import StaffLayout from '../../layouts/StaffLayout.astro';
 const staff = Astro.locals.staff!;
 const {data:business}=await Astro.locals.staffClient!.rpc('alpha_business_capabilities');
+const {data:crmAllowed}=await Astro.locals.staffClient!.rpc('alpha_can_use_crm');
 const { data: overview } = await Astro.locals.staffClient!.rpc('alpha_order_overview');
 const { error: customersError } = await Astro.locals.staffClient!.rpc('alpha_find_customers', { search_text: '' });
 ---
@@ -11,7 +12,7 @@ const { error: customersError } = await Astro.locals.staffClient!.rpc('alpha_fin
   <p>Olá, {staff.display_name}.</p>
   {!customersError && <a class="button-text" href="/painel/clientes">Clientes</a>}
   <a class="button-text" href="/painel/ordens">Ordens de serviço</a>
-  <a class="button-text" href="/painel/crm">CRM e atendimento</a>
+  {crmAllowed && <a class="button-text" href="/painel/crm">Atendimentos e acompanhamento comercial</a>}
   {business?.stock&&<a class="button-text" href="/painel/estoque">Estoque, fornecedores e compras</a>}
   {business?.finance&&<a class="button-text" href="/painel/financeiro">Financeiro e caixa</a>}
   {business?.warranty&&<a class="button-text" href="/painel/garantias">Garantias e retornos</a>}
@@ -30,6 +31,8 @@ const { error: customersError } = await Astro.locals.staffClient!.rpc('alpha_fin
   {staff.owner && (
     <section class="staff-card">
       <h2>Acessos da equipe</h2>
+      <a class="button-text" href="/painel/prontidao">Segurança e preparação para publicação</a>
+      <a class="button-text" href="/acesso/mfa">Configurar meu autenticador</a>
       <a class="button-text" href="/painel/site-conteudo">Conteúdo e catálogo público</a>
       <a class="button-text" href="/painel/auditoria-gestao">Histórico da gestão empresarial</a>
       <p>Gerencie funções, permissões individuais e desligamentos.</p>

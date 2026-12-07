@@ -2,6 +2,7 @@
 export const prerender = false;
 import StaffLayout from '../../layouts/StaffLayout.astro';
 import { currentStaff } from '../../lib/server/staff';
+import { takeAuthAttempt } from '../../lib/server/staff-admin';
 
 const client = Astro.locals.staffClient;
 if (!client) return new Response('Área interna indisponível.', { status: 503 });
@@ -10,7 +11,7 @@ if (!user) return Astro.redirect('/login', 303);
 const staff = await currentStaff(client);
 if (!staff.data?.owner) return new Response('Acesso não autorizado.', { status: staff.error ? 503 : 403 });
 const policy = await client.rpc('alpha_owner_mfa_required');
-if (!policy.error && policy.data === false) return Astro.redirect('/painel', 303);
+if (policy.error) return new Response('Verificação indisponível.', { status: 503 });
 const level = await client.auth.mfa.getAuthenticatorAssuranceLevel();
 if (level.data?.currentLevel === 'aal2') return Astro.redirect('/painel', 303);
 
@@ -19,6 +20,8 @@ let factorId = verified?.id;
 let secret: string | undefined;
 let feedback = '';
 if (Astro.request.method === 'POST') {
+  const allowed = await takeAuthAttempt('password', 'mfa:' + user.id + ':' + Astro.clientAddress);
+  if (allowed !== true) return new Response('Aguarde antes de tentar novamente.', { status: allowed === null ? 503 : 429 });
   const form = await Astro.request.formData().catch(() => null);
   if (form?.get('action') === 'enroll' && !verified) {
     for (const factor of user.factors ?? []) {
@@ -45,6 +48,7 @@ if (Astro.request.method === 'POST') {
 ---
 <StaffLayout title="Verificação em duas etapas">
   <h1>Verificação em duas etapas</h1>
+  {policy.data === false && <p>A exigência está temporariamente desabilitada na homologação. Você pode preparar seu autenticador aqui. A produção exige a ativação também no banco de dados.</p>}
   {feedback && <p role="alert">{feedback}</p>}
   {secret && <p>Adicione esta chave manualmente ao aplicativo autenticador <code>{secret}</code>.</p>}
   {factorId && (
