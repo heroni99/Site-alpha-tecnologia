@@ -13,7 +13,7 @@ const staff = Astro.locals.staff;
     <link rel="icon" href="/favicon.png" />
     <title>{title} | Alpha Tecnologia</title>
   </head>
-  <body>
+  <body class="staff-shell">
     <a class="skip-link" href="#main-content">Pular para o conteúdo</a>
     <header class="staff-header">
       <div class="container">
@@ -22,6 +22,7 @@ const staff = Astro.locals.staff;
           <nav aria-label="Área interna">
             <a href="/painel">Painel</a>
             {staff.owner && <a href="/painel/funcionarios">Acessos</a>}
+            <button class="button-secondary" type="button" data-staff-theme hidden>Tema claro</button>
             <form action="/sair" method="post"><button class="button-secondary">Sair</button></form>
           </nav>
         )}
@@ -32,3 +33,20 @@ const staff = Astro.locals.staff;
     </main>
   </body>
 </html>
+
+<script>
+  const button=document.querySelector<HTMLButtonElement>('[data-staff-theme]');
+  if (button) {
+    const apply=(light:boolean)=>{
+      document.body.classList.toggle('staff-light',light);
+      button.textContent=light?'Tema escuro':'Tema claro';
+    };
+    try { apply(localStorage.getItem('alpha-staff-theme')==='light'); } catch { apply(false); }
+    button.hidden=false;
+    button.addEventListener('click',()=>{
+      const light=!document.body.classList.contains('staff-light');
+      apply(light);
+      try { localStorage.setItem('alpha-staff-theme',light?'light':'dark'); } catch {}
+    });
+  }
+</script>

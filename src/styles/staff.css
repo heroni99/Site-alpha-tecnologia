@@ -29,7 +29,7 @@
 }
 .staff-login { max-width: 30rem; }
 .staff-card label { display: block; }
-.staff-card input:not([type="checkbox"]), .staff-card select {
+.staff-card input:not([type="checkbox"]), .staff-card select, .staff-card textarea {
   display: block;
   width: 100%;
   min-height: 2.75rem;
@@ -45,3 +45,27 @@
 .staff-card button { justify-self: start; }
 .staff-main .staff-error { color: var(--color-error); }
 .staff-main .staff-success { color: var(--color-success); }
+
+.staff-shell {
+  background: var(--color-background);
+  color: var(--color-text-primary);
+}
+
+.staff-light {
+  color-scheme: light;
+  --color-background: #f6f4f0;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ffffff;
+  --color-text-primary: #17130f;
+  --color-text-secondary: #514a43;
+  --color-border: #cfc4b8;
+  --color-accent: #a34000;
+  --color-accent-hover: #783300;
+  --color-focus: #a34000;
+  --color-success: #235943;
+  --color-error: #a01d25;
+}
+.staff-light .button-primary { background: #a34000; color: #fff; }
+.staff-light .button-secondary { color: #17130f; }
+.staff-card textarea { resize: vertical; }
+[data-staff-theme][hidden] { display: none; }
