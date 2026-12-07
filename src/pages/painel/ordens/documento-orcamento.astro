@@ -1,0 +1,39 @@
+---
+export const prerender = false;
+import StaffLayout from '../../../layouts/StaffLayout.astro';
+import { orderIdentifier } from '../../../lib/server/order-photos';
+const target=Astro.url.searchParams.get('os');
+const version=Astro.url.searchParams.get('versao');
+if (!target || !version || !orderIdentifier.test(target) || !orderIdentifier.test(version)) return new Response('Orçamento não encontrado.',{status:404});
+const {data}=await Astro.locals.staffClient!.rpc('alpha_quotes_for_order',{target});
+const quote=data?.versions.find(item=>item.id===version && item.state!=='draft');
+if (!data || !quote) return new Response('Orçamento não encontrado.',{status:404});
+const currency=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+const money=(value:number)=>currency.format(value/100);
+const state:Record<string,string>={issued:'Emitido',approved:'Aprovado',declined:'Recusado',superseded:'Substituído'};
+---
+<StaffLayout title={'Orçamento '+data.number}>
+  <a class="print-hidden" href={'/painel/ordens/orcamentos?os='+target}>Voltar aos orçamentos</a>
+  <h1>Orçamento {data.number}</h1>
+  <p>Versão {quote.version} · {state[quote.state]} · Válido até {quote.valid_until?.split('-').reverse().join('/')}</p>
+  <table>
+    <thead><tr><th>Serviço</th><th>Quantidade</th><th>Materiais</th><th>Serviço e instalação</th><th>Total</th></tr></thead>
+    <tbody>{quote.items.map(item=>(
+      <tr><th>{item.description}</th><td>{item.quantity}</td><td>{money(item.unit_material*item.quantity)}</td>
+        <td>{money((item.unit_total-item.unit_material)*item.quantity)}</td><td>{money(item.unit_total*item.quantity)}</td></tr>
+    ))}</tbody>
+  </table>
+  <p><strong>Total {money(quote.total)}</strong></p>
+  <dl><dt>Condições de pagamento</dt><dd>{quote.terms}</dd><dt>Prazo</dt><dd>{quote.deadline}</dd><dt>Garantia</dt><dd>{quote.warranty}</dd></dl>
+  <p class="print-hidden">Use o comando Imprimir do navegador para imprimir ou salvar em PDF.</p>
+</StaffLayout>
+<style>
+  table { width:100%; border-collapse:collapse; }
+  th,td { text-align:left; padding:.5rem; border-bottom:1px solid #999; }
+  dl { white-space:pre-wrap; }
+  @media print {
+    :global(body) { background:#fff !important; color:#000 !important; }
+    :global(.staff-header nav),:global(.skip-link),.print-hidden { display:none !important; }
+    :global(.staff-header) { background:#fff !important; color:#000 !important; }
+  }
+</style>

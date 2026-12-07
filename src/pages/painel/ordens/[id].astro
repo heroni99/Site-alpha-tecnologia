@@ -10,6 +10,7 @@ if (!order) return new Response(error ? 'Consulta indisponível.' : 'Ordem não 
 const { data: operations } = await client.rpc('alpha_order_operations', { target: id });
 const {data: deviceFields} = await client.rpc('alpha_order_device_fields',{target:id});
 const {data: diagnostic} = await client.rpc('alpha_diagnostic_for_order',{target:id});
+const {data: quotes} = await client.rpc('alpha_quotes_for_order',{target:id});
 let feedback = '';
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData().catch(() => null);
@@ -42,6 +43,7 @@ const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', d
 <StaffLayout title={order.number}>
   <a href="/painel/ordens">Ordens de serviço</a>
   <h1>{order.number}</h1>
+{quotes && <a href={'/painel/ordens/orcamentos?os=' + id}>Orçamentos</a>}
 {diagnostic && <a href={'/painel/ordens/diagnostico?os=' + id}>Diagnóstico técnico</a>}
   {order.status === 'ready' && <a href={'/painel/ordens/retirada?os=' + id}>Registrar retirada</a>}
   <a href={'/painel/ordens/comprovante?os=' + id}>Comprovante de recebimento</a>

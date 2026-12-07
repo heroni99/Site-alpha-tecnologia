@@ -104,6 +104,15 @@ export type StaffDatabase = {
         Args: { customer: string };
         Returns: { categories: { code: string; label: string }[]; devices: { id: string; brand: string; model: string }[] };
       };
+      alpha_quotes_for_order: { Args: { target: string }; Returns: {
+        number: string; status: string; can_write: boolean; can_override: boolean; can_issue: boolean; can_decide: boolean;
+        services: { id: string; label: string }[];
+        versions: { id: string; version: number; state: string; total: number; deadline: string; warranty: string;
+          terms: string; valid_until: string | null; issued_at: string | null;
+          items: { id: string; description: string; quantity: number; unit_material: number; unit_total: number }[];
+        }[];
+      } };
+      alpha_quote_action: { Args: { target: string; selected: string|null; action: string; details: Record<string,unknown> }; Returns: string };
       alpha_price_settings: { Args: Record<never, never>; Returns: {
         services: { id: string; label: string; category: string | null; active: boolean }[];
         categories: { code: string; label: string }[];

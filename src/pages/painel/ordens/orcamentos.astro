@@ -1,0 +1,130 @@
+---
+export const prerender = false;
+import { randomUUID } from 'node:crypto';
+import StaffLayout from '../../../layouts/StaffLayout.astro';
+import { orderIdentifier } from '../../../lib/server/order-photos';
+import { pricingComponents, pricingScopes, decimalInput } from '../../../lib/pricing-fields';
+const target=Astro.url.searchParams.get('os');
+if (!target || !orderIdentifier.test(target)) return new Response('Ordem não encontrada.',{status:404});
+const client=Astro.locals.staffClient!;
+const {data,error}=await client.rpc('alpha_quotes_for_order',{target});
+if (!data) return new Response('Orçamentos indisponíveis.',{status:error?.code==='42501'?403:503});
+const page='/painel/ordens/orcamentos?os='+target;
+const active=data.versions.find(item=>item.state==='draft');
+const currency=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+const states:Record<string,string>={draft:'Rascunho',issued:'Emitido',approved:'Aprovado',declined:'Recusado',superseded:'Substituído'};
+let feedback='';
+if (Astro.request.method==='POST') {
+  const form=await Astro.request.formData().catch(()=>null);
+  const value=(key:string)=>String(form?.get(key)??'').trim();
+  try {
+    const action=value('action');
+    const selected=value('selected')||null;
+    let details:Record<string,string|number|Record<string,string>|Record<string,number>>={};
+    if (!['draft','add','remove','issue','approve','decline'].includes(action) || (selected && !orderIdentifier.test(selected))) throw new Error();
+    if (action==='add') {
+      const costs:Record<string,number>={};
+      const criteria:Record<string,string>={};
+      for (const key of [...Object.keys(pricingComponents),'minutes']) if (value(key)) costs[key]=decimalInput(value(key),key==='minutes'?0:2,key==='minutes'?100000:100000000);
+      for (const key of ['part_type','quality','supplier','complexity']) if (value(key)) criteria[key]=value(key).slice(0,120);
+      const requestId=value('request');
+      if (!orderIdentifier.test(requestId) || !orderIdentifier.test(value('service'))) throw new Error();
+      details={request:requestId,service:value('service'),quantity:decimalInput(value('quantity'),0,100),
+        material:value('material')?decimalInput(value('material'),2,100000000):0,costs,criteria};
+      if (value('override')) {
+        details.override=decimalInput(value('override'),2,100000000);
+        details.override_reason=value('override_reason');
+      }
+    }
+    if (action==='remove') details={item:value('item')};
+    if (action==='issue') details={terms:value('terms'),deadline:value('deadline'),warranty:value('warranty'),
+      valid_days:decimalInput(value('valid_days'),0,365)};
+    if (['approve','decline'].includes(action) && !form?.has('confirm')) throw new Error();
+    const changed=await client.rpc('alpha_quote_action',{target,selected,action,details});
+    if (!changed.error) return Astro.redirect(page,303);
+    const code=changed.error.code;
+    Astro.response.status=code==='PT409'?409:code==='42501'?403:400;
+    feedback=code==='PT409'?'Há regras empatadas ou a versão já mudou. Confira o orçamento antes de tentar novamente.'
+      :code==='P0002'?'Orçamento indisponível ou nenhuma regra vigente atende ao item.'
+      :code==='42501'?'Seu acesso ou o estado da ordem impede a operação.'
+      :'Confira os campos do orçamento.';
+  } catch {
+    Astro.response.status=400;
+    feedback='Confira os campos e os valores.';
+  }
+}
+---
+<StaffLayout title={'Orçamentos · '+data.number}>
+  <a href={'/painel/ordens/'+target}>Voltar à ordem</a>
+  <h1>Orçamentos · {data.number}</h1>
+  {feedback && <p role="alert">{feedback}</p>}
+  {!active && data.can_write && ['diagnosing','waiting_approval','declined','approved'].includes(data.status) && (
+    <form method="post" action={page}><button class="button-primary" name="action" value="draft">Iniciar rascunho</button></form>
+  )}
+  {active && (
+    <section class="staff-card">
+      <h2>Rascunho · versão {active.version}</h2>
+      <p>Total {currency.format(active.total/100)}</p>
+      {active.items.map(item=>(
+        <form class="staff-actions" method="post" action={page}>
+          <input type="hidden" name="selected" value={active.id} />
+          <input type="hidden" name="item" value={item.id} />
+          <span>{item.quantity} × {item.description} · {currency.format(item.quantity*item.unit_total/100)}</span>
+          {data.can_write && <button class="button-secondary" name="action" value="remove">Remover</button>}
+        </form>
+      ))}
+    </section>
+  )}
+  {active && data.can_write && (
+    <form class="staff-card" method="post" action={page}>
+      <h2>Adicionar serviço</h2>
+      <input type="hidden" name="selected" value={active.id} />
+      <input type="hidden" name="request" value={randomUUID()} />
+      <label>Serviço <select name="service" required><option value="">Selecione</option>
+        {data.services.map(service=><option value={service.id}>{service.label}</option>)}
+      </select></label>
+      <label>Quantidade <input name="quantity" type="number" min="1" max="100" value="1" required /></label>
+      <label>Valor comercial unitário dos materiais em R$ <input name="material" inputmode="decimal" /></label>
+      <details><summary>Custos e contexto da regra</summary>
+        {Object.entries(pricingComponents).map(([key,label])=><label>{label} <input name={key} inputmode="decimal" /></label>)}
+        <label>Tempo técnico em minutos <input name="minutes" type="number" min="0" max="100000" /></label>
+        {Object.entries(pricingScopes).filter(([key])=>key!=='brand' && key!=='model').map(([key,label])=><label>{label}<input name={key} maxlength="120" /></label>)}
+      </details>
+      {data.can_override && <fieldset><legend>Alteração autorizada do preço comercial</legend>
+        <label>Preço unitário manual em R$ <input name="override" inputmode="decimal" /></label>
+        <label>Motivo <input name="override_reason" maxlength="240" /></label>
+      </fieldset>}
+      <button class="button-primary" name="action" value="add">Calcular e adicionar</button>
+    </form>
+  )}
+  {active && data.can_issue && (
+    <form class="staff-card" method="post" action={page}>
+      <h2>Emitir orçamento</h2>
+      <input type="hidden" name="selected" value={active.id} />
+      <label>Condições de pagamento e sinal <textarea name="terms" maxlength="2000" required>{active.terms}</textarea></label>
+      <label>Prazo <input name="deadline" maxlength="250" value={active.deadline} required /></label>
+      <label>Garantia <textarea name="warranty" maxlength="1000" required>{active.warranty}</textarea></label>
+      <label>Validade em dias <input name="valid_days" type="number" value="10" min="1" max="365" required /></label>
+      <button class="button-primary" name="action" value="issue">Emitir versão formal</button>
+    </form>
+  )}
+  {data.versions.filter(q=>q.state!=='draft').map(q=>(
+    <section class="staff-card">
+      <h2>Versão {q.version} · {states[q.state]}</h2>
+      <p>{currency.format(q.total/100)}</p>
+      <a href={'/painel/ordens/documento-orcamento?os='+target+'&versao='+q.id}>Abrir para imprimir ou salvar PDF</a>
+      {!active && data.can_write && <form method="post" action={page}>
+        <input type="hidden" name="selected" value={q.id} />
+        <button class="button-secondary" name="action" value="draft">Copiar para nova versão</button>
+      </form>}
+      {q.state==='issued' && data.can_decide && <form method="post" action={page}>
+        <input type="hidden" name="selected" value={q.id} />
+        <label><input name="confirm" type="checkbox" required /> Confirmei a decisão do cliente sobre esta versão</label>
+        <div class="staff-actions">
+          <button class="button-secondary" name="action" value="approve">Registrar aprovação presencial</button>
+          <button class="button-secondary" name="action" value="decline">Registrar recusa presencial</button>
+        </div>
+      </form>}
+    </section>
+  ))}
+</StaffLayout>
