@@ -46,3 +46,7 @@ O site institucional da Alpha Tecnologia mantém Astro, TypeScript strict, CSS p
 - `src/pages/index.astro`, `src/styles/global.css`: composição e scroll reveal.
 - `src/layouts/BaseLayout.astro`, `astro.config.mjs`, `vercel.json`: JSON-LD, CSP e headers.
 - `src/optional/google-places/`: integração antiga inativa, preservada para eventual revisão futura.
+# Atualização de 07/12/2026 — Bloco 3 autorizado
+
+Fase 5 implementada e validada em homologação: estoque, fornecedores e compras em `/painel/estoque`. Fases 6 e 7 em andamento. Relatório cumulativo em `docs/bloco-3-homologacao.md`. Produção e Bloco 4 não autorizados.
+

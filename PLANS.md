@@ -43,3 +43,7 @@ A OS vincula os módulos. O cadastro inicial exige nome e WhatsApp, sem importa�
 - Estimativas são versões congeladas sem aceite. Podem ser copiadas para nova versão formal após confirmação. A homologação verificou que publicar estimativa não muda o status da OS e não aceita aprovação.
 - Referências comerciais fornecidas de notebooks, consoles e controles TMR estão cadastradas, inativas até revisão. O [guia de homologação do Bloco 2](docs/bloco-2-homologacao.md) documenta o uso e os testes.
 - Domínio Resend verificado, proteção contra senhas vazadas, alerta de `tar` e condições de uso comercial da hospedagem seguem pendentes para produção.
+# Execução atual — Bloco 3
+
+Autorização explícita do proprietário: executar sequencialmente as Fases 5 (estoque/fornecedores/compras), 6 (financeiro/garantias) e 7 (indicadores), preservando os blocos anteriores. Branch `bloco-3-gestao`, ambiente de homologação. Bloco 4 e produção continuam bloqueados até nova autorização. Ver `docs/bloco-3-homologacao.md`.
+

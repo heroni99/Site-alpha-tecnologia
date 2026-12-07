@@ -1,0 +1,18 @@
+---
+import type {BusinessForm} from '../lib/server/business';
+import {formKey} from '../lib/server/business';
+interface Props { spec:BusinessForm; index:number; requestId?:string }
+const {spec,index,requestId=crypto.randomUUID()}=Astro.props;
+---
+<details class="staff-card">
+ <summary>{spec.title}</summary>
+ <form method="post" class="business-form">
+  <input type="hidden" name="form" value={formKey(spec)}/><input type="hidden" name="request_id" value={requestId}/>
+  {spec.fields.map(f=><label>{f.label}
+   {f.type==='select'?<select name={f.name} required={f.required}>{f.options?.map(o=><option value={o.value} selected={String(f.value)===o.value}>{o.label}</option>)}</select>
+    :f.type==='textarea'?<textarea name={f.name} maxlength="2000" required={f.required}>{f.value}</textarea>
+    :<input name={f.name} type={f.type==='money'?'number':f.type??'text'} required={f.required} value={f.value==null?undefined:String(f.value)} min={f.type==='money'?0:f.min} max={f.max} step={f.type==='money'?'0.01':f.type==='number'?'1':undefined} maxlength="2000"/>}
+   </label>)}
+  <button class="button-primary" type="submit">{spec.button??'Salvar'}</button>
+ </form>
+</details>

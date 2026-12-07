@@ -1,0 +1,65 @@
+---
+export const prerender=false;
+import StaffLayout from '../../layouts/StaffLayout.astro';
+import BusinessFormView from '../../components/BusinessForm.astro';
+import {field,choose,choice,costFields,formBody,formKey,brl,type BusinessForm} from '../../lib/server/business';
+const client=Astro.locals.staffClient!;
+const {data}=await client.rpc('alpha_inventory_data');
+if(!data) return new Response('Acesso ao estoque indisponível ou não permitido.',{status:403});
+const f=field;
+const optional=(name:string,label:string)=>f(name,label,'text',{required:false});
+const active=choice('active','Situação',{true:'Ativo',false:'Inativo'});
+const forms:BusinessForm[]=[];
+const itemFields=[f('sku','Código / SKU'),f('name','Descrição'),choice('kind','Tipo',{part:'Peça / componente',product:'Produto',consumable:'Insumo'}),choice('destination','Destinação',{service:'Manutenção',resale:'Revenda'}),optional('category','Categoria / modelo'),f('compatibility','Compatibilidade','textarea',{required:false}),f('minimum','Estoque mínimo','number',{value:0})];
+if(data.can_manage) {
+ forms.push({command:'item',title:'Cadastrar item',fields:itemFields});
+ for(const item of data.items) forms.push({command:'item',title:'Editar · '+item.name,hidden:{id:item.id,revision:item.revision},fields:[...itemFields,active].map(v=>({...v,value:item[v.name]}))});
+ for(const [command,title] of Object.entries({receipt:'Entrada avulsa',issue:'Baixa / consumo',reserve:'Reservar para OS',release:'Liberar reserva',adjustment:'Ajuste de inventário'})) forms.push({command,title,fields:[choose('item_id','Item',data.items),...(command==='receipt'||command==='adjustment'?[]:[choose('order_id','OS',data.orders,'number',command==='issue')]),f('quantity',command==='adjustment'?'Quantidade (negativa para retirar)':'Quantidade','number',{min:command==='adjustment'?-1000000:1}),...(command==='receipt'||command==='adjustment'?costFields():[]),f('reason','Justificativa')]});
+ for(const m of data.movements.filter(m=>m.kind==='issue')) forms.push({command:'return',title:'Devolver consumo · '+data.items.find(i=>i.id===m.item_id)?.name+' · '+m.quantity+' un.',hidden:{item_id:m.item_id,order_id:m.order_id,return_of:m.id},fields:[f('quantity','Quantidade devolvida','number',{min:1,max:Number(m.quantity)}),f('reason','Motivo da devolução')]});
+}
+if(data.can_purchase) {
+ const supplierFields=[f('name','Nome do fornecedor'),optional('contact','Contato'),f('notes','Observações','textarea',{required:false}),optional('source_url','Link da planilha Google (somente leitura)')];
+ forms.push({command:'supplier',title:'Cadastrar fornecedor',fields:supplierFields});
+ for(const s of data.suppliers) forms.push({command:'supplier',title:'Editar fornecedor · '+s.name,hidden:{id:s.id,revision:s.revision},fields:[...supplierFields,active].map(v=>({...v,value:s[v.name]}))});
+ forms.push({command:'price',title:'Registrar cotação do fornecedor',fields:[choose('supplier_id','Fornecedor',data.suppliers),choose('item_id','Item',data.items),...costFields(),choice('availability','Disponibilidade informada',{unknown:'Não informada',available:'Disponível na consulta',unavailable:'Indisponível na consulta'}),optional('compatibility','Compatibilidade confirmada'),optional('quality','Marca / qualidade'),f('source','Fonte / aba / linha consultada'),f('observed_at','Data e hora da consulta','datetime-local')]});
+ forms.push({command:'purchase',title:'Criar pedido de compra',fields:[choose('supplier_id','Fornecedor',data.suppliers),choose('entity_id','Entidade empresarial',data.entities),f('notes','Observações','textarea',{required:false})]});
+ for(const p of data.purchases) {
+  const title=String(data.suppliers.find(s=>s.id===p.supplier_id)?.name)+' · '+p.created_at;
+  if(p.state==='draft') {
+   forms.push({command:'line',title:'Adicionar item ao pedido · '+title,hidden:{id:p.id,revision:p.revision},fields:[choose('item_id','Item',data.items),f('quantity','Quantidade','number',{min:1}),...costFields()]});
+   forms.push({command:'order',title:'Confirmar pedido · '+title,hidden:{id:p.id,revision:p.revision},fields:[],button:'Confirmar compra'});
+  }
+  if(['draft','ordered'].includes(String(p.state))) forms.push({command:'cancel',title:'Cancelar pedido · '+title,hidden:{id:p.id,revision:p.revision},fields:[],button:'Cancelar pedido'});
+ }
+ for(const l of data.lines.filter(l=>Number(l.received)<Number(l.quantity)&&data.purchases.some(p=>p.id===l.purchase_id&&['ordered','partial'].includes(String(p.state))))) forms.push({command:'receive',title:'Receber compra · '+data.items.find(i=>i.id===l.item_id)?.name+' · faltam '+(Number(l.quantity)-Number(l.received)),hidden:{id:l.id},fields:[f('quantity','Quantidade recebida','number',{min:1,max:Number(l.quantity)-Number(l.received)}),f('reason','Conferência / nota do recebimento')]});
+}
+let message='';
+if(Astro.request.method==='POST') {
+ try {
+  const form=await Astro.request.formData(); const spec=forms.find(s=>formKey(s)===form.get('form'));
+  if(!spec) throw new Error('Formulário inválido');
+  const result=await client.rpc('alpha_inventory_command',{command:spec.command,body:formBody(form,spec),request_id:String(form.get('request_id'))});
+  if(result.error) throw new Error(result.error.code);
+  return Astro.redirect('/painel/estoque?salvo=1',303);
+ } catch {Astro.response.status=400;message='Não foi possível salvar. Atualize a página e confira quantidades, saldo disponível, vínculos e campos obrigatórios.';}
+}
+const itemName=(id:unknown)=>data.items.find(i=>i.id===id)?.name??'Item';
+const orderName=(id:unknown)=>data.orders.find(i=>i.id===id)?.number??'—';
+const movementLabels:Record<string,string>={receipt:'Entrada',issue:'Baixa',return:'Devolução',adjustment:'Ajuste',reserve:'Reserva',release:'Liberação'};
+const purchaseLabels:Record<string,string>={draft:'Rascunho',ordered:'Pedido confirmado',partial:'Recebimento parcial',received:'Recebido',cancelled:'Cancelado'};
+---
+<StaffLayout title="Estoque, fornecedores e compras">
+ <h1>Estoque, fornecedores e compras</h1>
+ <nav class="staff-actions"><a href="#saldo">Saldos</a><a href="#cotacoes">Comparar fornecedores</a><a href="#pedidos">Compras</a><a href="#operacoes">Operações</a><a href="#historico">Histórico</a></nav>
+ {message&&<p role="alert">{message}</p>}{Astro.url.searchParams.has('salvo')&&<p role="status">Operação registrada.</p>}
+ <div id="saldo" class="business-table"><table><caption>Estoque atual · custo médio ponderado</caption><thead><tr><th>Item / compatibilidade</th><th>Destinação</th><th>Saldo</th><th>Reservado</th><th>Disponível</th><th>Mínimo</th><th>Custo unitário</th></tr></thead><tbody>{data.items.map(i=><tr><td>{i.sku} · {i.name}{!i.active&&' (inativo)'}<br/>{i.category} · {i.compatibility}</td><td>{i.destination==='service'?'Manutenção':'Revenda'}</td><td>{i.on_hand}</td><td>{i.reserved}</td><td class:list={{'business-warning':Number(i.on_hand)-Number(i.reserved)<=Number(i.minimum)}}>{Number(i.on_hand)-Number(i.reserved)}{Number(i.on_hand)-Number(i.reserved)<=Number(i.minimum)&&' · Repor'}</td><td>{i.minimum}</td><td>{brl(i.average_cost)}</td></tr>)}</tbody></table>{!data.items.length&&<p>Nenhum item cadastrado.</p>}</div>
+ <section><h2>Reservas por OS</h2><ul>{data.reservations.map(r=><li>{orderName(r.order_id)} · {itemName(r.item_id)} · {r.quantity} un.</li>)}</ul></section>
+ {data.can_purchase&&<>
+ <section id="cotacoes"><h2>Comparação de fornecedores</h2><p>Cotações são referências datadas. Frete e outros custos são unitários. Confirme variante, compatibilidade e disponibilidade antes da compra. A ausência de informação não significa estoque disponível.</p>
+ <ul>{data.suppliers.map(s=><li>{s.name} · {s.contact} · {s.notes} {s.source_url&&<a href={String(s.source_url)} target="_blank" rel="noopener noreferrer">Consultar planilha original</a>}</li>)}</ul>
+ <div class="business-table"><table><thead><tr><th>Item</th><th>Fornecedor</th><th>Custo total unitário</th><th>Disponibilidade</th><th>Qualidade / compatibilidade</th><th>Consulta / fonte</th></tr></thead><tbody>{data.prices.filter((p,index,a)=>a.findIndex(v=>v.item_id===p.item_id&&v.supplier_id===p.supplier_id)===index).map(p=><tr><td>{itemName(p.item_id)}</td><td>{data.suppliers.find(s=>s.id===p.supplier_id)?.name}</td><td>{brl(Number(p.unit_cost)+Number(p.freight)+Number(p.other_cost))}</td><td>{p.availability==='available'?'Informada disponível':p.availability==='unavailable'?'Informada indisponível':'Não informada'}</td><td>{p.quality} · {p.compatibility}</td><td>{p.observed_at} · {p.source}</td></tr>)}</tbody></table></div></section>
+ <section id="pedidos"><h2>Pedidos de compra</h2>{data.purchases.map(p=><article class="staff-card"><h3>{data.suppliers.find(s=>s.id===p.supplier_id)?.name} · {purchaseLabels[String(p.state)]}</h3><p>{p.created_at} · {p.notes}</p><ul>{data.lines.filter(l=>l.purchase_id===p.id).map(l=><li>{itemName(l.item_id)} · {l.received}/{l.quantity} recebidos · {brl(Number(l.unit_cost)+Number(l.freight)+Number(l.other_cost))} por unidade</li>)}</ul><p>Total previsto: {brl(data.lines.filter(l=>l.purchase_id===p.id).reduce((s,l)=>s+Number(l.quantity)*(Number(l.unit_cost)+Number(l.freight)+Number(l.other_cost)),0))}</p></article>)}</section>
+ </>}
+ <section id="operacoes"><h2>Operações</h2><p>Movimentações são auditadas. Para desfazer uma baixa, registre a devolução vinculada. Ajustes exigem justificativa.</p>{forms.map((spec,index)=><BusinessFormView spec={spec} index={index}/>)}</section>
+ <div id="historico" class="business-table"><table><caption>Últimas 300 movimentações</caption><thead><tr><th>Data</th><th>Item</th><th>Operação</th><th>Quantidade</th><th>Custo registrado</th><th>OS / justificativa</th></tr></thead><tbody>{data.movements.map(m=><tr><td>{m.occurred_at}</td><td>{itemName(m.item_id)}</td><td>{movementLabels[String(m.kind)]}</td><td>{m.quantity}</td><td>{brl(m.unit_cost)}</td><td>{orderName(m.order_id)} · {m.reason}</td></tr>)}</tbody></table></div>
+</StaffLayout>
