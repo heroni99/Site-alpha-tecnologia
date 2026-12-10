@@ -1,10 +1,12 @@
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import vercel from '@astrojs/vercel';
+import netlify from '@astrojs/netlify';
 
 // A Vercel fornece o domínio de produção. Sem ele, não geramos URLs fictícias.
 const productionDomain = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-const site = productionDomain ? `https://${productionDomain}` : undefined;
+const isNetlify = process.env.NETLIFY === 'true';
+const site = isNetlify ? process.env.URL : productionDomain ? `https://${productionDomain}` : undefined;
 
 // A CSP do Astro depende dos hashes gerados no build e não cobre os estilos
 // injetados pelo Vite em desenvolvimento. O hook preserva a CSP no build.
@@ -21,6 +23,11 @@ const developmentCsp = {
 
 export default defineConfig({
   site,
+  vite: {
+    define: {
+      'import.meta.env.ALPHA_NETLIFY_PRODUCTION': JSON.stringify(isNetlify && !['deploy-preview', 'branch-deploy', 'dev'].includes(process.env.CONTEXT)),
+    },
+  },
   integrations: site ? [sitemap({ filter: (page) => !/^\/(?:login|sair|painel|acesso|acompanhar|integracoes|saude)(?:\/|$)/.test(new URL(page).pathname) }), developmentCsp] : [developmentCsp],
   markdown: { syntaxHighlight: false },
   security: {
@@ -41,5 +48,5 @@ export default defineConfig({
       ],
     },
   },
-  adapter: vercel({ staticHeaders: true }),
+  adapter: isNetlify ? netlify() : vercel({ staticHeaders: true }),
 });

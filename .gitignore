@@ -8,6 +8,7 @@ node_modules/
 dist/
 .astro/
 .vercel/
+.netlify/
 
 # Instalador local, sem uso no site
 src/assets/icons/Git-2.55.0.5-64-bit.exe

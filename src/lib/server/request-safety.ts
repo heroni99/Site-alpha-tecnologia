@@ -18,8 +18,13 @@ export async function bodyWithinLimit(request: Request, maximum: number, timeout
   finally { clearTimeout(timer); void reader.cancel().catch(() => {}); }
 }
 
+export function isProductionDeployment(env: Record<string, string | undefined>) {
+  return env.VERCEL_ENV === 'production' || env.CONTEXT === 'production' ||
+    import.meta.env?.ALPHA_NETLIFY_PRODUCTION === true;
+}
+
 export function productionConfigurationSafe(env: Record<string, string | undefined>) {
-  if (env.VERCEL_ENV !== 'production') return true;
+  if (!isProductionDeployment(env)) return true;
   try {
     const origin = new URL(env.STAFF_APP_ORIGIN ?? '');
     const database = new URL(env.SUPABASE_URL ?? '');

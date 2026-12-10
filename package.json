@@ -12,6 +12,7 @@
     "node": "24.x"
   },
   "dependencies": {
+    "@astrojs/netlify": "8.2.14",
     "@astrojs/sitemap": "3.7.4",
     "@astrojs/vercel": "11.0.22",
     "@supabase/ssr": "0.12.7",

@@ -1,6 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
 import { currentStaff, staffClient } from './lib/server/staff';
-import { bodyWithinLimit, productionConfigurationSafe } from './lib/server/request-safety';
+import { bodyWithinLimit, isProductionDeployment, productionConfigurationSafe } from './lib/server/request-safety';
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const path = context.url.pathname.replace(/\/+$/, '');
@@ -47,7 +47,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     if (staff.data.owner) {
       const policy = await client.rpc('alpha_owner_mfa_required');
       if (policy.error || typeof policy.data !== 'boolean') return new Response('Painel indisponível.', { status: 503 });
-      if (process.env.VERCEL_ENV === 'production' && policy.data !== true) return new Response('Requisitos de segurança pendentes.', { status: 503 });
+      if (isProductionDeployment(process.env) && policy.data !== true) return new Response('Requisitos de segurança pendentes.', { status: 503 });
       const { data, error } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
       if (error) return new Response('Painel indisponível.', { status: 503 });
       if (policy.data && data.currentLevel !== 'aal2') return context.redirect('/acesso/mfa', 303);
