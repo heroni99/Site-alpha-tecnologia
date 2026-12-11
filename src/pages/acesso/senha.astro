@@ -10,6 +10,7 @@ const token = post ? form?.get('token_hash') : Astro.url.searchParams.get('token
 const type = post ? form?.get('type') : Astro.url.searchParams.get('type');
 const valid = typeof token === 'string' && /^[a-zA-Z0-9_-]{20,256}$/.test(token) &&
   (type === 'invite' || type === 'recovery');
+const minPasswordLength = 8;
 let feedback = '';
 
 if (!client) Astro.response.status = 503;
@@ -18,10 +19,10 @@ else if (!valid) {
   feedback = 'Link inválido. Solicite um novo e-mail.';
 } else if (post) {
   const password = form?.get('password');
-  if (typeof password !== 'string' || password.length < 12 ||
+  if (typeof password !== 'string' || password.length < minPasswordLength ||
     new TextEncoder().encode(password).length > 72 || password !== form?.get('confirm')) {
     Astro.response.status = 400;
-    feedback = 'Use pelo menos 12 caracteres, até 72 bytes, e confirme a mesma senha.';
+    feedback = `Use pelo menos ${minPasswordLength} caracteres, até 72 bytes, e confirme a mesma senha.`;
   } else {
     const allowed = await takeAuthAttempt('password', Astro.clientAddress);
     if (allowed !== true) {
@@ -51,8 +52,8 @@ else if (!valid) {
     <form class="staff-card staff-login" action="/acesso/senha" method="post">
       <input type="hidden" name="token_hash" value={token} />
       <input type="hidden" name="type" value={type} />
-      <label>Nova senha <input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="72" /></label>
-      <label>Confirme a senha <input name="confirm" type="password" autocomplete="new-password" required minlength="12" maxlength="72" /></label>
+      <label>Nova senha <input name="password" type="password" autocomplete="new-password" required minlength={minPasswordLength} maxlength="72" /></label>
+      <label>Confirme a senha <input name="confirm" type="password" autocomplete="new-password" required minlength={minPasswordLength} maxlength="72" /></label>
       <button class="button-primary">Salvar senha</button>
     </form>
   )}
