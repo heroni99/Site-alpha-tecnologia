@@ -1,4 +1,5 @@
 ---
+import StaffNav from '../components/StaffNav.astro';
 import '../styles/global.css';
 import '../styles/staff.css';
 const { title } = Astro.props as { title: string };
@@ -21,12 +22,7 @@ const homologation = (process.env.SUPABASE_URL ?? import.meta.env.SUPABASE_URL ?
         <a class="staff-brand" href={staff ? '/painel' : '/'}>Alpha <span>Tecnologia</span></a>
         {homologation && <span>Homologação · ambiente de testes</span>}
         {staff && (
-          <nav aria-label="Área interna">
-            <a href="/painel">Painel</a>
-            {staff.owner && <a href="/painel/funcionarios">Acessos</a>}
-            <button class="button-secondary" type="button" data-staff-theme hidden>Tema claro</button>
-            <form action="/sair" method="post"><button class="button-secondary">Sair</button></form>
-          </nav>
+          <StaffNav />
         )}
       </div>
     </header>

@@ -74,7 +74,12 @@ globalThis.fetch = async (input, init) => {
     case '/rest/v1/rpc/alpha_can_use_crm':
       return Response.json(false);
     case '/rest/v1/rpc/alpha_business_capabilities':
-      return Response.json({ stock: false, finance: false, warranty: false, reports: false });
+      return Response.json({ stock: owner, finance: owner, warranty: false, reports: false });
+    case '/rest/v1/rpc/alpha_finance_data':
+      return Response.json(owner ? {can_manage:true, can_discount:true, entities:[{id:'1',name:'Loja de teste'}],
+        categories:[], methods:[], invoices:[{id:'i',description:'Teste',direction:'receivable'}],
+        accounts:[{id:'a',invoice_id:'i',paid:1000,amount:16500,due_on:'2020-01-01',installment:1}],
+        payments:[],cash:[],costs:[],orders:[],purchases:[]} : null);
     case '/rest/v1/rpc/alpha_find_customers':
       return Response.json([]);
     case '/rest/v1/rpc/alpha_staff_directory':
@@ -128,7 +133,18 @@ assert.match(panelHtml, /Pessoa de teste/);
 assert.match(panelHtml, /Em manutenção/);
 assert.match(panelHtml, /33%/);
 assert.equal((await request('/painel/funcionarios', { headers: { cookie } })).status, 200);
+assert.match(panelHtml,/Buscar uma função/);
+for(const [aba,pattern] of Object.entries({contas:/Receber · Teste/,lancamentos:/Faturar orçamento/,caixa:/Abrir meu caixa/,pagamentos:/Nenhum pagamento/,configuracoes:/Editar entidade · Loja de teste/})){
+  const page=await request('/painel/financeiro?aba='+aba,{headers:{cookie}});
+  assert.equal(page.status,200);
+  const html=await page.text();
+  assert.match(html,pattern);
+  assert.match(html,/155,00/);
+  if(aba!=='configuracoes')assert.doesNotMatch(html,/Cadastrar categoria financeira/);
+}
 owner = false;
+assert.doesNotMatch(await (await request('/painel',{headers:{cookie}})).text(),/href="\/painel\/financeiro/);
+assert.equal((await request('/painel/financeiro',{headers:{cookie}})).status,403);
 assert.equal((await request('/login', { headers: { cookie } })).headers.get('location'), '/painel');
 assert.equal((await request('/painel/funcionarios', { headers: { cookie } })).status, 403);
 active = false;

@@ -37,22 +37,91 @@ if(data.can_manage) {
  forms.push({command:'cost',title:'Registrar custo direto adicional da OS',fields:[choose('order_id','OS',data.orders,'number'),f('amount','Custo (R$)','money'),f('description','Descrição (mão de obra, terceiro etc.)')]});
  for(const c of data.costs.filter(c=>!c.reversed_at))forms.push({command:'reverse_cost',title:'Invalidar custo registrado · '+c.description+' · '+brl(c.amount),hidden:{id:c.id},fields:[]});
 }
+const tabs = [
+ {key:'contas',label:'Contas',actions:['settle','cancel_invoice']},
+ {key:'lancamentos',label:'Lançamentos',actions:['invoice','bill_order','bill_purchase','cost','reverse_cost']},
+ {key:'pagamentos',label:'Pagamentos e estornos',actions:['reverse']},
+ {key:'caixa',label:'Caixa',actions:['cash_open','cash_close']},
+ {key:'configuracoes',label:'Configurações',actions:['category','entity','method']},
+].filter(tab=>tab.key!=='lancamentos'||data.can_manage);
+const tab=tabs.find(t=>t.key===Astro.url.searchParams.get('aba'))??tabs[0];
+const groups=[
+ {label:'Receber e pagar',actions:['settle']},
+ {label:'Cancelamentos',actions:['cancel_invoice']},
+ {label:'Novos lançamentos',actions:['invoice','bill_order','bill_purchase']},
+ {label:'Custos de serviço',actions:['cost','reverse_cost']},
+ {label:'Estornar pagamentos',actions:['reverse']},
+ {label:'Operações de caixa',actions:['cash_open','cash_close']},
+ {label:'Categorias financeiras',actions:['category']},
+ {label:'Empresas',actions:['entity']},
+ {label:'Meios de pagamento',actions:['method']}
+].map(group=>({...group,items:forms.filter(f=>tab.actions.includes(f.command)&&group.actions.includes(f.command))})).filter(group=>group.items.length);
+const totals = {receivable:0,payable:0,late:0};
+const invoices=new Map(data.invoices.map(i=>[i.id,i]));
+for(const a of data.accounts){
+ const i=invoices.get(a.invoice_id);
+ if(!i||i.cancelled_at)continue;
+ const balance=Number(a.amount)-Number(a.paid);
+ if(i.direction==='receivable'||i.direction==='payable')totals[i.direction]+=balance;
+ if(balance>0&&String(a.due_on)<today)totals.late++;
+}
 let message='';
 if(Astro.request.method==='POST')try {
  const form=await Astro.request.formData();const spec=forms.find(s=>formKey(s)===form.get('form'));if(!spec)throw new Error();
  const result=await client.rpc('alpha_finance_command',{command:spec.command,body:formBody(form,spec),request_id:String(form.get('request_id'))});
- if(result.error)throw new Error();return Astro.redirect('/painel/financeiro?salvo=1',303);
+ if(result.error)throw new Error();return Astro.redirect('/painel/financeiro?aba='+tab.key+'&salvo=1',303);
 }catch{Astro.response.status=400;message='Confira o saldo do título, os campos e o caixa. Atualize a página antes de repetir. Estornos em dinheiro exigem caixa aberto da mesma entidade; se o original fechou, selecione um novo caixa.';}
 const directions:Record<string,string>={receivable:'A receber',payable:'A pagar'};
 const accountName=(id:unknown)=>{const a=data.accounts.find(a=>a.id===id);return data.invoices.find(i=>i.id===a?.invoice_id)?.description??'Título';};
 ---
 <StaffLayout title="Financeiro e caixa">
- <h1>Financeiro e caixa</h1><nav class="staff-actions"><a href="#contas">Contas</a><a href="#pagamentos">Pagamentos e estornos</a><a href="#caixa">Caixa</a><a href="#operacoes">Operações</a><a href="/painel/indicadores">Relatórios</a></nav>
- {message&&<p role="alert">{message}</p>}{Astro.url.searchParams.has('salvo')&&<p role="status">Operação financeira registrada.</p>}
- <p>Faturamento registra a competência do título; recebimento registra dinheiro efetivo. O custo de peças vem das baixas de estoque. Custos diretos adicionais não movimentam caixa: registre também a obrigação a pagar quando houver desembolso. Esta tela não emite documento fiscal.</p>
- <div id="contas" class="business-table"><table><caption>Contas e parcelas · valores em reais</caption><thead><tr><th>Título / entidade / atividade</th><th>Direção</th><th>Parcela / vencimento</th><th>Valor</th><th>Liquidado com descontos</th><th>Saldo</th></tr></thead><tbody>{data.accounts.map(a=>{const i=data.invoices.find(i=>i.id===a.invoice_id)!;return <tr><td>{i.description}{i.cancelled_at&&' · Cancelado'}<br/>{data.entities.find(e=>e.id===i.entity_id)?.name} · {i.activity==='service'?'Serviço':'Revenda'}</td><td>{directions[String(i.direction)]}</td><td>{a.installment} · {a.due_on}</td><td>{brl(a.amount)}</td><td>{brl(a.paid)}</td><td>{i.cancelled_at?'Cancelado':brl(Number(a.amount)-Number(a.paid))}</td></tr>})}</tbody></table>{!data.accounts.length&&<p>Nenhum título lançado.</p>}</div>
- <div id="pagamentos" class="business-table"><table><caption>Pagamentos e estornos</caption><thead><tr><th>Data / título</th><th>Operação / meio</th><th>Valor efetivo</th><th>Desconto</th><th>Taxa</th><th>Referência</th></tr></thead><tbody>{data.payments.map(p=><tr><td>{p.paid_on} · {accountName(p.account_id)}</td><td>{p.reversed_payment?'Estorno':'Pagamento'} · {methodLabels[p.method as keyof typeof methodLabels]}</td><td>{brl(p.amount)}</td><td>{brl(p.discount)}</td><td>{brl(p.fee)}</td><td>{p.reason}</td></tr>)}</tbody></table></div>
- <section id="caixa"><h2>Caixas em dinheiro</h2>{data.cash.map(c=><article class="staff-card"><h3>{data.entities.find(e=>e.id===c.entity_id)?.name} · {c.closed_at?'Fechado':'Aberto'}</h3><p>Abertura: {c.opened_at} · fundo {brl(c.opening)}</p><p>Saldo previsto: {brl(c.closed_at?c.expected:c.current_expected)}</p>{c.closed_at&&<p>Contado: {brl(c.closing_count)} · diferença {brl(Number(c.closing_count)-Number(c.expected))} · {c.close_reason}</p>}</article>)}</section>
- <section><h2>Taxas configuradas</h2><ul>{data.methods.filter((m,_,a)=>!a.some(v=>v.method===m.method&&Number(v.version)>Number(m.version))).map(m=><li>{methodLabels[m.method as keyof typeof methodLabels]} · versão {m.version} · {Number(m.fee_bps)/100}% + {brl(m.fixed_fee)} · até {m.max_installments} parcelas</li>)}</ul><p>Taxas efetivas são informadas no pagamento; a API pode aplicar a configuração quando a taxa não é informada. Confirme as condições do contrato da operadora.</p></section>
- <section id="operacoes"><h2>Operações e configurações</h2><p>Comece cadastrando as categorias financeiras. Cada ação preserva o histórico; correções de pagamentos usam estorno.</p>{forms.map((spec,index)=><Form spec={spec} index={index}/>)}</section>
+
+ <div class="ledger">
+ <header><h1>Financeiro e caixa</h1>
+ {data.can_manage&&tab.key!=='lancamentos'&&<a class="button-primary" href="?aba=lancamentos">+ Novo lançamento</a>}</header>
+  {message&&<p role="alert">{message}</p>}{Astro.url.searchParams.has('salvo')&&<p role="status">Operação financeira registrada.</p>}
+
+ <dl>
+   <div><dt>A receber</dt><dd>{brl(totals.receivable)}</dd></div>
+   <div><dt>A pagar</dt><dd>{brl(totals.payable)}</dd></div>
+   <div><dt>Parcelas vencidas em aberto</dt><dd>{totals.late}</dd></div>
+ </dl>
+ <nav aria-label="Financeiro">{tabs.map(t=><a href={'?aba='+t.key} aria-current={tab===t?'page':undefined}>{t.label}</a>)}</nav>
+ {tab.key==='contas'&&<div id="contas" class="business-table"><table><caption>Contas e parcelas · valores em reais</caption><thead><tr><th>Título / entidade / atividade</th><th>Direção</th><th>Parcela / vencimento</th><th>Valor</th><th>Liquidado com descontos</th><th>Saldo</th></tr></thead><tbody>{data.accounts.map(a=>{const i=invoices.get(a.invoice_id)!;return <tr><td>{i.description}{i.cancelled_at&&' · Cancelado'}<br/>{data.entities.find(e=>e.id===i.entity_id)?.name} · {i.activity==='service'?'Serviço':'Revenda'}</td><td>{directions[String(i.direction)]}</td><td>{a.installment} · {a.due_on}</td><td>{brl(a.amount)}</td><td>{brl(a.paid)}</td><td>{i.cancelled_at?'Cancelado':brl(Number(a.amount)-Number(a.paid))}</td></tr>})}</tbody></table>{!data.accounts.length&&<p>Nenhum título lançado.</p>}</div>}
+ {tab.key==='pagamentos'&&<div id="pagamentos" class="business-table"><table><caption>Pagamentos e estornos</caption><thead><tr><th>Data / título</th><th>Operação / meio</th><th>Valor efetivo</th><th>Desconto</th><th>Taxa</th><th>Referência</th></tr></thead><tbody>{data.payments.map(p=><tr><td>{p.paid_on} · {accountName(p.account_id)}</td><td>{p.reversed_payment?'Estorno':'Pagamento'} · {methodLabels[p.method as keyof typeof methodLabels]}</td><td>{brl(p.amount)}</td><td>{brl(p.discount)}</td><td>{brl(p.fee)}</td><td>{p.reason}</td></tr>)}</tbody></table>{!data.payments.length&&<p>Nenhum pagamento registrado.</p>}</div>}
+ {tab.key==='caixa'&&<section id="caixa"><h2>Caixas em dinheiro</h2>{data.cash.map(c=><article class="staff-card"><h3>{data.entities.find(e=>e.id===c.entity_id)?.name} · {c.closed_at?'Fechado':'Aberto'}</h3><p>Abertura: {c.opened_at} · fundo {brl(c.opening)}</p><p>Saldo previsto: {brl(c.closed_at?c.expected:c.current_expected)}</p>{c.closed_at&&<p>Contado: {brl(c.closing_count)} · diferença {brl(Number(c.closing_count)-Number(c.expected))} · {c.close_reason}</p>}</article>)}{!data.cash.length&&<p>Nenhum caixa registrado.</p>}</section>}
+ {tab.key==='lancamentos'&&<>
+   {!data.categories.length&&<p>Antes do primeiro lançamento, <a href="?aba=configuracoes">cadastre uma categoria financeira</a>.</p>}
+   <p>Faturar cria um título. Registre o pagamento em Contas quando o dinheiro entrar ou sair. Custos adicionais da OS não movimentam caixa. Registre a despesa separadamente. Esta tela não emite documento fiscal.</p>
+ </>}
+ {groups.length>0&&<div class="operation-grid">
+   {groups.map(group=><section><h2>{group.label}</h2>
+     {group.items.map((spec,index)=><Form spec={spec} index={index}/>)}
+   </section>)}
+ </div>}
+ {tab.key==='configuracoes'&&<section><h2>Taxas configuradas</h2><ul>{data.methods.filter((m,_,a)=>!a.some(v=>v.method===m.method&&Number(v.version)>Number(m.version))).map(m=><li>{methodLabels[m.method as keyof typeof methodLabels]} · versão {m.version} · {Number(m.fee_bps)/100}% + {brl(m.fixed_fee)} · até {m.max_installments} parcelas</li>)}</ul><p>Se deixar a taxa em branco no pagamento, o sistema usa a taxa configurada. Confirme as condições do contrato da operadora.</p></section>}
+ </div>
 </StaffLayout>
+<style>
+ .ledger{font-size:.94rem;display:grid;gap:1.25rem;grid-template-columns:minmax(0,1fr)}
+ .ledger header,.ledger nav{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+ .ledger header{justify-content:space-between}
+ .ledger h1{font-size:clamp(1.55rem,3vw,2rem);margin:0}
+ .ledger h2{font-size:1.06rem;margin:0 0 .6rem}
+ .ledger dl,.operation-grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));margin:0;align-items:start}
+ .ledger dl div,.operation-grid section,.ledger .business-table{background:var(--color-surface);border:1px solid var(--color-border);border-radius:.8rem;padding:1rem;margin:0}
+ .ledger dt{color:var(--color-text-secondary);font-size:.86rem}
+ .ledger dd{margin:0;font-size:1.45rem;font-weight:700;font-variant-numeric:tabular-nums}
+ .ledger nav{border-bottom:1px solid var(--color-border);gap:.2rem}
+ .ledger nav a{padding:.7rem .85rem;text-decoration:none;color:var(--color-text-secondary);border-bottom:3px solid transparent;font-weight:600}
+ .ledger nav a:is(:hover,[aria-current]){color:var(--color-accent);border-color:currentColor}
+ .ledger :global(details.staff-card){display:block;max-width:none;margin:0;padding:0;background:none;border:0;border-top:1px solid var(--color-border);border-radius:0}
+ .ledger :global(details summary){display:flex;align-items:center;justify-content:space-between;gap:.6rem;font-size:.91rem;font-weight:500;list-style:none}
+ .ledger :global(summary::-webkit-details-marker){display:none}
+ .ledger :global(summary::after){content:'+';color:var(--color-accent);font-size:1.2rem}
+ .ledger :global(details[open] summary::after){content:'−'}
+ .ledger :global(details[open] summary),.ledger :global(summary:hover){color:var(--color-accent)}
+ .ledger :global(.business-form){margin:.5rem 0 1rem}
+ .ledger .business-table th,.ledger .business-table td{font-size:.87rem;min-width:7rem;overflow-wrap:normal}
+ @media(max-width:42rem){.ledger dl{gap:.5rem}.ledger dl div{display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding:.65rem}.ledger dd{font-size:1.05rem}.ledger nav a{padding:.65rem .48rem;font-size:.85rem}}
+</style>

@@ -14,6 +14,7 @@ const [
   client.rpc('alpha_order_overview'),
   client.rpc('alpha_find_customers', { search_text: '' }),
 ]);
+Astro.locals.navigation = { access: business, crm: crmAllowed, customers: !customersError, orders: Boolean(overview) };
 const shortcuts = [
   { label: 'Ordens de serviço', detail: 'Consulte a fila e atualize o andamento.', href: '/painel/ordens', visible: Boolean(overview) },
   { label: 'Clientes e recebimento', detail: 'Cadastre clientes e abra uma OS.', href: '/painel/clientes', visible: !customersError },
@@ -23,11 +24,7 @@ const shortcuts = [
   { label: 'Garantias e retornos', detail: 'Consulte garantias e registre retornos.', href: '/painel/garantias', visible: business?.warranty },
   { label: 'Indicadores administrativos', detail: 'Consulte os resultados do negócio.', href: '/painel/indicadores', visible: business?.reports },
 ].filter(item => item.visible);
-const settings = [
-  { label: 'Equipe e segurança', links: [['Gerenciar acessos','/painel/funcionarios'],['Meu autenticador','/acesso/mfa'],['Segurança e preparação','/painel/prontidao'],['Histórico da gestão','/painel/auditoria-gestao']] },
-  { label: 'Oficina', links: [['Documentos','/painel/documentos-modelos'],['Diagnósticos','/painel/modelos-diagnostico'],['Numeração de OS','/painel/numeracao'],['Equipamentos','/painel/equipamentos-config'],['Status','/painel/status'],['Checklists','/painel/checklists']] },
-  { label: 'Comercial e site', links: [['Taxas de análise','/painel/taxas-analise'],['Precificação','/painel/precificacao'],['Revisão Pedro e viabilidade','/painel/revisao-precos'],['Conteúdo e catálogo','/painel/site-conteudo']] },
-];
+import { settings } from '../../lib/staff-settings';
 const statuses = (overview?.statuses ?? []).filter(status => status.total > 0);
 const maxStatus = Math.max(1, ...statuses.map(status => status.total));
 const overdue = overview && overview.open ? Math.round(overview.late * 100 / overview.open) : 0;
