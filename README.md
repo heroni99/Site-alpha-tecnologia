@@ -2,7 +2,7 @@
 
 Sistema integrado de assistência técnica e site institucional da Alpha Tecnologia, em Araçatuba, SP. Astro e Supabase atendem clientes, OS, preços configuráveis, portal, gestão empresarial e CRM; o institucional e suas fotografias reais foram preservados.
 
-**Estado atual:** página institucional com endereço, horário, telefone, WhatsApp, Instagram, Facebook, e-mail e resumo de avaliações informados pela empresa. As avaliações abrem diretamente o Google Maps, sem API ou credenciais. O Hero usa o símbolo da águia; as fotos reais estão no carrossel, nos destaques e em Localização. Logo pequena final e domínio oficial ainda não foram fornecidos. Nenhum deploy foi realizado.
+**Estado atual:** página institucional com endereço, horário, telefone, WhatsApp, Instagram, Facebook, e-mail e link de avaliações informados pela empresa. As avaliações abrem diretamente o Google Maps, sem API ou credenciais. O Hero usa o símbolo da águia; as fotos reais estão no carrossel, nos destaques e em Localização. Logo pequena final e domínio oficial ainda não foram fornecidos. Nenhum deploy foi realizado.
 
 ## Sistema de assistência
 
@@ -114,7 +114,7 @@ Os arquivos originais em `brand/`, `carousel/`, `services/`, `store/` e `incomin
 
 ### Avaliações do Google Maps
 
-`GoogleReviews.astro` mostra a nota 5,0, cinco estrelas e 52 avaliações informadas pela empresa, lidas de `src/config/site.ts`. Esses números são uma referência manual e podem mudar; o botão abre os dados atuais em `googleMapsUrl`. Não usa JavaScript no navegador nem consulta API. `src/data/reviews.ts` define a estrutura de avaliações manuais verificadas, mas sua lista permanece vazia até haver textos reais.
+A seção de localização reúne o mapa incorporado e o link para as avaliações. O Google controla a exibição da nota e do total. Não armazenamos esses valores nem usamos chaves de API.
 
 O código da antiga integração foi preservado em `src/optional/google-places/reviews-route.ts`, `src/lib/google-reviews.ts` e `src/types/reviews.ts`. O logo de atribuição usado antes também está em `src/optional/google-places/`. Como não existe arquivo de rota em `src/pages/api/`, a integração não participa do site publicado. Reativá-la exigirá decisão explícita sobre custos, políticas aplicáveis e credenciais.
 
@@ -122,7 +122,7 @@ As páginas `/politica-de-privacidade` e `/termos-de-uso` descrevem os links ext
 
 ### Localização e contato
 
-`src/config/site.ts` concentra nome, endereço, horários informados, timezone `America/Sao_Paulo`, telefone visível, WhatsApp, Instagram, Facebook, e-mail, URL do Google Maps, nota e contagem de avaliações. A URL oficial do site permanece vazia até ser informada. `LocationSection.astro` apresenta endereço, telefone, horário e botões de rota e WhatsApp. O indicador usa `Intl.DateTimeFormat` no fuso da loja: mostra aberto/fechado de segunda a sábado e horário não informado no domingo. `mapEmbedUrl` está vazio: a área à direita mostra a foto real da recepção e um link externo, sem coordenadas fictícias nem iframe. Quando houver uma URL real de embed gratuito, ela poderá ser configurada e a CSP deverá permitir apenas a origem necessária.
+`src/config/site.ts` concentra nome, endereço, horários informados, timezone `America/Sao_Paulo`, telefone visível, WhatsApp, Instagram, Facebook, e-mail, URL do Google Maps, URL de incorporação. A URL oficial do site permanece vazia até ser informada. `LocationSection.astro` apresenta endereço, telefone, horário e botões de rota e WhatsApp. O indicador usa `Intl.DateTimeFormat` no fuso da loja: mostra aberto/fechado de segunda a sábado e horário não informado no domingo. A configuração `mapEmbedUrl` usa o HTML de Compartilhar → Incorporar um mapa na ficha de Araçatuba. A CSP permite o caminho https://www.google.com/maps/embed.
 
 `ContactSection.astro` mostra WhatsApp, Instagram, Facebook, e-mail e telefone com os SVGs locais. Não usa QR Code. O Footer usa os mesmos dados centrais. O CTA móvel de WhatsApp aparece após o Hero e se oculta junto ao Footer ou quando um botão existente ocupa a faixa inferior da tela.
 
@@ -159,7 +159,6 @@ O fluxo previsto é **GitHub → Preview Deployment na Vercel → Production**. 
 
 - Domínio oficial e verificação do canonical, sitemap e `robots.txt`.
 - Completar e revisar as páginas de Termos de Uso e Política de Privacidade antes da publicação.
-- URL de embed real do mapa, se a empresa desejar um iframe; revisar CSP antes de ativá-lo.
 - Logo pequena final. Confirmar se o favicon e o banner Open Graph fornecidos são as artes definitivas.
 - Conexão com a Vercel.
 

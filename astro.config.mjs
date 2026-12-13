@@ -37,7 +37,7 @@ export default defineConfig({
         "base-uri 'none'",
         "object-src 'none'",
         "frame-ancestors 'none'",
-        "frame-src 'none'",
+        "frame-src https://www.google.com/maps/embed",
         "form-action 'self'",
         "connect-src 'self'",
         "img-src 'self'",

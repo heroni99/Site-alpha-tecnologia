@@ -21,8 +21,6 @@ export interface SiteConfig {
   };
   readonly googleMapsUrl: string;
   readonly mapEmbedUrl: string;
-  readonly googleRating: number;
-  readonly googleReviewCount: number;
   readonly defaultWhatsappMessage: string;
 }
 
@@ -48,9 +46,7 @@ export const siteConfig: SiteConfig = {
     saturday: '09:00 - 14:00',
   },
   googleMapsUrl: 'https://share.google/I2GE7fDjjYW5Z9apd',
-  mapEmbedUrl: '',
-  googleRating: 5.0,
-  googleReviewCount: 89,
+  mapEmbedUrl: 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3719.460797729359!2d-50.460521411145024!3d-21.213568499999994!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x949643e1b2728da3%3A0xd4404c685174dc5!2sAlpha%20tecnologia!5e0!3m2!1spt-BR!2sbr!4v1797163427526!5m2!1spt-BR!2sbr',
   defaultWhatsappMessage:
     'Olá! Vim pelo site da Alpha Tecnologia e gostaria de informações sobre um serviço.',
 };

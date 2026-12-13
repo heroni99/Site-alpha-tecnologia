@@ -10,12 +10,12 @@ Blocos 2–4 aprovados. Revisão do Bloco 5 na branch `bloco-5-publicacao`, com 
 
 O site institucional da Alpha Tecnologia mantém Astro, TypeScript strict, CSS puro e páginas estáticas. As fases 0–18 já foram concluídas no escopo anterior. O acabamento atual acrescenta os dados reais fornecidos, Localização, Contato e scroll reveal, sem catálogo e sem deploy.
 
-- `src/config/site.ts` centraliza nome, endereço, horário de segunda a sábado, telefone visível, WhatsApp, Instagram, Facebook, e-mail, Google Maps, nota 5,0 e 52 avaliações. O horário de domingo não foi informado. Nota e contagem são manuais e devem ser reconfirmadas antes da publicação e atualizadas quando mudarem.
+- `src/config/site.ts` centraliza nome, endereço, horário de segunda a sábado, telefone visível, WhatsApp, Instagram, Facebook, e-mail, e URLs do Google Maps. O horário de domingo não foi informado.
 - O orçamento guiado usa um único diálogo acessível com equipamento, problema e modelo opcional. Dobradiça, TMR e limpeza de console abrem com pré-seleção. Sem JavaScript, os CTAs ainda abrem o WhatsApp diretamente. FAQ com seis respostas foi inserido antes de Localização.
 - O indicador de horário usa `America/Sao_Paulo`; domingo mostra horário não informado. O CTA móvel de WhatsApp aparece após o Hero e se oculta perto do Footer e de outros botões. CTAs principais têm identificadores para Analytics futuro, sem instalar Analytics.
 - SEO inclui Twitter Card e horários reais no JSON-LD, sem `aggregateRating`. Canonical, URLs absolutas de compartilhamento e sitemap ainda dependem do domínio oficial.
 - A seção de avaliações usa esses números e um link para Google Maps. `src/data/reviews.ts` está preparado para depoimentos reais, mas permanece vazio. Não há consulta à Places API, rota `/api/reviews` ou credenciais necessárias.
-- A URL de embed do mapa está vazia. A seção Onde estamos mostra endereço e link externo; não há iframe, coordenadas inventadas ou integração paga.
+- Localização e avaliações compartilham o mapa oficial da Alpha. Em telas estreitas o Google pode ocultar a nota. O link externo permanece disponível.
 - O Contato e o Footer usam os canais reais e os SVGs locais. O site não usa QR Code do Instagram.
 - O Hero monta as três peças de um controle ao rolar a página e mantém a vista explodida sem JavaScript ou com movimento reduzido. Os arquivos estão em `src/data/hero.ts`. O carrossel usa cinco imagens de serviços e a foto do interior da loja, com intervalo de 15 segundos. Os quatro destaques têm imagens reais; o upgrade usa diretamente `src/assets/images/incoming/notebook-upgrade-01.png`. A recepção aparece em Onde estamos. Todos os originais foram preservados.
 - O favicon usa `public/favicon.png` e a imagem Open Graph padrão usa `public/og/alpha-tecnologia.png`, cópias dos arquivos originais com extensão duplicada. Nenhuma imagem nova foi gerada ou baixada.
@@ -28,7 +28,7 @@ O site institucional da Alpha Tecnologia mantém Astro, TypeScript strict, CSS p
 - `npm run build`: aprovado em 23/09/2026; quatro páginas estáticas geradas.
 - `npm audit`: aprovado em 23/09/2026; 0 vulnerabilidades.
 - O build gera 12 imagens de conteúdo com dimensões, `srcset` e `sizes`; o Hero carrega com prioridade e as demais abaixo da dobra usam lazy loading. Favicon e Open Graph estão disponíveis em `public/`.
-- A saída de produção contém um único H1, endereço, Instagram, 5,0 e 52 avaliações; o link de favicon usa `/favicon.png`. Não contém rota `/api/reviews`, chamada à Places API ou iframe de mapa. A CSP das quatro páginas não contém `unsafe-inline` nem `unsafe-eval`.
+- A página inicial incorpora o Google Maps sem chave ou chamada à Places API.
 - Responsividade revista novamente após integrar as imagens em 360, 390, 430, 768, 1024, 1366 e 1920 px no Edge headless. Sem overflow horizontal. Hero, carrossel, fotos verticais dos destaques e recepção foram conferidos visualmente no celular; Hero e Localização também no desktop.
 - A entrada de Localização revelou ao rolar e continuou visível ao voltar ao topo.
 - Nenhuma foto ou QR Code fictício foi adicionado. Nenhum deploy foi feito.
@@ -38,8 +38,7 @@ O site institucional da Alpha Tecnologia mantém Astro, TypeScript strict, CSS p
 
 - Domínio oficial para validar canonical, imagem Open Graph, sitemap e `robots.txt`.
 - Confirmar se as artes existentes em `public/favicon.png` e `public/og/alpha-tecnologia.png` são definitivas. Fornecer logo pequena final para `src/data/brand.ts`, se desejado.
-- URL real de embed gratuito do mapa, se desejada. Antes de ativá-lo, ajustar `frame-src` da CSP para a origem estritamente necessária.
-- Confirmar nota 5,0 e total de 52 avaliações próximos à publicação. Depoimentos individuais somente com textos e autores reais.
+- Conferir a ficha da loja no mapa e o link externo ao publicar.
 - Completar identificação jurídica, contato de privacidade, retenção técnica e datas de atualização nas páginas legais; revisar os textos.
 - Conectar o repositório GitHub à Vercel quando o deploy for autorizado.
 - Conferir a saída em Preview Deployment antes da publicação em produção. `astro preview` local não é suportado pelo adapter atual.
