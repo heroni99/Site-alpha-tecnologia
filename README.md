@@ -80,7 +80,7 @@ As quatro páginas institucionais permanecem estáticas; painel, portal, formul�
 
 `src/components/Header.astro` usa o nome textual da configuração central até existir uma logo real. Para incluí-la, importe o asset de `src/assets/images/brand/` em `src/data/brand.ts` e preencha `brandLogo`. O menu contém Início, Serviços, Destaques, Avaliações, Localização e Contato. No mobile, usa um botão com `aria-expanded` e `aria-controls`; Escape fecha e devolve o foco ao botão quando a navegação estava em uso. Selecionar um link também fecha o menu. Sem JavaScript, os links permanecem visíveis. O CTA chama `getWhatsAppUrl()`.
 
-O CTA de orçamento do Hero abre um fluxo guiado quando há JavaScript e conserva o link direto ao WhatsApp como alternativa. O símbolo da águia está configurado em `src/data/hero.ts`. O componente usa Astro Image com dimensões, variantes responsivas e carregamento prioritário. As âncoras `#servicos`, `#destaques`, `#avaliacoes`, `#localizacao` e `#contato` têm destino real. A página 404 usa o layout global.
+O CTA de orçamento do Hero abre um fluxo guiado quando há JavaScript e conserva o link direto ao WhatsApp como alternativa. O Hero monta as três peças de um controle ao rolar a página e mantém a vista explodida sem JavaScript ou com movimento reduzido. Os arquivos estão em `src/data/hero.ts`. O componente usa Astro Image com dimensões, variantes responsivas e carregamento prioritário. As âncoras `#servicos`, `#destaques`, `#avaliacoes`, `#localizacao` e `#contato` têm destino real. A página 404 usa o layout global.
 
 ### Scroll reveal
 

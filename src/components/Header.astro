@@ -11,7 +11,7 @@ const [brandMain, ...brandRest] = siteConfig.name.split(' ');
 <header class="site-header" data-site-header>
   <div class="container site-header__inner">
     <a class="site-header__brand" href="/">
-      <Image src={eagle} alt="" width={54} loading="eager" />
+      <Image src={eagle} alt="" width={54} densities={[1, 2, 3]} quality={94} loading="eager" />
       <span class="wordmark"><span class="site-header__brand-name">{brandMain}</span><span class="site-header__brand-detail">{brandRest.join(' ')}</span></span>
     </a>
 

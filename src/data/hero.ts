@@ -1,12 +1,5 @@
-import type { ImageMetadata } from 'astro';
-import controller from '../assets/images/brand/controle-alpha.webp';
+import base from '../assets/images/brand/dual-base.webp';
+import board from '../assets/images/brand/dual-placa.webp';
+import face from '../assets/images/brand/dual-frente.webp';
 
-export interface HeroPhoto {
-  readonly src: ImageMetadata;
-  readonly alt: string;
-}
-
-export const heroPhoto: HeroPhoto | null = {
-  src: controller,
-  alt: 'Ilustração de um controle desmontado, com a placa e os analógicos à vista',
-};
+export const controllerLayers = [base, board, face] as const;
