@@ -50,7 +50,7 @@ export const siteConfig: SiteConfig = {
   googleMapsUrl: 'https://share.google/I2GE7fDjjYW5Z9apd',
   mapEmbedUrl: '',
   googleRating: 5.0,
-  googleReviewCount: 52,
+  googleReviewCount: 89,
   defaultWhatsappMessage:
     'Olá! Vim pelo site da Alpha Tecnologia e gostaria de informações sobre um serviço.',
 };
