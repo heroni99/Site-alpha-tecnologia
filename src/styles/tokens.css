@@ -1,14 +1,14 @@
 :root {
   /* Paleta da marca */
-  --alpha-black: #050505;
-  --alpha-black-soft: #101010;
-  --alpha-surface: #151515;
+  --alpha-black: #08090a;
+  --alpha-black-soft: #111215;
+  --alpha-surface: #191b1f;
   --alpha-orange: #FB7401;
   --alpha-orange-hover: #FF8A00;
   --alpha-white: #FFFFFF;
   --alpha-gray-light: #B7B7B7;
   --alpha-gray: #747474;
-  --alpha-border: #292929;
+  --alpha-border: #303238;
 
   /* Uso semântico das cores */
   --color-background: var(--alpha-black);
@@ -50,7 +50,7 @@
 
   --container-max: 80rem;
   --container-gutter: clamp(1rem, 3vw, 2rem);
-  --radius-small: 0.125rem;
+  --radius-small: 0.65rem;
 
   --duration-fast: 120ms;
   --duration-normal: 180ms;

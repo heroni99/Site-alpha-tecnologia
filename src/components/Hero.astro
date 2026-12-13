@@ -9,11 +9,11 @@ import { getWhatsAppUrl } from '../lib/whatsapp';
     <div class="hero__content">
       <p class="text-eyebrow hero__eyebrow" data-reveal="up">ASSISTÊNCIA TÉCNICA EM ARAÇATUBA</p>
       <h1 id="hero-title" class="hero__title" data-reveal="up" data-reveal-delay="1">
-        <span>Videogames e computadores</span>
+        <span>Videogames e<br />computadores</span>
         <span><em>em boas mãos.</em></span>
       </h1>
       <p class="hero__description" data-reveal="up" data-reveal-delay="2">
-        Diagnóstico e reparo de consoles, controles, computadores, notebooks e celulares em Araçatuba.
+        Reparo de consoles, controles, PCs, notebooks e celulares. Acompanhe cada etapa pelo celular.
       </p>
       <div class="hero__actions" data-reveal="up" data-reveal-delay="3">
         <a
@@ -25,14 +25,11 @@ import { getWhatsAppUrl } from '../lib/whatsapp';
           data-analytics-event="quote_start"
           data-analytics-id="whatsapp_hero"
         >
-          Solicitar orçamento
+          Pedir orçamento <span aria-hidden="true">↗</span>
         </a>
-        <a class="button-secondary" href="/#servicos">Conhecer serviços</a>
+        <a class="button-secondary" href="/acompanhar">Rastrear OS</a>
       </div>
-      <a class="hero__tracking" href="/acompanhar">
-        <span><strong>Acompanhe seu reparo</strong><small>Consulte o andamento da sua ordem de serviço.</small></span>
-        <span aria-hidden="true">→</span>
-      </a>
+      <a class="explore" href="#servicos">Conhecer serviços <span aria-hidden="true">↓</span></a>
     </div>
 
     {heroPhoto && (
@@ -40,10 +37,10 @@ import { getWhatsAppUrl } from '../lib/whatsapp';
         <Image
           src={heroPhoto.src}
           alt={heroPhoto.alt}
-          layout="full-width"
+          widths={[400, 640, 900, 1200]}
           width={heroPhoto.src.width}
           height={heroPhoto.src.height}
-          sizes="(max-width: 40rem) 100vw, 34rem"
+          sizes="(max-width: 40rem) 100vw, 58vw"
           loading="eager"
           fetchpriority="high"
           decoding="async"
@@ -53,124 +50,32 @@ import { getWhatsAppUrl } from '../lib/whatsapp';
   </div>
 </section>
 
+
 <style>
-  .hero {
-    border-block-end: 1px solid var(--color-border);
-    background: radial-gradient(ellipse at 82% 35%, #fb740112, transparent 48%), var(--color-background);
-  }
-
-  .hero__inner {
-    display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-    align-items: center;
-    gap: clamp(var(--space-8), 4vw, var(--space-16));
-    padding-block: clamp(var(--space-16), 7vw, var(--space-24));
-  }
-
-  .hero__content {
-    min-inline-size: 0;
-  }
-
-  .hero__inner:not(.hero__inner--with-photo) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .hero__eyebrow {
-    margin-block-end: var(--space-6);
-  }
-
-  .hero__title {
-    max-inline-size: 18ch;
-    font-size: clamp(2.375rem, 1.55rem + 2.2vw, 4.25rem);
-    line-height: 1.02;
-    letter-spacing: -0.055em;
-    text-wrap: balance;
-  }
-
-  .hero__title span {
-    display: block;
-  }
-
-  .hero__title em {
-    color: var(--color-accent);
-    font-style: normal;
-  }
-
-  .hero__description {
-    max-inline-size: 58ch;
-    margin-block-start: var(--space-6);
-    color: var(--color-text-secondary);
-  }
-
-  .hero__actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-    margin-block-start: var(--space-8);
-  }
-
-  .hero__media {
-    min-inline-size: 0;
-    inline-size: min(100%, 34rem);
-    justify-self: center;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-small);
-    padding: clamp(1rem, 4vw, 3rem);
-    background: linear-gradient(145deg, #fb74010d, transparent 70%), var(--color-surface);
-  }
-
-  .hero__tracking {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    max-width: 28rem;
-    margin-block-start: 1.25rem;
-    padding: .85rem 1rem;
-    border: 1px solid var(--color-border);
-    border-inline-start: 3px solid var(--color-accent);
-    border-radius: var(--radius-small);
-    background: var(--color-surface);
-    text-decoration: none;
-  }
-  .hero__tracking strong, .hero__tracking small { display: block; }
-  .hero__tracking small { margin-top: .2rem; color: var(--color-text-secondary); }
-  .hero__tracking > span:last-child { color: var(--color-accent); font-size: 1.25rem; }
-  .hero__tracking:hover { border-color: var(--color-accent); }
-
-  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .hero__tracking > span:last-child { transition: transform 150ms ease-out; }
-    .hero__tracking:hover > span:last-child { transform: translateX(.25rem); }
-  }
-
-  .hero__media :global(img) {
-    display: block;
-    inline-size: 100%;
-    block-size: auto;
-    object-fit: contain;
-  }
-
-  @media (max-width: 63.999rem) {
-    .hero__inner {
-      grid-template-columns: minmax(0, 1fr);
-      padding-block: var(--space-16) var(--space-12);
-    }
-
-  }
-
-  @media (max-width: 40rem) {
-    .hero__eyebrow {
-      margin-block-end: var(--space-4);
-    }
-
-    .hero__description {
-      margin-block-start: var(--space-4);
-    }
-
-    .hero__actions {
-      flex-direction: column;
-      align-items: stretch;
-      margin-block-start: var(--space-6);
-    }
+  .hero {overflow:hidden;background:#070809;position:relative;isolation:isolate}
+  .hero::before {content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 78% 53%,#ff741513,transparent 49%),radial-gradient(#ffffff20 .8px,transparent 1px) 0 0/19px 19px;mask-image:linear-gradient(90deg,transparent 20%,black 80%)}
+  .hero__inner {display:grid;grid-template-columns:49% 51%;align-items:center;padding-block:clamp(3.75rem,6vw,6rem)}
+  .hero__content {position:relative;z-index:1}
+  .hero__eyebrow {display:flex;align-items:center;gap:.8rem;font-size:clamp(.65rem,1vw,.78rem);letter-spacing:.15em}
+  .hero__eyebrow:before {content:"";width:2rem;height:2px;background:currentColor}
+  .hero__title {margin:1.4rem 0;font-size:clamp(2.8rem,5.45vw,4.95rem);line-height:1.015;letter-spacing:-.058em;font-weight:800}
+  .hero__title span {display:block}
+  em {font-style:normal;color:var(--color-accent)}
+  .hero__description {max-width:43ch;color:#c4c6ca;font-size:clamp(1rem,1.35vw,1.18rem)}
+  .hero__actions {display:flex;gap:.8rem;flex-wrap:wrap;margin-top:1.9rem;font-size:1rem}
+  .hero__actions a {min-height:3.25rem}
+  .hero__actions span {font-size:1.3rem}
+  .explore {display:inline-flex;align-items:center;gap:.6rem;color:#c4c6ca;font-size:.9rem;margin-top:1rem;min-height:44px;text-decoration:none}
+  .explore span,.explore:hover {color:var(--color-accent)}
+  .hero__media {width:114%;margin-left:-8%;mix-blend-mode:screen;pointer-events:none}
+  .hero__media img {width:100%;mask-image:radial-gradient(ellipse closest-side,#000 88%,transparent 135%)}
+  @media(max-width:52rem){
+    .hero__inner{grid-template-columns:1fr;padding-block:2.4rem 1rem}
+    .hero__content{max-width:34rem;margin:auto;width:100%}
+    .hero__title{font-size:clamp(2.15rem,10vw,3.9rem);margin-block:1rem}
+    .hero__actions{margin-top:1.3rem;gap:.6rem;font-size:clamp(.8rem,3.6vw,1rem)}
+    .hero__actions a{padding:.7rem .8rem;min-height:3rem}
+    .hero__media{width:min(100%,32rem);margin:-.8rem auto 0;justify-self:center}
+    .explore{margin-top:.35rem}
   }
 </style>

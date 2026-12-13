@@ -142,3 +142,18 @@ h3 {
     transform: none;
   }
 }
+
+@media screen {
+  h1,h2,h3 {letter-spacing:-.035em}
+  body:not(.staff-shell) main :is(.highlights__media,.photo-carousel__slide,.location img,.quote-dialog,.catalog-card,.tracking-card,.lead-form) {border-radius:1rem;overflow:hidden}
+  .lead-form,.catalog-card, .tracking-card {background:var(--color-surface);border:1px solid var(--color-border);padding:clamp(1.2rem,4vw,2.2rem)}
+  body .lead-form input:not([type=checkbox]),body .lead-form textarea,body .tracking-card input:not([type=checkbox]),body .tracking-card textarea {width:100%;border:1px solid #52555c;border-radius:.6rem;background:var(--color-background);padding:.85rem}
+  .lead-form .lead-check {font-size:.94rem;color:var(--color-text-secondary);accent-color:var(--color-accent)}
+  main:has(.lead-main,.catalog-main,.tracking) {background:radial-gradient(ellipse at 75% 0,#ff770012,transparent 42rem)}
+  main :is(.lead-main,.catalog-main,.tracking) h1 {margin-bottom:1rem}
+  .catalog-main>p,.lead-main>p {color:var(--color-text-secondary);margin-block:1rem}
+  .catalog-main>p a,.lead-main>p a {color:var(--color-accent)}
+  body .floating-whatsapp--desktop {border-radius:2rem}
+  body .quote-dialog__panel :is(input[type=text],button:not(.quote-dialog__close)) {border-radius:.65rem}
+  body .highlights__number,body .why-alpha__number {display:none}
+}

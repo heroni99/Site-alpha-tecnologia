@@ -6,10 +6,11 @@ import { staffEmail, staffPasswordUrl, takeAuthAttempt } from '../../lib/server/
 const client = Astro.locals.staffClient;
 const redirectTo = staffPasswordUrl();
 let feedback = '';
+let email = '';
 if (!client || !redirectTo) Astro.response.status = 503;
 else if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData().catch(() => null);
-  const email = staffEmail(form?.get('email'));
+  email = staffEmail(form?.get('email')) ?? '';
   if (!email) {
     Astro.response.status = 400;
     feedback = 'Informe um e-mail válido.';
@@ -17,8 +18,18 @@ else if (Astro.request.method === 'POST') {
     const allowed = await takeAuthAttempt('recovery', Astro.clientAddress);
     if (allowed === null) Astro.response.status = 503;
     else {
-      if (allowed) await client.auth.resetPasswordForEmail(email, { redirectTo });
-      feedback = 'Se houver uma conta para esse e-mail, você receberá as instruções.';
+      const result = allowed ? await client.auth.resetPasswordForEmail(email, { redirectTo }).catch(() => null) : null;
+      if (!allowed || result?.error?.code === 'over_request_rate_limit') {
+        Astro.response.status = 429;
+        feedback = 'Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.';
+      } else if (!result || (result.error && (result.error.status ?? 0) >= 500)) {
+        Astro.response.status = 503;
+      } else {
+        if (result.error) {
+          console.warn('Recuperação de senha', result.error.status);
+        }
+        feedback = 'Se o e-mail estiver cadastrado, procure a mensagem mais recente da Alpha também no spam. Se ela não chegar, aguarde uma hora antes de tentar novamente ou procure o responsável pelo sistema.';
+      }
     }
   }
 }
@@ -26,10 +37,10 @@ else if (Astro.request.method === 'POST') {
 <StaffLayout title="Recuperar senha">
   <h1>Recuperar senha</h1>
   {Astro.response.status === 503 && <p role="alert">Recuperação indisponível no momento.</p>}
-  {feedback && <p role="status">{feedback}</p>}
+  {feedback && <p role={(Astro.response.status ?? 200) >= 400 ? "alert" : "status"}>{feedback}</p>}
   {Astro.response.status !== 503 && (
     <form class="staff-card staff-login" method="post">
-      <label>E-mail <input name="email" type="email" autocomplete="username" required maxlength="254" /></label>
+      <label>E-mail <input name="email" value={email} type="email" autocomplete="username" required maxlength="254" /></label>
       <button class="button-primary">Solicitar recuperação</button>
     </form>
   )}

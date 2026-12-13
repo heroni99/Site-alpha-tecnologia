@@ -1,5 +1,5 @@
 import type { ImageMetadata } from 'astro';
-import alphaEagle from '../assets/images/brand/alpha-eagle.png';
+import controller from '../assets/images/brand/controle-alpha.webp';
 
 export interface HeroPhoto {
   readonly src: ImageMetadata;
@@ -7,6 +7,6 @@ export interface HeroPhoto {
 }
 
 export const heroPhoto: HeroPhoto | null = {
-  src: alphaEagle,
-  alt: 'Símbolo da águia da Alpha Tecnologia',
+  src: controller,
+  alt: 'Ilustração de um controle desmontado, com a placa e os analógicos à vista',
 };

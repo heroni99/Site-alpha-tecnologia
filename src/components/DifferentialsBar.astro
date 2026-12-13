@@ -1,10 +1,10 @@
 <section class="differentials" aria-label="Diferenciais da Alpha Tecnologia">
   <div class="container">
     <ul class="differentials__list">
-      <li data-reveal="up"><span class="differentials__number" aria-hidden="true">01</span><span>AGILIDADE</span></li>
-      <li data-reveal="up" data-reveal-delay="1"><span class="differentials__number" aria-hidden="true">02</span><span>BUSCAMOS E ENTREGAMOS</span></li>
-      <li data-reveal="up" data-reveal-delay="2"><span class="differentials__number" aria-hidden="true">03</span><span>GARANTIA</span></li>
-      <li data-reveal="up" data-reveal-delay="3"><span class="differentials__number" aria-hidden="true">04</span><span>ATENDIMENTO ESPECIALIZADO</span></li>
+      <li data-reveal="up"><span class="tick" aria-hidden="true">✓</span><span>AGILIDADE</span></li>
+      <li data-reveal="up" data-reveal-delay="1"><span class="tick" aria-hidden="true">✓</span><span>BUSCAMOS E ENTREGAMOS</span></li>
+      <li data-reveal="up" data-reveal-delay="2"><span class="tick" aria-hidden="true">✓</span><span>GARANTIA</span></li>
+      <li data-reveal="up" data-reveal-delay="3"><span class="tick" aria-hidden="true">✓</span><span>ATENDIMENTO ESPECIALIZADO</span></li>
     </ul>
   </div>
 </section>
@@ -41,14 +41,7 @@
     border-inline-start: 1px solid var(--color-border);
   }
 
-  .differentials__number {
-    flex: none;
-    align-self: flex-start;
-    color: var(--color-accent);
-    font-size: var(--font-size-eyebrow);
-    font-variant-numeric: tabular-nums;
-    letter-spacing: 0.1em;
-  }
+
 
   @media (max-width: 63.999rem) {
     .differentials__list {
@@ -76,4 +69,8 @@
       font-size: var(--font-size-eyebrow);
     }
   }
+
+  .tick{flex:none;border-radius:50%;border:1px solid #fb740178;color:var(--color-accent);display:grid;place-items:center;width:1.9rem;height:1.9rem;font-size:1rem}
+  .differentials__list li{font-size:clamp(.7rem,1vw,.85rem);letter-spacing:.04em;padding-inline:clamp(.5rem,2vw,2rem)}
+  @media(max-width:40rem){.differentials__list li{font-size:.68rem;gap:.5rem;padding-inline:.25rem}.tick{width:1.45rem;height:1.45rem}}
 </style>

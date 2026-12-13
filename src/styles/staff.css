@@ -81,3 +81,16 @@
 .business-table caption { text-align:left; font-weight:700; padding:.75rem 0; }
 .business-warning { color:var(--color-accent); font-weight:700; }
 [data-staff-theme][hidden] { display: none; }
+
+@media screen {
+  .staff-shell .staff-brand {letter-spacing:-.04em;text-decoration:none;font-size:1.35rem}
+  .staff-card,.staff-card :is(input,select,textarea,fieldset) {border-radius:.65rem}
+  .staff-card {border-radius:1rem}
+  .staff-shell:has(.staff-login) {background:radial-gradient(ellipse at 50% 0,#ff790017,transparent 35rem),var(--color-background)}
+  .staff-main:has(.staff-login) {max-width:30rem;padding-block:clamp(2rem,7vw,6rem)}
+  .staff-main:has(.staff-login) h1 {font-size:clamp(2rem,5vw,2.75rem)}
+  .staff-login {gap:1.4rem;border-top:3px solid var(--color-accent)}
+  .staff-login button {justify-self:stretch}
+  .staff-login + .staff-actions {justify-content:space-between;font-size:.93rem}
+  .staff-login + .staff-actions a {padding-inline:0}
+}

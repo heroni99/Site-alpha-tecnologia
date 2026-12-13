@@ -1,4 +1,12 @@
 ---
+const symbols: Record<string,string> = {
+ celulares:'M8 2h8q2 0 2 2v16q0 2-2 2H8q-2 0-2-2V4q0-2 2-2Z M11 19h2',
+ notebooks:'M4 16V5h16v11 M2 17h20l-2 3H4Z',
+ computadores:'M3 4h18v13H3Z M8 21h8 M12 17v4 M6 14h12',
+ consoles:'M5 3h8v18H5Z M9 7h.1 M9 11v6 M16 7h4v14h-4Z',
+ controles:'M8 6h8q4 0 5 6l1 5q0 5-5 1l-2-2H9l-2 2q-5 4-5-1l1-5q1-6 5-6Z M6 11h4 M8 9v4 M15 12h.1 M18 10h.1',
+ upgrades:'M5 5h14v14H5Z M9 9h6v6H9Z M9 2v3 M15 2v3 M9 19v3 M15 19v3 M2 9h3 M2 15h3 M19 9h3 M19 15h3'
+};
 import { serviceCategories } from '../data/services';
 import { getWhatsAppUrl } from '../lib/whatsapp';
 import { serviceQuoteEquipment, serviceAnalyticsIds } from '../data/quote';
@@ -7,16 +15,15 @@ import { serviceQuoteEquipment, serviceAnalyticsIds } from '../data/quote';
 <section id="servicos" class="services" aria-labelledby="services-title">
   <div class="container">
     <header class="services__heading" data-reveal="up">
-      <h2 id="services-title">Serviços prestados</h2>
+      <h2 id="services-title">O que precisa de reparo?</h2>
+      {Astro.url.pathname === '/' ? <a href="/servicos">Ver catálogo ↗</a> : <a href="/contato">Solicitar atendimento ↗</a>}
     </header>
 
     <div class="services__list">
       {serviceCategories.map((category, index) => (
         <article class="services__row" aria-labelledby={`service-${category.id}`} data-reveal="up" data-reveal-delay={String(Math.min(index, 4))}>
-          <span class="services__number" aria-hidden="true">
-            {String(index + 1).padStart(2, '0')}
-          </span>
-          <h3 id={`service-${category.id}`} class="services__name">{category.name}</h3>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d={symbols[category.id]} /></svg>
+          <h3 id={`service-${category.id}`} class="services__name">{category.name.toLowerCase()}</h3>
           <ul class="services__items">
             {category.items.map((item) => <li>{item}</li>)}
           </ul>
@@ -39,125 +46,19 @@ import { serviceQuoteEquipment, serviceAnalyticsIds } from '../data/quote';
   </div>
 </section>
 
+
 <style>
-  .services {
-    padding-block: var(--space-24);
-    background: var(--color-surface);
-  }
-
-  .services__heading {
-    margin-block-end: var(--space-12);
-  }
-
-  .services__list {
-    border-block-end: 1px solid var(--color-border);
-  }
-
-  .services__row {
-    display: grid;
-    grid-template-columns: 3rem minmax(10rem, 0.7fr) minmax(0, 1.5fr) auto;
-    align-items: start;
-    gap: var(--space-6);
-    padding: var(--space-8) var(--space-4);
-    border-block-start: 1px solid var(--color-border);
-    border-inline-start: 2px solid transparent;
-    transition:
-      background-color var(--duration-normal) var(--ease-standard),
-      border-color var(--duration-normal) var(--ease-standard);
-  }
-
-  .services__row:hover,
-  .services__row:focus-within {
-    border-inline-start-color: var(--color-accent);
-    background: var(--color-surface-raised);
-  }
-
-  .services__number {
-    color: var(--color-accent);
-    font-size: var(--font-size-eyebrow);
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: var(--letter-spacing-eyebrow);
-  }
-
-  .services__name {
-    font-size: var(--font-size-h3);
-    letter-spacing: 0.035em;
-  }
-
-  .services__items {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--space-6);
-    row-gap: var(--space-2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .services__items li {
-    position: relative;
-    padding-inline-start: var(--space-4);
-    color: var(--color-text-secondary);
-    font-size: var(--font-size-small);
-    line-height: 1.5;
-  }
-
-  .services__items li::before {
-    position: absolute;
-    inset-block-start: 0.67em;
-    inset-inline-start: 0;
-    inline-size: var(--space-2);
-    block-size: 1px;
-    background: var(--color-accent);
-    content: '';
-  }
-
-  .services__cta {
-    justify-self: end;
-    white-space: nowrap;
-  }
-
-  @media (max-width: 70rem) {
-    .services__row {
-      grid-template-columns: 3rem minmax(10rem, 0.6fr) minmax(0, 1.4fr);
-    }
-
-    .services__cta {
-      grid-column: 3;
-      justify-self: start;
-      margin-inline-start: calc(-1 * var(--space-6));
-    }
-  }
-
-  @media (max-width: 48rem) {
-    .services {
-      padding-block: var(--space-16);
-    }
-
-    .services__heading {
-      margin-block-end: var(--space-8);
-    }
-
-    .services__row {
-      grid-template-columns: 2rem minmax(0, 1fr);
-      gap: var(--space-4);
-      padding: var(--space-6) var(--space-2);
-    }
-
-    .services__items,
-    .services__cta {
-      grid-column: 2;
-    }
-
-    .services__cta {
-      margin-inline-start: calc(-1 * var(--space-6));
-    }
-  }
-
-  @media (max-width: 36rem) {
-    .services__items {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
+  .services {padding-block:clamp(3rem,6vw,6rem)}
+  .services__heading {display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:2rem}
+  .services__heading a {color:var(--color-accent);font-weight:650;text-decoration:none}
+  .services__list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:1rem}
+  .services__row {display:flex;align-items:start;flex-direction:column;gap:1rem;border:1px solid var(--color-border);border-radius:1rem;padding:1.65rem;background:linear-gradient(130deg,#18191c,#101113);transition:border-color .2s}
+  .services__row:is(:hover,:focus-within) {border-color:var(--color-accent)}
+  svg {color:var(--color-accent)}
+  .services__name {text-transform:capitalize}
+  .services__items {list-style:none;margin:0;padding:0;color:var(--color-text-secondary);font-size:.97rem}
+  li {display:inline}
+  li+li::before {content:' · ';color:var(--color-accent)}
+  .services__row .services__cta {margin-top:auto;padding:0;font-size:.96rem}
+  .services__cta::after {content:'↗'}
 </style>

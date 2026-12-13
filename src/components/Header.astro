@@ -2,7 +2,7 @@
 import { Image } from 'astro:assets';
 import { getWhatsAppUrl } from '../lib/whatsapp';
 import { siteConfig } from '../config/site';
-import { brandLogo } from '../data/brand';
+import eagle from '../assets/images/brand/alpha-eagle.png';
 
 const isHome = Astro.url.pathname === '/';
 const [brandMain, ...brandRest] = siteConfig.name.split(' ');
@@ -11,21 +11,8 @@ const [brandMain, ...brandRest] = siteConfig.name.split(' ');
 <header class="site-header" data-site-header>
   <div class="container site-header__inner">
     <a class="site-header__brand" href="/">
-      {brandLogo ? (
-        <Image
-          src={brandLogo.src}
-          alt={brandLogo.alt}
-          width={brandLogo.src.width}
-          height={brandLogo.src.height}
-          loading="eager"
-          decoding="async"
-        />
-      ) : (
-        <>
-          <span class="site-header__brand-name">{brandMain}</span>
-          <span class="site-header__brand-detail">{brandRest.join(' ')}</span>
-        </>
-      )}
+      <Image src={eagle} alt="" width={54} loading="eager" />
+      <span class="wordmark"><span class="site-header__brand-name">{brandMain}</span><span class="site-header__brand-detail">{brandRest.join(' ')}</span></span>
     </a>
 
     <a class="site-header__tracking" href="/acompanhar">Rastrear OS</a>
@@ -34,7 +21,7 @@ const [brandMain, ...brandRest] = siteConfig.name.split(' ');
       type="button"
       aria-expanded="false"
       aria-controls="primary-navigation"
-      data-menu-toggle
+      data-menu-toggle aria-label="Menu"
     >
       <span>Menu</span>
       <span class="site-header__menu-icon" aria-hidden="true"></span>
@@ -45,12 +32,12 @@ const [brandMain, ...brandRest] = siteConfig.name.split(' ');
         <li><a href="/" aria-current={isHome ? 'page' : undefined}>Início</a></li>
         <li><a href="/#servicos">Serviços</a></li>
         <li><a href="/servicos">Catálogo</a></li>
-        <li><a href="/acompanhar">Rastrear OS</a></li>
         <li><a href="/#destaques">Destaques</a></li>
         <li><a href="/#avaliacoes">Avaliações</a></li>
         <li><a href="/#localizacao">Localização</a></li>
         <li><a href="/#contato">Contato</a></li>
       </ul>
+      <a class="button-secondary desktop-os" href="/acompanhar">Rastrear OS</a>
       <a
         class="button-primary site-header__cta"
         href={getWhatsAppUrl()}
@@ -58,7 +45,7 @@ const [brandMain, ...brandRest] = siteConfig.name.split(' ');
         rel="noopener noreferrer"
         data-analytics-event="whatsapp_header"
       >
-        Falar no WhatsApp <span class="sr-only">(abre em nova aba)</span>
+        WhatsApp <span class="sr-only">(abre em nova aba)</span>
       </a>
     </nav>
   </div>
@@ -307,4 +294,15 @@ const [brandMain, ...brandRest] = siteConfig.name.split(' ');
       display: flex;
     }
   }
+
+  .site-header__brand {display:flex;align-items:center;gap:.55rem}
+  .wordmark {display:grid;gap:.24rem}
+  .site-header__nav {gap:1rem}
+  .site-header__links {margin-inline:auto;gap:clamp(1rem,2vw,2.4rem)}
+  .site-header__links a[aria-current] {color:var(--color-accent)}
+  .site-header__nav .button-primary,.desktop-os {font-size:.9rem;padding:.8rem 1.15rem}
+  .desktop-os {border-color:#48484c}
+  .site-header__tracking {text-decoration:none}
+  @media(max-width:69.999rem){.desktop-os{display:none}.site-header__nav{max-height:calc(100dvh - 5rem);overflow:auto}}
+  @media(max-width:32rem){.site-header__brand :global(img){width:2.25rem}.site-header__brand-name{font-size:1rem}.site-header__brand-detail{font-size:.52rem}.site-header__menu-toggle span:first-child{display:none}.site-header__brand{gap:.3rem}}
 </style>

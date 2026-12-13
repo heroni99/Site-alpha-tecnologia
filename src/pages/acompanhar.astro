@@ -81,8 +81,8 @@ const states:Record<string,string>={issued:'Aguardando decisão',estimate:'Estim
         <form class="tracking-card" method="post" action="/acompanhar">
           <input type="hidden" name="action" value="enter" />
           <label>Número da ordem <input name="number" maxlength="40" autocapitalize="characters" spellcheck="false" required /></label>
-          <label>Código de segurança <input name="code" type="password" inputmode="numeric" pattern="[0-9]{8}" minlength="8" maxlength="8" autocomplete="off" required /></label>
-          <button class="button-primary">Consultar</button>
+          <label>Código de segurança (8 dígitos) <input name="code" type="password" inputmode="numeric" pattern="[0-9]{8}" minlength="8" maxlength="8" autocomplete="off" required /></label>
+          <button class="button-primary">Consultar ordem</button>
         </form>
       </>
     ) : (
@@ -164,6 +164,7 @@ const states:Record<string,string>={issued:'Aguardando decisão',estimate:'Estim
   .tracking-card ol { padding-inline-start: 1.4rem; }
   .tracking-card ol li + li { margin-top:.5rem; }
   .tracking-card figcaption { margin-top:.35rem; color: var(--color-text-secondary); }
+  .tracking > form.tracking-card:has(input[name="number"]) button {justify-self:stretch}
   .tracking-card button { justify-self:start; }
   .tracking-actions { display:flex; gap:.75rem; flex-wrap:wrap; }
 </style>
