@@ -155,5 +155,5 @@ h3 {
   .catalog-main>p a,.lead-main>p a {color:var(--color-accent)}
   body .floating-whatsapp--desktop {border-radius:2rem}
   body .quote-dialog__panel :is(input[type=text],button:not(.quote-dialog__close)) {border-radius:.65rem}
-  body .highlights__number,body .why-alpha__number {display:none}
+  body .highlights__number {display:none}
 }
