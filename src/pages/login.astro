@@ -9,6 +9,21 @@ let message = '';
 if (!client) {
   Astro.response.status = 503;
   message = 'A área interna está indisponível no momento.';
+} else if (Astro.request.method === 'GET') {
+  // The footer links here even when this browser already has a staff session.
+  const { data: { user }, error } = await client.auth.getUser();
+  if (user) {
+    const staff = await currentStaff(client);
+    // The panel still enforces the owner's MFA requirement on every request.
+    if (staff.data && !staff.error) return Astro.redirect('/painel', 303);
+    if (staff.error) {
+      Astro.response.status = 503;
+      message = 'Não foi possível consultar seu acesso. Atualize a página para tentar novamente.';
+    }
+  } else if (error?.status === 0 || (error?.status ?? 0) >= 500) {
+    Astro.response.status = 503;
+    message = 'Não foi possível verificar sua sessão. Atualize a página para tentar novamente.';
+  }
 } else if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData().catch(() => null);
   const email = staffEmail(form?.get('email'));
