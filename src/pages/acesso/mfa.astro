@@ -18,6 +18,7 @@ if (level.data?.currentLevel === 'aal2') return Astro.redirect('/painel', 303);
 const verified = user.factors?.find((factor) => factor.factor_type === 'totp' && factor.status === 'verified');
 let factorId = verified?.id;
 let secret: string | undefined;
+let qrImage: string | undefined;
 let feedback = '';
 if (Astro.request.method === 'POST') {
   const allowed = await takeAuthAttempt('password', 'mfa:' + user.id + ':' + Astro.clientAddress);
@@ -26,23 +27,31 @@ if (Astro.request.method === 'POST') {
   if (form?.get('action') === 'enroll' && !verified) {
     for (const factor of user.factors ?? []) {
       if (factor.factor_type === 'totp' && factor.status === 'unverified') {
-        await client.auth.mfa.unenroll({ factorId: factor.id });
+        const { error } = await client.auth.mfa.unenroll({ factorId: factor.id });
+        if (error) return new Response('Não foi possível substituir o cadastro anterior. Tente novamente.', { status: 503 });
       }
     }
     const { data } = await client.auth.mfa.enroll({ factorType: 'totp', issuer: 'Alpha Tecnologia' });
     factorId = data?.id;
     secret = data?.totp.secret;
+    // The SDK prefixes the raw SVG. Keep it in an image context, never inline markup.
+    const svg = data?.totp.qr_code?.replace(/^data:image\/svg\+xml;utf-8,/, '');
+    if (svg && /<svg\b/i.test(svg)) {
+      qrImage = 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64');
+      Astro.csp?.insertDirective("img-src 'self' data:");
+    }
     if (!factorId) feedback = 'Não foi possível configurar o autenticador.';
   } else {
     const code = form?.get('code');
     const submittedId = form?.get('factor');
     if (typeof submittedId === 'string' && /^[a-f0-9-]{36}$/i.test(submittedId) &&
-      (!verified || verified.id === submittedId) && typeof code === 'string' && /^\d{6}$/.test(code)) {
+      (verified ? verified.id === submittedId : user.factors?.some(f => f.id === submittedId && f.factor_type === 'totp' && f.status === 'unverified')) &&
+      typeof code === 'string' && /^\d{6}$/.test(code)) {
       const { error } = await client.auth.mfa.challengeAndVerify({ factorId: submittedId, code });
       if (!error) return Astro.redirect('/painel', 303);
       factorId = submittedId;
     }
-    feedback = 'Código inválido. Confira o aplicativo autenticador e tente novamente.';
+    feedback = 'Não foi possível confirmar. Use o código mais recente do aplicativo e tente novamente.';
   }
 }
 ---
@@ -50,18 +59,46 @@ if (Astro.request.method === 'POST') {
   <h1>Verificação em duas etapas</h1>
   {policy.data === false && <p>A exigência está temporariamente desabilitada na homologação. Você pode preparar seu autenticador aqui. A produção exige a ativação também no banco de dados.</p>}
   {feedback && <p role="alert">{feedback}</p>}
-  {secret && <p>Adicione esta chave manualmente ao aplicativo autenticador <code>{secret}</code>.</p>}
+  {!factorId && <p>Configure o Google Authenticator no celular. Você só precisa fazer isso uma vez.</p>}
   {factorId && (
     <form class="staff-card staff-login" method="post">
+      {secret ? (
+        <div class="setup">
+          {qrImage && (
+            <>
+              <p>No Google Authenticator, toque em <strong>+</strong> e em <strong>Ler QR code</strong>. Aponte a câmera para o quadrado abaixo.</p>
+              <img src={qrImage} width="240" height="240" alt="QR Code privado para cadastrar a Alpha Tecnologia no autenticador" />
+            </>
+          )}
+          <details open={!qrImage}>
+            <summary>Usando o mesmo celular? Ver chave manual</summary>
+            <p>No aplicativo, toque em + e escolha inserir uma chave de configuração. Use o nome Alpha Tecnologia e selecione a opção baseada no tempo.</p>
+            <code>{secret}</code>
+          </details>
+          <small>Não compartilhe o QR Code, a chave ou o código do aplicativo.</small>
+        </div>
+      ) : <p>Abra o autenticador e use o código da Alpha Tecnologia.</p>}
       <input type="hidden" name="factor" value={factorId} />
-      <label>Código do autenticador <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required /></label>
-      <button class="button-primary">Verificar código</button>
+      <label>Código de 6 dígitos <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required /></label>
+      <button class="button-primary">Confirmar e entrar</button>
     </form>
   )}
   {!verified && (
-    <form class="staff-card staff-login" method="post">
-      <button class="button-secondary" name="action" value="enroll">Configurar autenticador</button>
+    <form class:list={{ 'staff-card staff-login': !factorId }} method="post">
+      <button class={factorId ? 'button-text' : 'button-primary'} name="action" value="enroll">{factorId ? 'Substituir QR Code anterior' : 'Gerar novo QR Code'}</button>
+      {factorId && <p class="hint">Ao gerar outro QR Code, o anterior deixa de valer.</p>}
     </form>
   )}
   <form method="post" action="/sair"><button class="button-text">Sair</button></form>
 </StaffLayout>
+
+<style>
+  .setup { display:grid; gap:1rem; min-width:0; }
+  .setup img { justify-self:center; width:min(100%, 15rem); height:auto; padding:.75rem; border-radius:.8rem; background:white; }
+  .setup strong, summary { color:var(--color-accent); }
+  summary { cursor:pointer; font-weight:600; padding-block:.6rem; }
+  code { display:block; margin-top:.6rem; overflow-wrap:anywhere; user-select:all; }
+  small, .hint { font-size:.9rem; color:var(--color-text-secondary); }
+  input[name="code"] { font-size:1.4rem; letter-spacing:.25em; text-align:center; font-variant-numeric:tabular-nums; }
+  @media print { .setup { display:none; } }
+</style>

@@ -43,7 +43,7 @@ values
   ('<UUID de Pedro>'::uuid, 'Pedro', true, true);
 ```
 
-No primeiro login, cada proprietário configura o autenticador com a chave exibida e confirma o código. A gestão administrativa exige AAL2 também no banco. Perda do autenticador exige verificação de identidade e recuperação por um operador autorizado do Auth. Recuperar a senha não elimina a verificação em duas etapas.
+No primeiro login, cada proprietário gera um novo QR Code, lê com o autenticador e confirma os seis dígitos. No mesmo celular, expanda a chave manual. A geração substitui cadastros TOTP pendentes. Se uma chave já ativada for exposta, procure o operador autorizado do Auth para verificar a identidade e substituir o fator. A gestão administrativa exige AAL2 também no banco. Recuperar a senha não elimina a verificação em duas etapas.
 
 ## Operação pelos proprietários
 

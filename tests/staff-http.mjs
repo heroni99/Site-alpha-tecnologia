@@ -10,11 +10,15 @@ process.env.SUPABASE_PUBLISHABLE_KEY = 'local-test-key';
 process.env.SUPABASE_SECRET_KEY = 'mock-server-key';
 process.env.STAFF_APP_ORIGIN = origin;
 const encode = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');
-const token = [encode({ alg: 'HS256', typ: 'JWT' }), encode({
-  aal: 'aal2',
+const makeToken = (aal) => [encode({ alg: 'HS256', typ: 'JWT' }), encode({
+  aal,
   sub: '10000000-0000-4000-8000-000000000001',
   exp: Math.floor(Date.now() / 1000) + 3600,
 }), 'mock-signature'].join('.');
+let token = makeToken('aal2');
+const factorId = '20000000-0000-4000-8000-000000000002';
+const pendingId = '20000000-0000-4000-8000-000000000001';
+let replaced = false;
 const user = { id: '10000000-0000-4000-8000-000000000001', email: 'owner@example.invalid' };
 let rateAllowed = true;
 let recovered = false;
@@ -48,6 +52,16 @@ globalThis.fetch = async (input, init) => {
   }
   assert.equal(req.headers.get('authorization'), 'Bearer ' + token);
   switch (url.pathname) {
+    case '/auth/v1/factors/' + pendingId:
+      assert.equal(req.method, 'DELETE');
+      replaced = true;
+      return Response.json({id:pendingId});
+    case '/auth/v1/factors':
+      assert.equal(replaced, true);
+      user.factors = [{id:factorId, factor_type:'totp', status:'unverified'}];
+      return Response.json({id:factorId, type:'totp', totp:{
+        secret:'MOCK-ONLY', qr_code:'<svg xmlns="http://www.w3.org/2000/svg"><path fill="#000" /></svg>'
+      }});
     case '/auth/v1/user':
       if (req.method === 'PUT') assert.equal((await req.json()).password, 'new-test-password');
       return Response.json(user);
@@ -125,3 +139,29 @@ const resetForm = {
 assert.equal((await post('/acesso/senha', resetForm)).headers.get('location'), '/login?senha=1');
 assert.equal((await post('/acesso/senha', resetForm)).status, 400);
 console.log('PASS: SSR CSP, login, cookies, owner access, revoked access, logout cross-origin POST and password recovery');
+
+active = owner = true;
+token = makeToken('aal1');
+user.factors = [{id:pendingId, factor_type:'totp', status:'unverified'}];
+const basic = await post('/login', {email:user.email, password:'mock-password'});
+const session = basic.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
+const mfa = '/acesso/mfa';
+assert.equal((await request(mfa)).headers.get('location'), '/login');
+assert.equal((await request('/painel', {headers:{cookie:session}})).headers.get('location'), mfa);
+const setup = await post(mfa, {action:'enroll'}, session);
+assert.equal(setup.status, 200);
+assert.equal(setup.headers.get('cache-control'), 'private, no-store');
+assert.match(setup.headers.get('content-security-policy'), /img-src 'self' data:/);
+assert.doesNotMatch(login.headers.get('content-security-policy'), /img-src [^;]*data:/);
+const setupHtml = await setup.text();
+assert.match(setupHtml, /data:image\/svg\+xml;base64,/);
+assert.match(setupHtml, /<details(?![^>]*open)[^>]*>[\s\S]*MOCK-ONLY[\s\S]*<\/details>/);
+assert.ok(replaced);
+user.factors[0].status = 'verified';
+const returning = await post(mfa, {action:'enroll'}, session);
+const returningHtml = await returning.text();
+assert.match(returningHtml, /one-time-code/);
+assert.doesNotMatch(returningHtml, /MOCK-ONLY|data:image|value="enroll"/);
+owner = false;
+assert.equal((await post(mfa, {action:'enroll'}, session)).status, 403);
+console.log('PASS: owner MFA setup, private QR image, pending factor replacement and verified factor preservation');

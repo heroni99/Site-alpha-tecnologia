@@ -40,7 +40,7 @@ export default defineConfig({
         "frame-src https://www.google.com/maps/embed",
         "form-action 'self'",
         "connect-src 'self'",
-        "img-src 'self'",
+        // Images inherit default-src 'self'. Only MFA enrollment adds data: images.
         "font-src 'self'",
         "media-src 'self'",
         "manifest-src 'self'",
