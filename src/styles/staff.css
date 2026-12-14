@@ -83,7 +83,15 @@
 [data-staff-theme][hidden] { display: none; }
 
 @media screen {
-  .staff-shell .staff-brand {letter-spacing:-.04em;text-decoration:none;font-size:1.35rem}
+  .staff-shell:has(.modules) {
+    --font-size-body: 1rem;
+    --font-size-h1: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+    --font-size-h2: 1.25rem;
+    --font-size-h3: 1.05rem;
+    --line-height-heading: 1.3;
+  }
+  .staff-main :where(h1,h2,h3) {letter-spacing:normal}
+  .staff-shell .staff-brand {letter-spacing:-.015em;text-decoration:none;font-size:1.35rem}
   .staff-card,.staff-card :is(input,select,textarea,fieldset) {border-radius:.65rem}
   .staff-card {border-radius:1rem}
   .staff-shell:has(.staff-login) {background:radial-gradient(ellipse at 50% 0,#ff790017,transparent 35rem),var(--color-background)}

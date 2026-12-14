@@ -1,4 +1,5 @@
 ---
+import { equipmentLabel } from '../../../lib/equipment-label';
 export const prerender = false;
 import StaffLayout from '../../../layouts/StaffLayout.astro';
 const client = Astro.locals.staffClient!;
@@ -19,44 +20,110 @@ const viewQuery = new URLSearchParams(query);
 viewQuery.set('view',board ? 'list' : 'kanban');
 ---
 <StaffLayout title="Ordens de serviço">
-  <h1>Ordens de serviço</h1>
-  <div class="staff-actions">
-    <a href="/painel/agenda">Agenda da equipe</a>
-    <a class="button-primary" href="/painel/clientes?acao=nova-os">Nova ordem de serviço</a>
-    <a href={'/painel/ordens?' + viewQuery}>{board ? 'Ver lista' : 'Ver Kanban'}</a>
-  </div>
-  <form class="staff-card" method="get">
-    <input type="hidden" name="view" value={board ? 'kanban' : 'list'} />
-    <label>Buscar por OS, cliente ou equipamento <input name="q" type="search" value={search} maxlength="120" /></label>
-    <label>Status <select name="status"><option value="">Todos</option>
+
+  <header class="topline">
+    <h1>Ordens de serviço</h1>
+    <a class="button-secondary" href={'/painel/ordens?' + viewQuery}>
+      <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d={board?'M2 4h16M2 10h16M2 16h16':'M4 2v16M10 2v10M16 2v13'} /></svg>
+      {board ? 'Lista' : 'Kanban'}
+    </a>
+    <a class="button-primary" href="/painel/clientes?acao=nova-os"><span aria-hidden="true">＋</span> Nova OS</a>
+  </header>
+  <form class="staff-card filters" method="get" role="search">
+    {board && <input type="hidden" name="view" value="kanban" />}
+    <input name="q" type="search" aria-label="Buscar por OS, cliente ou equipamento" placeholder="OS, cliente ou equipamento" value={search} maxlength="120" />
+    <select name="status" aria-label="Status"><option value="">Todos os status</option>
       {data?.statuses.map(s => <option value={s.code} selected={s.code===filterStatus}>{s.label}</option>)}
-    </select></label>
-    <label>Prioridade <select name="priority">
-      <option value="">Todas</option><option value="normal" selected={priority==='normal'}>Normal</option>
+    </select>
+    <select name="priority" aria-label="Prioridade">
+      <option value="">Prioridade</option><option value="normal" selected={priority==='normal'}>Normal</option>
       <option value="high" selected={priority==='high'}>Alta</option>
-    </select></label>
-    <label><input type="checkbox" name="late" value="1" checked={onlyOverdue} /> Apenas com prazo vencido</label>
+    </select>
+    <label><input type="checkbox" name="late" value="1" checked={onlyOverdue} /> Só vencidas</label>
     <button class="button-secondary">Buscar</button>
+    {(filterStatus || priority || onlyOverdue || search) && <a href={board?'?view=kanban':'/painel/ordens'}>Limpar</a>}
   </form>
   {error && <p role="alert">Não foi possível consultar as ordens.</p>}
   {!error && orders.length === 0 && <p>Nenhuma ordem encontrada.</p>}
   {board ? (
     <div class="order-board">
       {groups.map(items => (
-        <section class="staff-card status-column" data-color={items[0].color}><h2>{items[0].status_label}</h2><ul>{items.map(o => (
-          <li><a href={'/painel/ordens/' + o.id}>{o.number}</a> · {o.customer_name} · {o.equipment}{o.overdue && ' · Prazo vencido'}</li>
-        ))}</ul></section>
+        <section class="column status-column" data-color={items[0].color}>
+          <h2>{items[0].status_label} · {items.length}</h2>
+          {items.map(o => <a class="ticket" href={'/painel/ordens/'+o.id}>
+            <strong>{o.number}</strong>{o.customer_name}<span>{equipmentLabel(o.equipment)}</span>
+            {o.overdue && <b class="late">Prazo vencido</b>}
+          </a>)}
+        </section>
       ))}
     </div>
-  ) : <ul>{orders.map(o => (
-    <li><a href={'/painel/ordens/' + o.id}>{o.number}</a> · {o.customer_name} · {o.equipment} · {o.status_label}{o.overdue && ' · Prazo vencido'}</li>
-  ))}</ul>}
+  ) : orders.length > 0 && (
+    <section class="listing" aria-label="Resultados da busca">
+      <div class="row labels"><span>OS</span><span>Cliente</span><span>Equipamento</span><span>Prazo</span><span>Status</span></div>
+      {orders.map(o => (
+        <a class="row item" href={'/painel/ordens/'+o.id}>
+          <strong>{o.number}</strong>
+          <span class="customer">{o.customer_name}</span>
+          <span class="device">{equipmentLabel(o.equipment)}</span>
+          <span class="due" class:list={{late:o.overdue}}>
+            {o.overdue && <b>Vencido </b>}{o.due_on ? o.due_on.split('-').reverse().join('/') : '—'}
+          </span>
+          <span class="state" data-color={o.status==='delivered'?'green':o.color}>{o.status_label}</span>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+        </a>
+      ))}
+    </section>
+  )}
 </StaffLayout>
 <style>
-  .order-board { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,18rem),1fr)); gap: 1rem; }
-  .status-column { border-top: solid 3px var(--color-border); }
-  [data-color="blue"] { border-top-color: #6dafff; }
-  [data-color="amber"] { border-top-color: #ffa640; }
-  [data-color="green"] { border-top-color: #43ba84; }
-  [data-color="red"] { border-top-color: #ef7676; }
+  .topline,.topline a,.filters label,.state {display:flex;align-items:center;gap:.5rem}
+  .topline {flex-wrap:wrap}
+  .topline h1 {margin:0 auto 0 0}
+  .topline a,.filters button {font-size:.92rem;min-height:44px;padding:.55rem 1rem}
+  .filters {max-width:none;grid-template-columns:minmax(14rem,2fr) minmax(10rem,1fr) 8rem auto auto;grid-auto-flow:column;align-items:center;padding:.8rem;gap:.75rem;font-size:.92rem;margin:1.25rem 0}
+  .filters :is(input[type=search],select) {margin:0;font:inherit;border-color:var(--color-border);padding-inline:.8rem}
+  .filters label {white-space:nowrap;cursor:pointer;min-height:44px}
+  .filters input[type=checkbox] {width:1rem;height:1rem}
+  .listing,.ticket,.column {border:1px solid var(--color-border);border-radius:.85rem;background:var(--color-surface)}
+  .row {display:grid;grid-template-columns:1.15fr 1.5fr 1.35fr .85fr 1.3fr 1rem;align-items:center;gap:1rem;padding:.95rem 1.15rem;font-size:.94rem;overflow-wrap:anywhere}
+  .labels,.device,.due,.ticket span {color:var(--color-text-secondary)}
+  .labels {font-size:.82rem;font-weight:600;background:color-mix(in srgb,currentColor 5%,transparent)}
+  .item,.ticket {text-decoration:none;color:var(--color-text-primary)}
+  .item {border-top:1px solid var(--color-border)}
+  .item:hover,.ticket:hover {background:color-mix(in srgb,var(--color-accent) 7%,transparent)}
+  .row strong,.ticket strong,.due {font-variant-numeric:tabular-nums;font-size:.86rem}
+  .due b {display:block}
+  .state {width:fit-content;border-radius:1rem;padding:.28rem .65rem;font-size:.82rem;font-weight:600;background:color-mix(in srgb,var(--tone,#ff961b) 13%,transparent)}
+  .state:before {content:'';width:.48rem;height:.48rem;border-radius:50%;background:var(--tone,#ff961b);flex:none}
+  [data-color=green] {--tone:#23b77d}
+  [data-color=blue] {--tone:#529fff}
+  [data-color=red] {--tone:#ed6161}
+  .late {color:color-mix(in srgb,#f34e39 65%,var(--color-text-primary))}
+  .order-board {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr));gap:1rem;align-items:start}
+  .column {border-top:3px solid var(--tone,var(--color-accent));padding:1rem}
+  .column h2 {font-size:1rem}
+  .ticket {display:grid;gap:.25rem;margin-top:.8rem;padding:1rem;background:var(--color-background);overflow-wrap:anywhere}
+  @media(max-width:68rem){
+    .filters {grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}
+    .filters input[type=search] {grid-column:span 2}
+    .filters button {justify-self:stretch}
+  }
+  @media(max-width:55rem){
+    .labels,.item svg {display:none}
+    .item {grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:.4rem .75rem;padding:1rem}
+    .item:first-of-type {border:0}
+    .customer,.device {grid-column:1}
+    .customer {font-weight:600}
+    .state,.due {grid-column:2;justify-self:end;max-width:9rem;text-align:right}
+    .state {grid-row:1/3;text-align:left}
+    .due {grid-row:3}
+    .due b {display:inline}
+  }
+  @media(max-width:42rem){
+    .topline h1 {flex-basis:100%;margin-bottom:.5rem}
+    .filters {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .item {grid-template-columns:minmax(0,1fr) auto}
+    .state {max-width:7.5rem}
+    .due b {display:block}
+  }
 </style>

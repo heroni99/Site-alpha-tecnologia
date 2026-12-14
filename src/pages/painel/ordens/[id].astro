@@ -1,4 +1,5 @@
 ---
+import { equipmentLabel } from '../../../lib/equipment-label';
 export const prerender = false;
 import StaffLayout from '../../../layouts/StaffLayout.astro';
 const id = Astro.params.id;
@@ -45,8 +46,8 @@ const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', d
 <StaffLayout title={order.number}>
   <a href="/painel/ordens">Ordens de serviço</a>
   <header class="order-header">
-    <h1>{order.number} <span>{order.status_label}</span></h1>
-    <p>{order.equipment} · {order.customer_name}</p>
+    <div class="order-title"><h1>{order.number}</h1><span>{order.status_label}</span></div>
+    <p>{equipmentLabel(order.equipment)} · {order.customer_name}</p>
   </header>
   <nav class="order-tools" aria-label="Ferramentas da ordem">
     <section>
@@ -74,7 +75,7 @@ const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', d
     <dl>
       <dt>Entrada</dt><dd>{date.format(new Date(order.received_at))}</dd>
       <dt>Cliente</dt><dd>{order.customer_name}</dd>
-      <dt>Equipamento</dt><dd>{order.equipment}</dd>
+      <dt>Equipamento</dt><dd>{equipmentLabel(order.equipment)}</dd>
       {deviceFields?.map(field => <><dt>{field.label}</dt><dd>{field.value}</dd></>)}
       <dt>Status</dt><dd>{order.status_label}</dd>
       <dt>Prioridade</dt><dd>{order.priority === 'high' ? 'Alta' : 'Normal'}</dd>
@@ -125,10 +126,15 @@ const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', d
 
 <style>
   .order-header { margin-block: 1rem; }
-  .order-header h1 { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin-bottom: .35rem; }
-  .order-header h1 span { font-size: .85rem; border: 1px solid var(--color-border); padding: .25rem .55rem; border-radius: .35rem; color: var(--color-accent); }
+  .order-title { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin-bottom: .35rem; }
+  .order-title h1 { margin:0; font-size:clamp(1.35rem,2.1vw,1.85rem); letter-spacing:normal; }
+  .order-title span { font-size:.92rem; line-height:1.45; letter-spacing:normal; font-weight:600; background:color-mix(in srgb,var(--color-accent) 9%,transparent); border: 1px solid var(--color-border); padding: .25rem .55rem; border-radius: .35rem; color: var(--color-accent); }
   .order-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .75rem; }
   .order-tools section { padding: 1rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: .65rem; }
   .order-tools h2 { font-size: 1rem; margin-bottom: .4rem; }
-  .order-tools a { display: flex; align-items: center; min-height: 2.75rem; text-decoration: underline; text-underline-offset: .2em; }
+  .order-tools a { display: flex; align-items: center; min-height: 2.75rem; text-decoration: none; font-size:.95rem; justify-content:space-between; gap:.5rem; }
+  .order-tools a+a {border-top:1px solid var(--color-border)}
+  .order-tools a::after {content:'→';color:var(--color-accent)}
+  .order-tools a:hover {color:var(--color-accent)}
+  .order-tools h2 {font-size:1.05rem}
 </style>

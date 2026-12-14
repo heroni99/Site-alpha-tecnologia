@@ -73,13 +73,12 @@ const kinds:Record<string,string>={fixed:'Fixa',variable:'Variável',purchase:'C
  <div class="equal">
   <section><Bars title="Entregas por técnico" items={data.technicians.map(r=>({label:String(r.technician),value:Number(r.completed),text:r.completed+' OS'}))}/></section>
   <section><Bars title="Despesas por categoria" items={data.expense_categories.map(r=>({label:r.name+' · '+(kinds[String(r.kind)]??r.kind),value:Number(r.amount),text:brl(r.amount)}))}/></section>
-  <section><h2>Reposição de estoque</h2><ul>{data.stock_alerts.map(r=><li>{r.name} · disponível {r.available} · mínimo {r.minimum}</li>)}</ul>{!data.stock_alerts.length&&<p>Nenhum alerta de reposição.</p>}</section>
  </div>
  <section class="reports">
  <h2>Relatórios detalhados</h2>
  <details><summary>Resumo financeiro e critérios de cálculo</summary>
  <dl>{Object.entries(cashMetrics).map(([k,label])=><div><dt>{label}</dt><dd>{money(k)}</dd></div>)}</dl>
- <p>Faturamento não é recebimento. Lucro bruto usa faturamento menos descontos e custos diretos registrados. Não representa lucro líquido contábil. Resultado financeiro = recebimentos − desembolsos − taxas do período. Títulos avulsos sem OS ({data.unlinked_revenue}) não possuem custo direto vinculado. O lucro fica incompleto se houver custos não lançados.</p><p>Descontos, custos e devoluções posteriores atualizam a rentabilidade da OS original. Retrabalho é mostrado separadamente pela data de abertura do retorno. O filtro de entidade restringe o financeiro. Operação e estoque são compartilhados.</p>
+ <p>Faturamento não é recebimento. Lucro bruto usa faturamento menos descontos e custos diretos registrados. Não representa lucro líquido contábil. Resultado financeiro = recebimentos − desembolsos − taxas do período. Títulos avulsos sem OS ({data.unlinked_revenue}) não possuem custo direto vinculado. O lucro fica incompleto se houver custos não lançados.</p><p>Descontos, custos e devoluções posteriores atualizam a rentabilidade da OS original. Retrabalho é mostrado separadamente pela data de abertura do retorno. O filtro de entidade restringe o financeiro. A operação é compartilhada.</p>
  <p>As entregas são atribuídas ao técnico atual da OS. As datas seguem o horário de São Paulo.</p>
  </details>
   <details><summary>Faturamento diário por competência ({data.daily.length})</summary>
@@ -129,7 +128,7 @@ const kinds:Record<string,string>={fixed:'Fixa',variable:'Variável',purchase:'C
  .report p{margin-top:.7rem;font-size:.86rem}
  .balances{margin-top:1rem;border-top:1px solid var(--color-border);padding-top:.75rem;font-size:.83rem}
  .balances b{font-size:1.08rem}
- .equal{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .equal{grid-template-columns:repeat(2,minmax(0,1fr))}
  details{border-top:1px solid var(--color-border)}
  .reports h2{margin-bottom:.8rem}
  summary{cursor:pointer;padding:.85rem 0;font-weight:600}

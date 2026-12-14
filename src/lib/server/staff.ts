@@ -98,7 +98,7 @@ export type StaffDatabase = {
         Args: { search_text: string; filter_status: string; filter_priority: string; only_overdue: boolean };
         Returns: {
           rows: { id: string; number: string; customer_name: string; equipment: string; status: string;
-            status_label: string; color: string; sort_order: number; overdue: boolean | null }[];
+            status_label: string; color: string; sort_order: number; due_on: string | null; priority: string; overdue: boolean | null }[];
           statuses: { code: string; label: string }[];
         };
       };

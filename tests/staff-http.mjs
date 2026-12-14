@@ -100,12 +100,32 @@ globalThis.fetch = async (input, init) => {
         order_profit:[],services:[],profitable_services:[],stock_alerts:[],categories:[],expense_categories:[],
         demand:[{category:'Notebook',total:8},{category:'Console',total:4},{category:'Celular',total:2}],technicians:[{technician:'Equipe teste',completed:8}]});
     }
+    case '/rest/v1/rpc/alpha_order_board':
+      return Response.json({statuses:[{code:'delivered',label:'Entregue'}],rows:[
+        {id:user.id,number:'ALPHA-2026-000001',customer_name:'Ana Teste',equipment:'Asus Asus',status:'received',status_label:'Equipamento recebido',sort_order:1,color:'amber',due_on:'2026-12-10',overdue:true,priority:'high'},
+        {id:'teste-2',number:'TESTE-02',customer_name:'Bruno Teste',equipment:'Não informada Controle PS5',status:'delivered',status_label:'Entregue',sort_order:2,color:'green',due_on:null}
+      ]});
+    case '/rest/v1/rpc/alpha_find_orders':
+      return Response.json([{number:'ALPHA-2026-000001',equipment:'Controle PS5',customer_name:'Cliente de teste',status:'received',status_label:'Equipamento recebido',received_at:'2026-12-14T12:00Z',issue:'Analógico com desvio'}]);
+    case '/rest/v1/rpc/alpha_order_operations':
+      return Response.json({history:[],transitions:[],technicians:[]});
+    case '/rest/v1/rpc/alpha_order_device_fields':
+    case '/rest/v1/rpc/alpha_diagnostic_for_order':
+    case '/rest/v1/rpc/alpha_quotes_for_order':
+    case '/rest/v1/rpc/alpha_analysis_for_order':
+    case '/rest/v1/rpc/alpha_tracking_admin':return Response.json([]);
     case '/rest/v1/rpc/alpha_reception_fields':return Response.json([]);
     case '/rest/v1/rpc/alpha_reception_options':return Response.json({categories:[{code:'notebook',label:'Notebook'}],devices:[]});
     case '/rest/v1/rpc/alpha_agenda':{
       const {action,payload}=await req.json();
       const service={id:'service',label:'Limpeza preventiva',days:3,minutes:90,cents:14900,revision:1,category:'notebook'};
-      if(action==='options')return Response.json({manage:true,assign:true,people:[{id:'tech',name:'Técnico teste',role:'technician'},{id:'sales',name:'Vendedor teste',role:'seller'}],categories:[{code:'notebook',label:'Notebook'}],services:[service]});
+      if(action==='estimate'){
+        assert.equal(payload.label,'Troca de analógico TMR K-Silver · Par');
+        assert.equal(payload.cents,14500);
+        assert.equal(payload.category,'controller');
+        return Response.json({id:'fixture'});
+      }
+      if(action==='options')return Response.json({manage:true,assign:true,people:[{id:'tech',name:'Técnico teste',role:'technician'},{id:'sales',name:'Vendedor teste',role:'seller'}],categories:[{code:'notebook',label:'Notebook'},{code:'controller',label:'Controle'}],services:[service]});
       return Response.json({rows:['13','14','14','15','16','16','18','19'].map((d,i)=>({...service,service_id:service.id,id:'sample-'+i,number:'OS-'+(100+i),customer:['Ana Teste','Bruno Exemplo','Carla Teste','Diego Exemplo'][i%4],equipment:'Notebook',technician:'Técnico teste',technician_id:'tech',time:i%2?'10:00':'14:00',status:i%3?'repair':'ready',status_label:i%3?'Em manutenção':'Pronto para retirada',due_on:'2026-12-'+d})).filter(r=>!payload.target||r.id===payload.target)});
     }
     case '/rest/v1/rpc/alpha_staff_directory':
@@ -180,11 +200,31 @@ assert.match(tracked,/Em manutenção/);
 assert.match(tracked,/16\/12\/2026/);
 assert.doesNotMatch(tracked,/Técnico teste|Vendedor teste/);
 assert.doesNotMatch(await (await request('/acompanhar')).text(),/Notebook de teste/);
+const listHtml=await view('ordens');
+assert.match(listHtml,/10\/12\/2026/);
+assert.match(listHtml,/Vencido/);
+assert.match(listHtml,/Controle PS5/);
+assert.doesNotMatch(listHtml,/Asus Asus|Não informada Controle/);
+assert.match(await view('ordens?view=kanban&late=1'),/status-column/);
+assert.doesNotMatch(panelHtml,/painel\/crm/);
+const orderDetail=await view('ordens/'+user.id);
+assert.match(orderDetail,/<h1[^>]*>ALPHA-2026-000001<\/h1>\s*<span[^>]*>Equipamento recebido<\/span>/);
 const calendar=await view('agenda?data=2026-12-13');
 assert.match(calendar,/Ana Teste/);
 assert.match(calendar,/149,00/);
 assert.match(calendar,/12h00/);
 assert.match(await view('servicos'),/Limpeza preventiva/);
+assert.doesNotMatch(panelHtml,/painel\/(estoque|fornecedores-fontes)/);
+assert.match(panelHtml,/href="\/painel\/servicos"/);
+for(const path of ['estoque','fornecedores-fontes']){
+ assert.equal((await request('/painel/'+path,{headers:{cookie}})).headers.get('location'),'/painel/servicos');
+}
+for(const kind of ['unit','pair']){
+ const service=await view('servicos?tmr='+kind);
+ assert.match(service,/Troca de analógico TMR K-Silver/);
+ assert.ok(service.includes('value="'+kind+'" selected'));
+}
+assert.equal((await post('/painel/servicos',{label:'Troca de analógico TMR K-Silver',variant:'pair',category:'controller',price:'145,00',days:1,minutes:60,revision:0},cookie)).status,303);
 assert.match(await view('ordens/nova?cliente='+user.id),/Serviço e entrega/);
 const directory=await view('clientes?acao=nova-os&q=Ana');
 assert.match(directory,/Ana Teste/);

@@ -52,6 +52,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
       if (error) return new Response('Painel indisponível.', { status: 503 });
       if (policy.data && data.currentLevel !== 'aal2') return context.redirect('/acesso/mfa', 303);
     }
+    if (/^\/painel\/(estoque|fornecedores-fontes)\/?$/.test(path)) {
+      return context.redirect(staff.data.owner ? '/painel/servicos' : '/painel', 303);
+    }
     context.locals.staff = staff.data;
     return next();
   }

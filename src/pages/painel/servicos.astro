@@ -11,35 +11,68 @@ if(!data?.manage)return new Response('Cadastro de serviços indisponível.',{sta
 const id=Astro.url.searchParams.get('id');
 const current=data.services?.find(s=>s.id===id);
 if(id&&!current)return new Response('Serviço indisponível.',{status:404});
+const preset=Astro.url.searchParams.get('tmr');
+const variants=new Map([['standard',''],['unit',' · 1 unidade'],['pair',' · Par']]);
+let label=preset?'Troca de analógico TMR K-Silver':'';
+let category=preset?'controller':'';
+let variant=preset==='pair'?'pair':preset?'unit':'standard';
+let price=current?.cents!=null?(current.cents/100).toFixed(2).replace('.',','):'';
+let days=String(current?.days??'');
+let minutes=String(current?.minutes??'');
 let error='';
 if(Astro.request.method==='POST'){
  try{
   const form=await Astro.request.formData();
+  price=String(form.get('price')??'');
+  days=String(form.get('days')??'');
+  minutes=String(form.get('minutes')??'');
+  if(!current){
+   label=String(form.get('label')??'').trim();
+   variant=String(form.get('variant'));
+   category=String(form.get('category')??'');
+   if(label.length<2||!variants.has(variant)||label.length+variants.get(variant)!.length>120||
+      (category&&!data.categories?.some(c=>c.code===category)))throw new Error();
+   if(data.services?.some(s=>s.label.toLowerCase()===(label+variants.get(variant)).toLowerCase()&&(s.category??'')===category)){
+    error='Essa opção já existe. Edite o serviço na lista abaixo.';
+    throw new Error();
+   }
+  }
   const {error:failed}=await client.rpc('alpha_agenda',{action:'estimate',payload:{
-   service:id,revision:form.get('revision'),label:form.get('label'),category:form.get('category'),
+   service:id,revision:form.get('revision'),label:current?.label??label+variants.get(variant),category:current?.category??category,
    cents:decimalInput(String(form.get('price')),2,100000000),days:form.get('days'),minutes:form.get('minutes')
   }});
   if(!failed)return Astro.redirect('/painel/servicos?salvo=1',303);
   error=failed.code==='PT409'?'O serviço mudou. Atualize a página.':'Confira se o serviço já existe e revise os campos.';
- }catch{error='Confira o valor em reais.'}
+ }catch{error||='Confira o nome, a opção e o valor em reais.'}
  Astro.response.status=400;
 }
 ---
 <StaffLayout title="Serviços e prazos">
- <a href="/painel/agenda">← Agenda da equipe</a>
- <h1>Serviços e prazos</h1>
- <p>Valores internos para planejamento. O orçamento, as regras de preço e as ordens anteriores permanecem iguais.</p>
+
+ <header><h1>Serviços</h1><a href="/painel/agenda">Ver agenda →</a></header>
  {error&&<p role="alert">{error}</p>}
- {Astro.url.searchParams.has('salvo')&&<p role="status">Estimativa salva.</p>}
+ {!error&&Astro.url.searchParams.has('salvo')&&<p role="status">Serviço salvo. Já pode ser selecionado na OS.</p>}
  <form method="post" class="staff-card">
-  <h2>{current?.label??'Novo serviço'}</h2>
+  <h2>{current?.label??'Cadastrar serviço'}</h2>
   <input type="hidden" name="revision" value={current?.revision??0}/>
-  {!current&&<><label>Serviço<input name="label" minlength="2" maxlength="120" required/></label>
-  <label>Equipamento<select name="category"><option value="">Qualquer categoria</option>{data.categories?.map(c=><option value={c.code}>{c.label}</option>)}</select></label></>}
-  <label>Valor estimado (R$)<input name="price" inputmode="decimal" value={current?.cents!=null?(current.cents/100).toFixed(2).replace('.',','):''} required/></label>
-  <label>Prazo médio (dias corridos)<input type="number" name="days" min="0" max="365" value={current?.days} required/></label>
-  <label>Duração (minutos)<input type="number" name="minutes" min="1" max="1440" value={current?.minutes} required/></label>
-  <button class="button-primary">Salvar serviço</button>{current&&<a href="/painel/servicos">Cancelar edição</a>}
+  {!current&&<>
+   <nav aria-label="Modelos de serviço"><span>Troca de analógico TMR K-Silver</span>
+    <a href="?tmr=unit">1 analógico</a><a href="?tmr=pair">Par de analógicos</a>
+   </nav>
+   <label class="wide">Nome do serviço<input name="label" minlength="2" maxlength="120" value={label} required placeholder="Ex. Limpeza preventiva"/></label>
+   <label>Equipamento<select name="category"><option value="">Qualquer categoria</option>{data.categories?.map(c=><option value={c.code} selected={category===c.code}>{c.label}</option>)}</select></label>
+   <label>Opção<select name="variant">
+    <option value="standard">Serviço padrão</option>
+    <option value="unit" selected={variant==='unit'}>1 unidade</option>
+    <option value="pair" selected={variant==='pair'}>Par</option>
+   </select></label>
+  </>}
+  <label>Valor total (R$)<input name="price" inputmode="decimal" placeholder="0,00" value={price} required/></label>
+  <label>Prazo (dias corridos)<input type="number" name="days" min="0" max="365" value={days} required/></label>
+  <label>Duração (minutos)<input type="number" name="minutes" min="1" max="1440" value={minutes} required/></label>
+  <button class="button-primary">Salvar serviço</button>
+  <p>Cadastre cada opção com seu próprio valor e prazo. A estimativa não altera orçamentos nem preços aprovados.</p>
+  {(current||preset)&&<a href="/painel/servicos">Cancelar</a>}
  </form>
  <h2>Catálogo ativo</h2>
  <div class="business-table"><table><thead><tr><th>Serviço</th><th>Categoria</th><th>Valor</th><th>Prazo</th><th>Duração</th><th>Ação</th></tr></thead>
@@ -47,6 +80,18 @@ if(Astro.request.method==='POST'){
 </StaffLayout>
 <style>
  h1{font-size:2rem} h2{font-size:1.25rem}
- form.staff-card{max-width:none;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));align-items:end}
+ header,nav{display:flex;gap:.75rem;align-items:center;flex-wrap:wrap}
+ header{justify-content:space-between}
+ header h1{margin:0}
+ form.staff-card{max-width:none;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;padding:1.25rem;font-size:.94rem}
+ form label{min-width:0}
+ .wide{grid-column:span 2}
+ nav,form p{grid-column:1/-1}
+ nav a{padding:.55rem .9rem;border-radius:.55rem;color:var(--color-accent);border:1px solid var(--color-border);text-decoration:none}
+ nav a:hover{border-color:currentColor}
+ form p{font-size:.87rem}
+ form button{width:100%}
+ @media(max-width:65rem){form.staff-card{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ @media(max-width:38rem){form.staff-card{grid-template-columns:minmax(0,1fr)}.wide{grid-column:auto}}
  h2{grid-column:1/-1}td,th{min-width:7rem}
 </style>

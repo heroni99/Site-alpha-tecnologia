@@ -5,16 +5,14 @@ const staff = Astro.locals.staff!;
 const client = Astro.locals.staffClient!;
 const [
   { data: business },
-  { data: crmAllowed },
   { data: overview, error: overviewError },
   { error: customersError },
 ] = await Promise.all([
   client.rpc('alpha_business_capabilities'),
-  client.rpc('alpha_can_use_crm'),
   client.rpc('alpha_order_overview'),
   client.rpc('alpha_find_customers', { search_text: '' }),
 ]);
-Astro.locals.navigation = { access: business, crm: crmAllowed, customers: !customersError, orders: Boolean(overview) };
+Astro.locals.navigation = { access: business, customers: !customersError, orders: Boolean(overview) };
 const statuses = (overview?.statuses ?? []).filter(status => status.total > 0);
 const maxStatus = Math.max(1, ...statuses.map(status => status.total));
 const overdue = overview && overview.open ? Math.round(overview.late * 100 / overview.open) : 0;

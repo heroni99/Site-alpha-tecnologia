@@ -3,19 +3,16 @@ import { settings } from '../lib/staff-settings';
 const staff = Astro.locals.staff!;
 const client = Astro.locals.staffClient!;
 async function loadMenu() {
- const [business,contacts]=await Promise.all([
-  client.rpc('alpha_business_capabilities'), client.rpc('alpha_can_use_crm')
-]);
- return {access:business.data, crm:contacts.data, customers:true, orders:true};
+ const business=await client.rpc('alpha_business_capabilities');
+ return {access:business.data, customers:true, orders:true};
 }
-const {access,crm,customers,orders}=Astro.locals.navigation ?? await loadMenu();
+const {access,customers,orders}=Astro.locals.navigation ?? await loadMenu();
 const finance = '/painel/financeiro';
 const groups = [
   {name:'Oficina', columns:[
-    {label:'Atendimento', links:[...(customers?[['Clientes e equipamentos','/painel/clientes'],['Nova OS','/painel/clientes?acao=nova-os']]:[]),...(crm?[['Atendimentos e CRM','/painel/crm']]:[])]},
+    {label:'Atendimento', links:[...(customers?[['Clientes e equipamentos','/painel/clientes'],['Nova OS','/painel/clientes?acao=nova-os']]:[])]},
     {label:'Serviços',links:[...(orders?[['Agenda da equipe','/painel/agenda'],['Ordens de serviço','/painel/ordens'],['OS entregues','/painel/ordens?status=delivered']]:[]),...(access?.warranty?[['Garantias e retornos','/painel/garantias']]:[])]}
   ].filter(c=>c.links.length)},
-  ...(access?.stock?[{name:'Estoque',columns:[{label:'Materiais',links:[['Estoque e compras','/painel/estoque'],...(staff.owner?[['Fontes de fornecedores','/painel/fornecedores-fontes']]:[])]}]}]:[]),
   ...(access?.finance || access?.reports?[{name:'Financeiro',columns:[
     ...(access?.finance?[
       {label:'Dia a dia',links:[['Contas a pagar e receber',finance],['Pagamentos e estornos',finance+'?aba=pagamentos'],['Caixa',finance+'?aba=caixa']]},
@@ -28,6 +25,7 @@ const groups = [
 ---
 <nav class="modules" aria-label="Área interna">
   <a href="/painel" aria-current={Astro.url.pathname==='/painel'?'page':undefined}>Painel</a>
+  {staff.owner&&<a href="/painel/servicos" aria-current={Astro.url.pathname==='/painel/servicos'?'page':undefined}>Serviços</a>}
   {groups.map(group=><details name="module">
     <summary class:list={{current:group.columns.some(c=>c.links.some(([,url])=>url===Astro.url.pathname))}}>{group.name}</summary>
     <div class="flyout">
@@ -40,6 +38,7 @@ const groups = [
     <summary aria-label="Pesquisar no menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>Pesquisar</summary>
     <div class="flyout">
       <input aria-label="Buscar uma função" placeholder="Buscar uma função…" type="search" />
+      {staff.owner&&<a href="/painel/servicos">Serviços e prazos</a>}
       {groups.flatMap(g=>g.columns.flatMap(c=>c.links)).map(([label,url])=><a href={url}>{label}</a>)}
       <p hidden role="status">Nenhuma função encontrada.</p>
     </div>
