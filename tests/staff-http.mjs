@@ -50,6 +50,12 @@ globalThis.fetch = async (input, init) => {
     verified = true;
     return Response.json({ access_token: token, refresh_token: 'mock-refresh', token_type: 'bearer', expires_in: 3600, user });
   }
+  if(url.pathname==='/rest/v1/rpc/alpha_tracking_public_view'){
+    const {order_number}=await req.json();
+    return Response.json(order_number==='OS-TESTE'?{number:'OS-TESTE',equipment:'Notebook de teste',received_at:'2026-12-11T13:00Z',due_on:'2026-12-16',status:'Em manutenção',photos:[],documents:[],timeline:[
+      {status:'Equipamento recebido',date:'2026-12-11T13:00Z'},{status:'Em análise técnica',date:'2026-12-12T16:00Z'},{status:'Em manutenção',date:'2026-12-13T14:00Z'}
+    ]}:null);
+  }
   assert.equal(req.headers.get('authorization'), 'Bearer ' + token);
   switch (url.pathname) {
     case '/auth/v1/factors/' + pendingId:
@@ -93,6 +99,14 @@ globalThis.fetch = async (input, init) => {
         daily,approved:billed?9:0,declined:billed?3:0,conversion:billed?75:0,opened:14,completed:8,open_now:6,warranty_returns:1,unlinked_revenue:0,
         order_profit:[],services:[],profitable_services:[],stock_alerts:[],categories:[],expense_categories:[],
         demand:[{category:'Notebook',total:8},{category:'Console',total:4},{category:'Celular',total:2}],technicians:[{technician:'Equipe teste',completed:8}]});
+    }
+    case '/rest/v1/rpc/alpha_reception_fields':return Response.json([]);
+    case '/rest/v1/rpc/alpha_reception_options':return Response.json({categories:[{code:'notebook',label:'Notebook'}],devices:[]});
+    case '/rest/v1/rpc/alpha_agenda':{
+      const {action,payload}=await req.json();
+      const service={id:'service',label:'Limpeza preventiva',days:3,minutes:90,cents:14900,revision:1,category:'notebook'};
+      if(action==='options')return Response.json({manage:true,assign:true,people:[{id:'tech',name:'Técnico teste',role:'technician'},{id:'sales',name:'Vendedor teste',role:'seller'}],categories:[{code:'notebook',label:'Notebook'}],services:[service]});
+      return Response.json({rows:['13','14','14','15','16','16','18','19'].map((d,i)=>({...service,service_id:service.id,id:'sample-'+i,number:'OS-'+(100+i),customer:['Ana Teste','Bruno Exemplo','Carla Teste','Diego Exemplo'][i%4],equipment:'Notebook',technician:'Técnico teste',technician_id:'tech',time:i%2?'10:00':'14:00',status:i%3?'repair':'ready',status_label:i%3?'Em manutenção':'Pronto para retirada',due_on:'2026-12-'+d})).filter(r=>!payload.target||r.id===payload.target)});
     }
     case '/rest/v1/rpc/alpha_staff_directory':
       return Response.json({ staff: [], roles: [], permissions: [] });
@@ -155,6 +169,20 @@ for(const [aba,pattern] of Object.entries({contas:/Receber · Teste/,lancamentos
   if(aba!=='configuracoes')assert.doesNotMatch(html,/Cadastrar categoria financeira/);
 }
 const view=async path=>(await request('/painel/'+path,{headers:{cookie}})).text();
+const trackingLogin=await post('/acompanhar',{action:'enter',number:'OS-TESTE',code:'00000000'});
+assert.equal(trackingLogin.status,303);
+const trackingSession=trackingLogin.headers.getSetCookie().map(v=>v.split(';')[0]).join('; ');
+const tracked=await (await request('/acompanhar',{headers:{cookie:trackingSession}})).text();
+assert.match(tracked,/Em manutenção/);
+assert.match(tracked,/16\/12\/2026/);
+assert.doesNotMatch(tracked,/Técnico teste|Vendedor teste/);
+assert.doesNotMatch(await (await request('/acompanhar')).text(),/Notebook de teste/);
+const calendar=await view('agenda?data=2026-12-13');
+assert.match(calendar,/Ana Teste/);
+assert.match(calendar,/149,00/);
+assert.match(calendar,/12h00/);
+assert.match(await view('servicos'),/Limpeza preventiva/);
+assert.match(await view('ordens/nova?cliente='+user.id),/Serviço e entrega/);
 const directory=await view('clientes?acao=nova-os&q=Ana');
 assert.match(directory,/Ana Teste/);
 assert.match(directory,/\(18\) 00000-0000/);

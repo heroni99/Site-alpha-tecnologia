@@ -1,0 +1,57 @@
+---
+interface Props { order:{number:string;equipment:string;received_at:string;status:string;due_on:string|null;timeline:{date:string;status:string}[]} }
+const {order}=Astro.props;
+const format=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
+const history=order.timeline.filter((event,i,a)=>i===0||event.status!==a[i-1].status);
+const last=history.at(-1);
+const terminal=['Entregue','Cancelado','Sem reparo','Orçamento recusado'].includes(order.status);
+const ready=order.status==='Pronto para retirada';
+const previous=history.length>2?history.at(-2):null;
+const steps=[
+ {label:'Recebimento',date:order.received_at},
+ ...(previous&&previous.status!==order.status?[{label:previous.status,date:previous.date}]:[]),
+ {label:order.status,date:last?.status===order.status?last.date:null}
+];
+---
+<section class="progress-card">
+ <div class="identity"><span>OS {order.number}</span><h2>{order.equipment}</h2></div>
+ <div class="current"><span>Situação atual</span><strong class:list={{done:ready||order.status==='Entregue',stopped:terminal&&order.status!=='Entregue'}}>{order.status}</strong></div>
+ <ol class="rail">
+  {steps.map((step,i)=><li aria-current={i===steps.length-1?'step':undefined}>
+   <span aria-hidden="true">{i===steps.length-1?'●':'✓'}</span>
+   <b>{step.label}</b>
+   {step.date&&<time datetime={step.date}>{format.format(new Date(step.date))}</time>}
+  </li>)}
+ </ol>
+ {order.due_on&&!terminal&&!ready&&<div class="deadline">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 2v6M17 2v6M3 11h18"/></svg>
+  Previsão de entrega <b>{order.due_on.split('-').reverse().join('/')}</b>
+ </div>}
+ {history.length>0&&<details><summary>Histórico completo ({order.timeline.length})</summary>
+  <ol>{order.timeline.map(e=><li><time datetime={e.date}>{format.format(new Date(e.date))}</time> {e.status}</li>)}</ol>
+ </details>}
+</section>
+<style>
+ .progress-card{margin:1.5rem 0;padding:clamp(1rem,4vw,2rem);background:var(--color-surface);border:1px solid var(--color-border);border-radius:1rem}
+ .identity span{font-size:.85rem;color:var(--color-accent);font-weight:700}
+ h2{font-size:clamp(1.4rem,3vw,2rem);margin:.3rem 0 1rem}
+ .current,.deadline{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center;border-top:1px solid var(--color-border);padding:1rem 0;font-size:.96rem}
+ strong{border-radius:2rem;background:var(--color-accent);padding:.35rem .9rem;color:#090909}
+ strong.done{background:#63dba3}strong.stopped{background:#ffb3aa}
+ .rail{margin:1rem 0 2rem;padding:0;display:flex;list-style:none}
+ .rail li{flex:1;position:relative;text-align:center;display:flex;align-items:center;flex-direction:column;gap:.4rem;padding-inline:.25rem;font-size:.93rem}
+ .rail li:not(:last-child)::before{content:'';position:absolute;top:15px;left:50%;width:100%;height:2px;background:var(--color-accent)}
+ .rail span{position:relative;width:32px;height:32px;display:grid;place-items:center;background:var(--color-accent);color:black;border-radius:50%;font-weight:800}
+ .rail [aria-current] span{box-shadow:0 0 0 6px #fb74012b}
+ time{font-size:.83rem;color:var(--color-text-secondary)}
+ .deadline svg,.rail [aria-current] b{color:var(--color-accent)}
+ details{border-top:1px solid var(--color-border)}
+ summary{padding-top:1rem;cursor:pointer;font-size:.95rem;font-weight:650}
+ details li{padding:.4rem;font-size:.9rem}
+ @media(max-width:36rem){
+  .rail{flex-direction:column;margin-bottom:1rem}
+  .rail li{text-align:left;display:grid;grid-template-columns:32px 1fr;gap:.2rem 1rem;padding:0 0 1rem}
+  .rail span{grid-row:1/3;align-self:start}
+  .rail li:not(:last-child)::before{left:15px;top:16px;width:2px;height:100%}
+ }
+</style>
