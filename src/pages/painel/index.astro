@@ -15,16 +15,6 @@ const [
   client.rpc('alpha_find_customers', { search_text: '' }),
 ]);
 Astro.locals.navigation = { access: business, crm: crmAllowed, customers: !customersError, orders: Boolean(overview) };
-const shortcuts = [
-  { label: 'Ordens de serviço', detail: 'Consulte a fila e atualize o andamento.', href: '/painel/ordens', visible: Boolean(overview) },
-  { label: 'Clientes e recebimento', detail: 'Cadastre clientes e abra uma OS.', href: '/painel/clientes', visible: !customersError },
-  { label: 'Atendimentos', detail: 'Acompanhe contatos, orçamentos e retornos.', href: '/painel/crm', visible: crmAllowed },
-  { label: 'Estoque e compras', detail: 'Consulte peças, fornecedores e pedidos.', href: '/painel/estoque', visible: business?.stock },
-  { label: 'Financeiro e caixa', detail: 'Acompanhe cobranças e pagamentos.', href: '/painel/financeiro', visible: business?.finance },
-  { label: 'Garantias e retornos', detail: 'Consulte garantias e registre retornos.', href: '/painel/garantias', visible: business?.warranty },
-  { label: 'Indicadores administrativos', detail: 'Consulte os resultados do negócio.', href: '/painel/indicadores', visible: business?.reports },
-].filter(item => item.visible);
-import { settings } from '../../lib/staff-settings';
 const statuses = (overview?.statuses ?? []).filter(status => status.total > 0);
 const maxStatus = Math.max(1, ...statuses.map(status => status.total));
 const overdue = overview && overview.open ? Math.round(overview.late * 100 / overview.open) : 0;
@@ -35,7 +25,7 @@ const format = new Intl.NumberFormat('pt-BR');
     <header class="dashboard-intro">
       <p class="text-eyebrow">OPERAÇÃO DA ALPHA</p>
       <h1>Olá, {staff.display_name}.</h1>
-      <p>Veja o andamento da oficina e abra os módulos do seu dia a dia.</p>
+      <p>Acompanhe as ordens e os prazos da oficina.</p>
       {!customersError && <a class="button-primary dashboard-create" href="/painel/clientes?acao=nova-os">Nova ordem de serviço</a>}
     </header>
     {overviewError && overviewError.code !== '42501' && <p role="status">O resumo das ordens está temporariamente indisponível.</p>}
@@ -71,18 +61,6 @@ const format = new Intl.NumberFormat('pt-BR');
         </div>
       </section>
     )}
-    {shortcuts.length > 0 && <section class="dashboard-section" aria-labelledby="shortcuts-title">
-      <h2 id="shortcuts-title">Acesso rápido</h2>
-      <ul class="shortcut-grid">
-        {shortcuts.map(item => <li><a class="dashboard-card shortcut" href={item.href}><span><strong>{item.label}</strong><small>{item.detail}</small></span><span aria-hidden="true">→</span></a></li>)}
-      </ul>
-    </section>}
-    {staff.owner && <section class="dashboard-section" aria-labelledby="admin-title">
-      <h2 id="admin-title">Administração</h2>
-      <div class="settings-grid">
-        {settings.map(group => <details class="dashboard-card"><summary>{group.label}</summary><ul>{group.links.map(([label,href]) => <li><a href={href}>{label}</a></li>)}</ul></details>)}
-      </div>
-    </section>}
   </div>
 </StaffLayout>
 <style>
@@ -92,16 +70,16 @@ const format = new Intl.NumberFormat('pt-BR');
   .dashboard-intro h1 { font-size: clamp(2rem, 4vw, 3.3rem); margin-bottom: .4rem; }
   .dashboard-create { margin-top: 1rem; }
   .dashboard-section > h2 { margin-bottom: 1rem; font-size: 1.3rem; }
-  .summary-grid,.chart-grid,.shortcut-grid,.settings-grid { display:grid; gap:.8rem; }
-  .summary-grid,.shortcut-grid,.settings-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%, 14rem),1fr)); }
+  .summary-grid,.chart-grid { display:grid; gap:.8rem; }
+  .summary-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%, 14rem),1fr)); }
   .summary-grid { margin-bottom:.8rem; }
   .summary-grid > div,.dashboard-card { padding: clamp(1rem, 3vw, 1.35rem); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: .65rem; min-width:0; }
   .summary-grid > div { border-top: 2px solid var(--color-accent); }
-  .summary-grid dt,.shortcut small { color:var(--color-text-secondary); }
+  .summary-grid dt { color:var(--color-text-secondary); }
   .summary-grid dd,.deadline-number { font-size:2.2rem; font-weight:750; font-variant-numeric:tabular-nums; }
   .chart-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
   .dashboard-card h3 { font-size:1rem; margin-bottom:.8rem; }
-  .chart-list,.shortcut-grid,.settings-grid ul { list-style:none; padding:0; margin:0; }
+  .chart-list { list-style:none; padding:0; margin:0; }
   .chart-list { display:grid; gap:.8rem; }
   .chart-list li { display:grid; grid-template-columns: 1fr auto; align-items:center; gap:.15rem .7rem; }
   meter { display:block; width:100%; height:.85rem; accent-color:var(--color-accent); }
@@ -110,13 +88,5 @@ const format = new Intl.NumberFormat('pt-BR');
   meter::-moz-meter-bar { background:var(--color-accent); }
   .chart-list meter { grid-column:1 / -1; }
   .deadline p { margin-top:.5rem; }
-  .shortcut { display:flex; align-items:center; justify-content:space-between; gap:.65rem; height:100%; text-decoration:none; color:var(--color-text-primary); }
-  .shortcut:hover { border-color:var(--color-accent); }
-  .shortcut small { display:block; margin-top:.25rem; }
-  .shortcut > span:last-child { color:var(--color-accent); }
-  .settings-grid { align-items:start; }
-  .settings-grid summary { cursor:pointer; font-weight:700; }
-  .settings-grid ul { margin-top:.55rem; }
-  .settings-grid a { display:block; padding:.4rem 0; }
   @media (max-width: 42rem) { .chart-grid { grid-template-columns:1fr; } }
 </style>

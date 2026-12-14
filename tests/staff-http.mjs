@@ -158,6 +158,9 @@ const panelHtml = await panel.text();
 assert.match(panelHtml, /Pessoa de teste/);
 assert.match(panelHtml, /Em manutenção/);
 assert.match(panelHtml, /33%/);
+assert.doesNotMatch(panelHtml, /Acesso rápido|shortcuts-title|admin-title|settings-grid/);
+assert.match(panelHtml, /href="\/painel\/funcionarios"/);
+assert.match(panelHtml, /Nova ordem de serviço/);
 assert.equal((await request('/painel/funcionarios', { headers: { cookie } })).status, 200);
 assert.match(panelHtml,/Buscar uma função/);
 for(const [aba,pattern] of Object.entries({contas:/Receber · Teste/,lancamentos:/Faturar orçamento/,caixa:/Abrir meu caixa/,pagamentos:/Nenhum pagamento/,configuracoes:/Editar entidade · Loja de teste/})){
