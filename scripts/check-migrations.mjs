@@ -8,6 +8,6 @@ assert.deepEqual(files,manifest.map(m=>m.file),'Migration added/removed without 
 for(const m of manifest){
  const sql=(await readFile(new URL(m.file,directory),'utf8')).replace(/^\uFEFF/,'').replaceAll('\r\n','\n');
  assert.equal(createHash('sha256').update(sql).digest('hex'),m.sha256,'Migration changed: '+m.file);
- if(m.remote_version!==null)assert.match(m.remote_version,/^\d{14}$/);
+ assert.match(m.remote_version??m.production_version,/^\d{14}$/);
 }
-console.log('PASS: '+files.length+' migrations íntegras · '+manifest.filter(m=>m.remote_version===null).length+' sem registro remoto');
+console.log('PASS: '+files.length+' migrations íntegras · '+manifest.filter(m=>m.remote_version===null).length+' sem registro na homologação');

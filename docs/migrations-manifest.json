@@ -285,6 +285,7 @@
     "file": "20261214020000_alpha_agenda.sql",
     "remote_version": null,
     "remote_name": "alpha_agenda",
-    "sha256": "10cf3503e955e188635917f90d4d48c2ef5044ea69889b81c1c4de12d8306ee9"
+    "sha256": "10cf3503e955e188635917f90d4d48c2ef5044ea69889b81c1c4de12d8306ee9",
+    "production_version": "20261214020230"
   }
 ]

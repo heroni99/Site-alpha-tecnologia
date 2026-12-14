@@ -10,4 +10,8 @@
 
 ## Implantação
 
-A migration 20261214020000_alpha_agenda.sql está pendente nos ambientes remotos. Antes de implantar, conferir histórico e backup, testar em homologação e aplicar somente a nova migration. Registrar a versão remota confirmada no manifesto. Publicar depois o código. Para reverter a interface, restaurar o deploy anterior sem remover dados da agenda. Testes locais com registros fictícios em supabase/tests/agenda.sql e tests/staff-http.mjs.
+A migration 20261214020000_alpha_agenda.sql foi aplicada uma vez em produção (versão 20261214020230). Homologação remota inativa. O ensaio local usou Supabase isolado e rollback. Quando a homologação voltar, conferir seu histórico antes de aplicar a atualização pendente e registrar a versão em remote_version.
+
+A exportação local antes-agenda-20261213-230204.json em AlphaBackups contém as funções e permissões anteriores. Para recuperação, comparar com roles e role_permissions e repor somente vínculos ausentes em transação após revisão. Para reverter a interface, restaurar o deploy Netlify de dcbb834. Preservar as tabelas de agenda e os vínculos existentes. As duas tabelas novas possuem RLS e a função pública da agenda não aceita execução anônima.
+
+Após a migration, os totais de clientes (8), OS (8), serviços (17) e event triggers (7) permaneceram iguais. Os vínculos anteriores foram comparados com a exportação. Testes locais em supabase/tests/agenda.sql e tests/staff-http.mjs.
