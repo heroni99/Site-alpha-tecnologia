@@ -1,0 +1,125 @@
+---
+export const prerender=false;
+import StaffLayout from '../../layouts/StaffLayout.astro';
+import ScheduleFields from '../../components/ScheduleFields.astro';
+import {appointmentFields,localDay,shift,duration} from '../../lib/agenda';
+import {brl} from '../../lib/server/business';
+const query=Astro.url.searchParams;
+const today=localDay();
+const anchor=query.get('data')||today;
+if(!/^(19|20|21)\d\d-\d\d-\d\d$/.test(anchor)||!Number.isFinite(Date.parse(anchor))||shift(anchor,0)!==anchor)return new Response('Data inválida.',{status:400});
+const single=query.get('modo')==='dia';
+const start=single?anchor:shift(anchor,-new Date(anchor).getUTCDay());
+const days=Array.from({length:single?1:7},(_,i)=>shift(start,i));
+const target=query.get('os');
+const client=Astro.locals.staffClient!;
+const [{data,error},{data:options}]=await Promise.all([
+ client.rpc('alpha_agenda',{action:'list',payload:{start,target}}),
+ client.rpc('alpha_agenda',{action:'options',payload:{}})
+]);
+if(!data?.rows)return new Response(error?.code==='42501'?'Sem acesso à agenda.':'Agenda indisponível.',{status:error?.code==='42501'?403:503});
+const item=target?data.rows[0]:null;
+if(target&&!item)return new Response('Ordem indisponível.',{status:404});
+let message='';
+if(item&&options?.assign&&Astro.request.method==='POST'){
+ const form=await Astro.request.formData();
+ const result=await client.rpc('alpha_agenda',{action:'edit',payload:{target,revision:form.get('revision'),...appointmentFields(form)}});
+ if(!result.error)return Astro.redirect('/painel/agenda?os='+item.id+'&salvo=1',303);
+ Astro.response.status=result.error.code==='PT409'?409:400;
+ message='Confira a categoria, o prazo e os responsáveis. Se a OS mudou, atualize antes de tentar novamente.';
+}
+const tech=query.get('tecnico')||'';
+const rows=data.rows.filter(r=>!tech||(r.technician_id??'nenhum')===tech);
+const technicians=new Map(data.rows.filter(r=>r.technician_id).map(r=>[r.technician_id!,r.technician]));
+const href=(date:string,day=single)=>'?'+new URLSearchParams({data:date,modo:day?'dia':'semana',tecnico:tech});
+const groups=days.map(date=>({date,entries:rows.filter(r=>r.due_on===date)}));
+const formatter=new Intl.DateTimeFormat('pt-BR',{weekday:'short',day:'2-digit',month:'short',timeZone:'UTC'});
+const short=(day:string)=>day.split('-').reverse().join('/');
+const extras=[{name:'Vencidas antes deste período',entries:rows.filter(r=>r.due_on&&r.due_on<start&&r.due_on<today)},{name:'Sem prazo definido',entries:rows.filter(r=>!r.due_on)}];
+---
+<StaffLayout title="Agenda da equipe">
+ <div class="agenda">
+ <header><h1>Agenda da equipe</h1>
+ {options?.manage&&<><a href="/painel/servicos">Serviços e prazos</a><a href="/painel/funcionarios">Vendedores e técnicos</a></>}
+ {options&&<a class="button-primary" href="/painel/clientes?acao=nova-os">+ Nova OS</a>}</header>
+ {item?<>
+  <a href={href(item.due_on??today)}>← Ver semana da entrega</a>
+  <section class="staff-card">
+   <h2>{item.customer}</h2><a href={'/painel/ordens/'+item.id}>{item.number} · {item.equipment}</a>
+   <p>{item.status_label} · {item.due_on?short(item.due_on):'Sem data'} {item.time}</p>
+   <p>{item.label??'Serviço a definir'} {item.cents!=null&&' · '+brl(item.cents)+' · '+item.days+' dias · '+duration(item.minutes!)}</p>
+   <p>Técnico · {item.technician??'Não atribuído'}<br/>Vendedor · {item.seller??'Não atribuído'}</p>
+   {query.has('salvo')&&<p role="status">Agenda atualizada.</p>}
+   {message&&<p role="alert">{message}</p>}
+   {options?.assign&&!['delivered','declined','cancelled','unrepairable'].includes(item.status)&&<form method="post">
+    <input name="revision" type="hidden" value={item.revision}/>
+    <ScheduleFields options={options} item={item}/>
+    <button class="button-primary">Salvar agendamento</button>
+   </form>}
+  </section>
+ </>:<>
+ <nav aria-label="Período">
+  <a href={href(today)}>Hoje</a>
+  <a href={href(anchor,true)} aria-current={single?'page':undefined}>Dia</a>
+  <a href={href(anchor,false)} aria-current={!single?'page':undefined}>Semana</a>
+  <a aria-label="Anterior" href={href(shift(anchor,-days.length))}>❮</a>
+  <b>{short(start)}{!single&&' – '+short(days[6])}</b>
+  <a aria-label="Próximo" href={href(shift(anchor,days.length))}>❯</a>
+  <form method="get"><input type="hidden" name="modo" value={single?'dia':'semana'}/>
+   <input type="date" aria-label="Data" name="data" value={anchor}/>
+   <select aria-label="Técnico" name="tecnico"><option value="">Toda a equipe</option><option value="nenhum" selected={tech==='nenhum'}>Sem técnico</option>
+    {tech&&tech!=='nenhum'&&!technicians.has(tech)&&<option selected value={tech}>Técnico filtrado</option>}
+    {[...technicians].map(([id,name])=><option value={id} selected={tech===id}>{name}</option>)}
+   </select><button>Filtrar</button>
+  </form>
+ </nav>
+ <p>Entregas previstas · {groups.reduce((n,g)=>n+g.entries.length,0)} OS · {duration(groups.flatMap(g=>g.entries).reduce((n,r)=>n+(r.minutes??0),0))} de bancada estimadas</p>
+ <div class:list={['week',{single}]}>
+ {groups.map(({date,entries})=><section class:list={{today:date===today}}>
+  <a class="date" href={href(date,true)}>{formatter.format(new Date(date))}<small>{entries.length} OS · {duration(entries.reduce((n,r)=>n+(r.minutes??0),0))}</small></a>
+  {!entries.length&&<small>Sem entregas</small>}
+  {entries.map(r=><a href={'?os='+r.id} class:list={['ticket',{late:date<today,ready:r.status==='ready',urgent:date===today}]}>
+   <b>{r.time??'Sem hora'} · {r.number}</b>
+   <strong>{r.customer}</strong>
+   <span>{r.label??'Serviço a definir'}</span><span>{r.equipment}</span>
+   <b>{date<today?'Prazo vencido · ':''}{r.status_label}</b>
+   <span>Téc. {r.technician??'A definir'}</span>
+   {r.seller&&<span>Venda · {r.seller}</span>}
+   {r.minutes&&<footer>{brl(r.cents)} · {duration(r.minutes)}</footer>}
+  </a>)}
+ </section>)}
+ </div>
+ {extras.map(g=>g.entries.length>0&&<details><summary>{g.name} ({g.entries.length})</summary>
+ {g.entries.map(r=><a class="extra" href={'?os='+r.id}>{r.due_on&&short(r.due_on)+' · '}{r.number} · {r.customer} · {r.label??r.equipment} · {r.technician??'Sem técnico'}</a>)}</details>)}
+ </>}
+ </div>
+</StaffLayout>
+<style>
+ :global(.staff-main:has(.agenda)){width:96%;max-width:96rem}
+ .agenda{font-size:.93rem}
+ header,nav,nav form{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+ h1{font-size:1.9rem;margin:0 auto 0 0}h2{font-size:1.35rem}
+ header,nav,.week{margin-bottom:1rem}
+ nav,details{background:var(--color-surface);padding:.75rem;border:1px solid var(--color-border);border-radius:.8rem}
+ nav form{margin-left:auto;min-width:0}
+ nav :is(a,button,input,select){color:inherit;min-height:44px;padding:.5rem .7rem;border:1px solid var(--color-border);background:var(--color-background);border-radius:.5rem;text-decoration:none;cursor:pointer;max-width:100%}
+ nav a:hover,nav [aria-current],nav button{color:var(--color-accent);border-color:currentColor}
+ .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:.8rem;gap:.4rem}
+ .week.single{grid-template-columns:1fr;max-width:38rem}
+ .week section{background:var(--color-surface);border:1px solid var(--color-border);padding:.4rem;border-radius:.65rem;min-height:17rem}
+ .week .today{border-color:var(--color-accent)}
+ .date,small{text-align:center;display:block}
+ .date{padding:.55rem .1rem;font-weight:700;text-decoration:none;text-transform:capitalize}
+ .today .date{color:var(--color-accent)}
+ small{font-weight:400;color:var(--color-text-secondary);font-size:.8rem}
+ .ticket{display:grid;gap:.25rem;--tone:#60bff0;color:inherit;background:color-mix(in srgb,var(--tone) 12%,var(--color-surface));border-left:4px solid var(--tone);border-radius:.5rem;font-size:.81rem;line-height:1.4;padding:.65rem;margin:.45rem 0;text-decoration:none}
+ .ticket.urgent{--tone:var(--color-accent)}.ticket.ready{--tone:var(--color-success)}.ticket.late{--tone:var(--color-error)}
+ .ticket:hover{outline:1px solid var(--tone)}
+ .ticket strong{font-size:.97rem}
+ .ticket footer{border-top:1px solid var(--tone);margin-top:.3rem;padding-top:.4rem;font-weight:700}
+ summary,.extra{cursor:pointer;padding:.7rem;display:block}
+ summary{display:list-item;font-weight:700}
+ details,form button{margin-top:.6rem}nav button{margin:0}
+ @media(max-width:70rem){.week{grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))}.week section{min-height:0}}
+ @media(max-width:36rem){.week{grid-template-columns:1fr}.date{display:flex;justify-content:space-between;align-items:center}.ticket{font-size:.95rem}nav form{margin:0}.agenda{padding:.3rem}}
+</style>

@@ -3,6 +3,8 @@ export const prerender = false;
 import { randomUUID } from 'node:crypto';
 import StaffLayout from '../../../layouts/StaffLayout.astro';
 const client = Astro.locals.staffClient!;
+import ScheduleFields from '../../../components/ScheduleFields.astro';
+import {appointmentFields} from '../../../lib/agenda';
 const customer = Astro.url.searchParams.get('cliente');
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 if (!customer || !uuid.test(customer)) return Astro.redirect('/painel/clientes?acao=nova-os', 303);
@@ -10,6 +12,7 @@ const { data: options, error } = await client.rpc('alpha_reception_options', { c
 if (!options) return new Response('Recebimento indisponível.', { status: error?.code === '42501' ? 403 : 503 });
 
 const {data: definitions} = await client.rpc('alpha_reception_fields');
+const {data:schedule}=await client.rpc('alpha_agenda',{action:'options',payload:{}});
 let message = '';
 const opened = Astro.url.searchParams.get('aberta') ?? '';
 const isPost = Astro.request.method === 'POST';
@@ -47,21 +50,26 @@ if (isPost) {
         if (field.active && value) customValues[field.id] = value;
       }
     }
-    const result = await client.rpc('alpha_receive_order_configured', {
+    const reception = {
       custom_values: customValues,
       request_id: requestId, customer, existing_device: device || null, device_category: category,
       device_brand: brand, device_model: model, device_serial: serial, issue, accessories,
       condition_notes: condition, priority, due_on: deadline || null,
-    });
-    if (result.data) {
+    };
+    const extra=form?appointmentFields(form):null;
+    const result=extra&&(extra.service||extra.seller||extra.technician||extra.time)
+      ? await client.rpc('alpha_agenda',{action:'receive',payload:{...reception,...extra}})
+      : await client.rpc('alpha_receive_order_configured',reception);
+    const created=typeof result.data==='string'?result.data:result.data?.id;
+    if (created) {
       const target = fields('next') === 'another'
-        ? '/painel/ordens/nova?cliente=' + customer + '&aberta=' + result.data
-        : '/painel/ordens/' + result.data;
+        ? '/painel/ordens/nova?cliente=' + customer + '&aberta=' + created
+        : '/painel/ordens/' + created;
       return Astro.redirect(target, 303);
     }
     const code = result.error?.code ?? '';
     Astro.response.status = code === '42501' ? 403 : code.startsWith('22') || code.startsWith('23') ? 400 : 503;
-    message = 'Não foi possível abrir a ordem. Confira o cadastro e tente novamente.';
+    message = code==='PT409'?'A estimativa mudou. Atualize e confira o valor antes de abrir a OS.':'Confira o cadastro, a categoria do serviço e o prazo de entrega.';
   }
 }
 ---
@@ -99,7 +107,7 @@ if (isPost) {
     <label>Estado físico e avarias <textarea name="condition" maxlength="2000">{fields('condition')}</textarea></label>
     <p>Use os campos de recebimento apenas para dados técnicos. Credenciais do aparelho devem ficar fora da OS.</p>
     <label>Prioridade <select name="priority"><option value="normal">Normal</option><option value="high" selected={fields('priority') === 'high'}>Alta</option></select></label>
-    <label>Prazo <input name="due_on" type="date" value={fields('due_on')} /></label>
+    {schedule?<ScheduleFields options={schedule} form={form}/>:<label>Prazo <input name="due_on" type="date" value={fields('due_on')} /></label>}
     <div class="staff-actions">
       <button class="button-primary" name="next" value="open">Abrir ordem</button>
       <button class="button-secondary" name="next" value="another">Abrir e receber outro equipamento</button>

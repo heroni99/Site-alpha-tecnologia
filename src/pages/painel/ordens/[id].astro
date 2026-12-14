@@ -51,6 +51,7 @@ const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', d
   <nav class="order-tools" aria-label="Ferramentas da ordem">
     <section>
       <h2>Equipamento</h2>
+      <a href={'/painel/agenda?os='+id}>Serviço e prazo de entrega</a>
       <a href={'/painel/ordens/checklist?os=' + id}>Checklist</a>
       <a href={'/painel/ordens/fotos?os=' + id}>Fotos privadas</a>
       {diagnostic && <a href={'/painel/ordens/diagnostico?os=' + id}>Diagnóstico técnico</a>}

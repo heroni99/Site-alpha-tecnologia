@@ -1,0 +1,58 @@
+---
+import type {AgendaResult,Appointment} from '../lib/agenda';
+import {localDay,duration} from '../lib/agenda';
+import {brl} from '../lib/server/business';
+interface Props { options:AgendaResult; item?:Appointment; form?:FormData|null }
+const {options,item,form}=Astro.props;
+const services=options.services?.filter(s=>s.days!==null&&s.id!==item?.service_id)??[];
+const today=localDay();
+const selected=(key:string,value?:string|null)=>String(form?.get(key)??value??'');
+const text=(cents:number|null,days:number|null,minutes:number|null)=>brl(cents)+' · '+days+' dia(s) corridos · '+duration(minutes??0)+' de bancada';
+---
+<fieldset data-schedule data-today={today}>
+ <legend>Serviço e entrega</legend>
+ <label>Serviço principal
+  <select name="service">
+   <option value="">A definir</option>
+   {item?.service_id&&<option value={item.service_id+':0'} selected data-info={text(item.cents,item.days,item.minutes)}>{item.label} · valor da OS</option>}
+   {services.map(s=><option value={s.id+':'+s.revision} data-days={s.days} data-info={text(s.cents,s.days,s.minutes)} selected={selected('service')===s.id+':'+s.revision}>{s.label} · {text(s.cents,s.days,s.minutes)}</option>)}
+  </select>
+ </label>
+ <output aria-live="polite"></output>
+ <small>Estimativa interna. O orçamento continua sujeito à aprovação.</small>
+ {options.manage&&<a href="/painel/servicos" target="_blank" rel="noopener noreferrer">Gerenciar serviços</a>}
+ <div>
+  <label>Entrega prevista<input name="due_on" type="date" value={selected('due_on',item?.due_on)}/></label>
+  <label>Horário de entrega<input name="time" type="time" value={selected('time',item?.time)}/></label>
+  {['seller','technician'].filter(role=>role==='seller'||options.assign).map(role=>
+   <label>{role==='seller'?'Vendedor':'Técnico'}
+    <select name={role}><option value="">Não atribuído</option>
+     {options.people?.filter(p=>p.role===role).map(p=><option value={p.id} selected={selected(role,role==='seller'?item?.seller_id:item?.technician_id)===p.id}>{p.name}</option>)}
+    </select>
+   </label>)}
+ </div>
+</fieldset>
+<script>
+ import {shift} from '../lib/agenda';
+ for(const box of document.querySelectorAll<HTMLElement>('[data-schedule]')){
+  const service=box.querySelector('select')!;
+  const due=box.querySelector<HTMLInputElement>('[name=due_on]')!;
+  let manual=Boolean(due.value);
+  due.addEventListener('input',()=>manual=Boolean(due.value));
+  function update(){
+   const {info,days}=service.selectedOptions[0].dataset;
+   box.querySelector('output')!.textContent=info??'';
+   if(!manual)due.value=days?shift(box.dataset.today!,Number(days)):'';
+  }
+  service.addEventListener('change',update);
+  update();
+ }
+</script>
+<style>
+ fieldset{min-width:0}
+ legend,output{font-weight:700}
+ output,small,a{display:block;margin-block:.4rem}
+ output,a{color:var(--color-accent)}
+ div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.8rem}
+ fieldset div label{margin:0;min-width:0}
+</style>

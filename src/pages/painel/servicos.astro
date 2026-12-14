@@ -1,0 +1,52 @@
+---
+export const prerender=false;
+import StaffLayout from '../../layouts/StaffLayout.astro';
+import {decimalInput} from '../../lib/pricing-fields';
+import {duration} from '../../lib/agenda';
+import {brl} from '../../lib/server/business';
+if(!Astro.locals.staff?.owner)return new Response('Acesso restrito.',{status:403});
+const client=Astro.locals.staffClient!;
+const {data}=await client.rpc('alpha_agenda',{action:'options',payload:{}});
+if(!data?.manage)return new Response('Cadastro de serviços indisponível.',{status:503});
+const id=Astro.url.searchParams.get('id');
+const current=data.services?.find(s=>s.id===id);
+if(id&&!current)return new Response('Serviço indisponível.',{status:404});
+let error='';
+if(Astro.request.method==='POST'){
+ try{
+  const form=await Astro.request.formData();
+  const {error:failed}=await client.rpc('alpha_agenda',{action:'estimate',payload:{
+   service:id,revision:form.get('revision'),label:form.get('label'),category:form.get('category'),
+   cents:decimalInput(String(form.get('price')),2,100000000),days:form.get('days'),minutes:form.get('minutes')
+  }});
+  if(!failed)return Astro.redirect('/painel/servicos?salvo=1',303);
+  error=failed.code==='PT409'?'O serviço mudou. Atualize a página.':'Confira se o serviço já existe e revise os campos.';
+ }catch{error='Confira o valor em reais.'}
+ Astro.response.status=400;
+}
+---
+<StaffLayout title="Serviços e prazos">
+ <a href="/painel/agenda">← Agenda da equipe</a>
+ <h1>Serviços e prazos</h1>
+ <p>Valores internos para planejamento. O orçamento, as regras de preço e as ordens anteriores permanecem iguais.</p>
+ {error&&<p role="alert">{error}</p>}
+ {Astro.url.searchParams.has('salvo')&&<p role="status">Estimativa salva.</p>}
+ <form method="post" class="staff-card">
+  <h2>{current?.label??'Novo serviço'}</h2>
+  <input type="hidden" name="revision" value={current?.revision??0}/>
+  {!current&&<><label>Serviço<input name="label" minlength="2" maxlength="120" required/></label>
+  <label>Equipamento<select name="category"><option value="">Qualquer categoria</option>{data.categories?.map(c=><option value={c.code}>{c.label}</option>)}</select></label></>}
+  <label>Valor estimado (R$)<input name="price" inputmode="decimal" value={current?.cents!=null?(current.cents/100).toFixed(2).replace('.',','):''} required/></label>
+  <label>Prazo médio (dias corridos)<input type="number" name="days" min="0" max="365" value={current?.days} required/></label>
+  <label>Duração (minutos)<input type="number" name="minutes" min="1" max="1440" value={current?.minutes} required/></label>
+  <button class="button-primary">Salvar serviço</button>{current&&<a href="/painel/servicos">Cancelar edição</a>}
+ </form>
+ <h2>Catálogo ativo</h2>
+ <div class="business-table"><table><thead><tr><th>Serviço</th><th>Categoria</th><th>Valor</th><th>Prazo</th><th>Duração</th><th>Ação</th></tr></thead>
+ <tbody>{data.services?.map(s=><tr><td>{s.label}</td><td>{data.categories?.find(c=>c.code===s.category)?.label??'Geral'}</td><td>{s.cents===null?'—':brl(s.cents)}</td><td>{s.days===null?'—':s.days+' dias'}</td><td>{s.minutes?duration(s.minutes):'—'}</td><td><a href={'?id='+s.id}>{s.revision?'Editar':'Definir estimativa'}</a></td></tr>)}</tbody></table></div>
+</StaffLayout>
+<style>
+ h1{font-size:2rem} h2{font-size:1.25rem}
+ form.staff-card{max-width:none;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));align-items:end}
+ h2{grid-column:1/-1}td,th{min-width:7rem}
+</style>

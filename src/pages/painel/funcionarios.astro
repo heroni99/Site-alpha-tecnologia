@@ -73,7 +73,8 @@ if (directoryError || !directory) {
 }
 ---
 <StaffLayout title="Acessos da equipe">
-  <h1>Acessos da equipe</h1>
+  <h1>Equipe e acessos</h1>
+  <p>Convide o funcionário. Depois, marque Vendedor, Técnico ou as duas funções na ficha, ative o acesso e salve. Só funcionários ativos aparecem na agenda.</p>
   {error && <p class="staff-error" role="alert">{error}</p>}
   {!error && Astro.url.searchParams.get('salvo') === '1' && <p class="staff-success" role="status">Acesso atualizado.</p>}
   {!error && Astro.url.searchParams.get('salvo') === 'convite' && <p role="status">Convite solicitado. O cadastro começa inativo.</p>}
@@ -91,6 +92,7 @@ if (directoryError || !directory) {
   {directory?.staff.map((member) => (
     <form class="staff-card" action="/painel/funcionarios" method="post">
       <h2>{member.name}</h2>
+      <p>{member.active?'Ativo':'Inativo'} · {directory.roles.filter(r=>member.roles.includes(r.code)).map(r=>r.label).join(' / ')||'Sem função'}</p>
       <input type="hidden" name="member" value={member.id} />
       <input type="hidden" name="revision" value={member.revision} />
       <label><input type="checkbox" name="active" checked={member.active} /> Acesso ativo</label>

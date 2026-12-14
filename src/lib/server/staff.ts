@@ -93,6 +93,7 @@ export type StaffDatabase = {
       alpha_revoke_staff_sessions: { Args: { subject: string }; Returns: undefined };
       alpha_take_auth_attempt: { Args: { operation: string; fingerprint: string }; Returns: boolean };
       alpha_staff_history: { Args: Record<never, never>; Returns: StaffEvent[] };
+      alpha_agenda: { Args:{ action:string; payload:Record<string,unknown> }; Returns:import('../agenda').AgendaResult };
       alpha_order_board: {
         Args: { search_text: string; filter_status: string; filter_priority: string; only_overdue: boolean };
         Returns: {
