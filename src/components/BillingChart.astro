@@ -1,0 +1,51 @@
+---
+import {brl,type BusinessRow} from '../lib/server/business';
+interface Props { rows:BusinessRow[]; start:string; end:string }
+const {rows,start,end}=Astro.props;
+const days=1+(Date.parse(end)-Date.parse(start))/86400000;
+const size=days<=31?10:days<=730?7:4;
+const amounts=new Map<string,number>();
+// Include gaps so a day with no invoices stays at zero.
+for(let day=Date.parse(start);day<=Date.parse(end);day+=86400000){
+  amounts.set(new Date(day).toISOString().slice(0,size),0);
+}
+for(const row of rows){
+  const key=String(row.report_day).slice(0,size);
+  amounts.set(key,(amounts.get(key)??0)+Number(row.amount));
+}
+const points=[...amounts];
+const peak=Math.max(1,...amounts.values());
+const tick=(key:string)=>size===10?key.slice(5).split('-').reverse().join('/'):size===7?key.slice(5)+'/'+key.slice(2,4):key;
+const axis=new Intl.NumberFormat('pt-BR',{notation:'compact',maximumFractionDigits:2});
+---
+<div class="timeline">
+  <h2>Faturamento por {size===10?'dia':size===7?'mês':'ano'}</h2>
+  <p>Por data de emissão · valores em reais</p>
+  {rows.length?<div class="plot">
+    <div class="axis">{[1,.75,.5,.25,0].map(n=><span>{axis.format(n*peak/100)}</span>)}</div>
+    <div class="bars">
+      {points.map(([key,value],i)=><div class="bar" tabindex={value?0:undefined} role="img" aria-label={tick(key)+' · '+brl(value)}>
+        <svg width="100%" height="100%" aria-hidden="true">
+          <rect x="15%" width="70%" y={100-100*value/peak+'%'} height={100*value/peak+'%'} rx="3"/>
+        </svg>
+        <strong class:list={{right:i>=points.length/2}}>{tick(key)} · {brl(value)}</strong>
+      </div>)}
+    </div>
+    <div class="dates">{points.filter((_,i)=>i===points.length-1||(i%Math.ceil(points.length/4)===0&&i<points.length-Math.ceil(points.length/8))).map(([key])=><span>{tick(key)}</span>)}</div>
+  </div>:<p class="empty">Nenhum título emitido neste período.</p>}
+</div>
+<style>
+ h2{font-size:1.08rem}p{font-size:.88rem;margin-top:.35rem}
+ .empty{padding:1rem 0}
+ .plot{display:grid;grid-template-columns:auto 1fr;gap:.65rem;margin-top:1.5rem;color:var(--color-text-secondary);font-size:.75rem}
+ .axis,.dates{display:flex;justify-content:space-between}
+ .axis{flex-direction:column;text-align:right;margin-block:-.55rem}
+ .dates{grid-column:2}
+ .bars{display:flex;height:11rem;background:repeating-linear-gradient(to top,var(--color-border) 0 1px,transparent 1px 25%);border-top:1px solid var(--color-border)}
+ .bar{position:relative;flex:1;min-width:0;display:flex;justify-content:center}
+ svg{max-width:4rem;fill:var(--color-accent)}
+ strong{display:none;position:absolute;top:.2rem;left:0;white-space:nowrap;z-index:1;background:var(--color-background);color:var(--color-text-primary);padding:.45rem;border-radius:.4rem}
+ .right{left:auto;right:0}
+ .bar:is(:hover,:focus) strong{display:block}
+ .bar:is(:hover,:focus) svg{fill:var(--color-text-primary)}
+</style>

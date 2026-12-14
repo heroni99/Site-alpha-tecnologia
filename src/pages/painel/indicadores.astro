@@ -1,5 +1,7 @@
 ---
 export const prerender=false;
+import BillingChart from '../../components/BillingChart.astro';
+import Bars from '../../components/ReportBars.astro';
 import StaffLayout from '../../layouts/StaffLayout.astro';
 import {brl} from '../../lib/server/business';
 const today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});
@@ -9,22 +11,145 @@ const {data,error}=await Astro.locals.staffClient!.rpc('alpha_business_report',{
 if(!data)return new Response(error?.code==='42501'?'Acesso aos indicadores não autorizado.':'Indicadores indisponíveis. Confira o período.',{status:error?.code==='42501'?403:400});
 const {data:fin}=await Astro.locals.staffClient!.rpc('alpha_finance_data');
 const cashMetrics={billed:'Faturamento por competência',discounts:'Descontos nos títulos do período',direct_cost:'Custos diretos registrados nas OS faturadas',gross_profit:'Lucro bruto com custos registrados',average_ticket:'Ticket médio por título',received:'Recebimentos efetivos',expenses:'Pagamentos de despesas e compras',fees:'Taxas efetivas',financial_result:'Resultado financeiro do caixa',receivable:'Saldo total a receber hoje',payable:'Saldo total a pagar hoje',rework_cost:'Custos dos retornos abertos no período'};
-const counts={opened:'OS recebidas no período',open_now:'OS abertas agora',completed:'OS entregues no período',approved:'Orçamentos aprovados no período',declined:'Orçamentos recusados no período',warranty_returns:'Retornos abertos no período'};
-const period=(from:string,to=today)=>'?de='+from+'&ate='+to;
+
+const entity=Astro.url.searchParams.get('entidade');
+const period=(from:string)=>'?'+new URLSearchParams({de:from,ate:today,...(entity?{entidade:entity}:{})});
 const week=new Date(today+'T12:00:00Z');week.setUTCDate(week.getUTCDate()-((week.getUTCDay()+6)%7));
+const decisions=Number(data.approved)+Number(data.declined);
+const percent=Number(data.conversion);
+const money=(key:string)=>brl(data[key]);
+const metrics=[
+ ['Faturamento','billed','M3 19V5M3 19H21M7 15l5-6 4 3 5-7'],
+ ['Lucro bruto','gross_profit','M12 3v18M17 7H9a3 3 0 0 0 0 6h6a3 3 0 0 1 0 6H6'],
+ ['Resultado do caixa','financial_result','M20 8H5a2 2 0 0 1 0-4h13v4M3 6v12q0 2 2 2h15V8M20 12h-5v4h5'],
+ ['Ticket médio','average_ticket','M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4ZM14 8v2m0 4v2']
+];
+const cash=[['Recebimentos','received'],['Despesas e compras','expenses'],['Taxas','fees']];
+const operation=[['Recebidas','opened'],['Entregues','completed'],['Em aberto agora','open_now'],['Retornos','warranty_returns']];
+const kinds:Record<string,string>={fixed:'Fixa',variable:'Variável',purchase:'Compra',tax:'Tributo',other:'Outros'};
 ---
 <StaffLayout title="Indicadores administrativos">
- <h1>Indicadores administrativos</h1><p>Dados registrados de {start} a {end}, com datas operacionais no horário de São Paulo.</p>
- <nav class="staff-actions"><a href={period(today)}>Hoje</a><a href={period(week.toISOString().slice(0,10))}>Semana</a><a href={period(today.slice(0,7)+'-01')}>Mês</a><a href={period(today.slice(0,4)+'-01-01')}>Ano</a></nav>
- <form method="get" class="staff-card"><label>De <input type="date" name="de" value={start} required/></label><label>Até <input type="date" name="ate" value={end} required/></label>{fin&&<label>Entidade (indicadores financeiros)<select name="entidade"><option value="">Todas</option>{fin.entities.map(e=><option value={String(e.id)} selected={Astro.url.searchParams.get('entidade')===e.id}>{e.name}</option>)}</select></label>}<button class="button-primary">Filtrar</button></form>
- <section class="staff-card"><h2>Financeiro</h2><dl>{Object.entries(cashMetrics).map(([k,label])=><><dt>{label}</dt><dd>{brl(data[k])}</dd></>)}</dl><p>Faturamento não é recebimento. Lucro bruto usa faturamento menos descontos e custos diretos registrados; não representa lucro líquido contábil. Resultado financeiro = recebimentos − desembolsos − taxas do período. Títulos avulsos sem OS ({data.unlinked_revenue}) não possuem custo direto vinculado; o lucro fica incompleto se houver custos não lançados.</p><p>Descontos, custos e devoluções posteriores atualizam a rentabilidade da OS original. Retrabalho é mostrado separadamente pela data de abertura do retorno. O filtro de entidade restringe o financeiro; operação e estoque são compartilhados.</p></section>
- <section class="staff-card"><h2>Operação e conversão</h2><dl>{Object.entries(counts).map(([k,label])=><><dt>{label}</dt><dd>{data[k]}</dd></>)}<dt>Conversão entre decisões registradas</dt><dd>{data.conversion}%</dd></dl><p>Conversão = versões aprovadas ÷ versões decididas no período. Produtividade conta entregas pelo técnico atribuído à OS no momento da consulta.</p></section>
- <div class="business-table"><table><caption>Faturamento diário por competência</caption><thead><tr><th>Data</th><th>Faturado</th></tr></thead><tbody>{data.daily.map(r=><tr><td>{r.report_day}</td><td>{brl(r.amount)}</td></tr>)}</tbody></table></div>
- <div class="business-table"><table><caption>Rentabilidade por OS faturada</caption><thead><tr><th>OS</th><th>Faturado</th><th>Descontos</th><th>Custo direto</th><th>Lucro bruto registrado</th><th>Margem</th></tr></thead><tbody>{data.order_profit.map(r=><tr><td><a href={'/painel/ordens/'+r.id}>{r.number}</a></td><td>{brl(r.billed)}</td><td>{brl(r.discounts)}</td><td>{brl(r.direct_cost)}</td><td>{brl(r.gross_profit)}</td><td>{Number(r.billed)>Number(r.discounts)?(100*Number(r.gross_profit)/(Number(r.billed)-Number(r.discounts))).toFixed(1)+'%':'—'}</td></tr>)}</tbody></table></div>
- <div class="business-table"><table><caption>Rentabilidade por categoria de equipamento</caption><thead><tr><th>Categoria</th><th>Receita após descontos</th><th>Custo direto</th><th>Lucro bruto registrado</th></tr></thead><tbody>{data.categories.map(r=><tr><td>{r.category}</td><td>{brl(r.revenue)}</td><td>{brl(r.direct_cost)}</td><td>{brl(Number(r.revenue)-Number(r.direct_cost))}</td></tr>)}</tbody></table></div>
- <div class="business-table"><table><caption>Serviços mais realizados nas OS entregues</caption><thead><tr><th>Serviço</th><th>Unidades</th><th>Valor dos itens</th></tr></thead><tbody>{data.services.map(r=><tr><td>{r.description}</td><td>{r.units}</td><td>{brl(r.quoted_total)}</td></tr>)}</tbody></table></div>
- <div class="business-table"><table><caption>Serviços mais lucrativos · custos e descontos rateados pelo valor dos itens</caption><thead><tr><th>Serviço</th><th>Lucro bruto rateado</th></tr></thead><tbody>{data.profitable_services.map(r=><tr><td>{r.description}</td><td>{brl(r.gross_profit)}</td></tr>)}</tbody></table></div>
- <section class="staff-card"><h2>Demanda por equipamentos</h2><ul>{data.demand.map(r=><li>{r.category} · {r.total} OS recebidas</li>)}</ul><h2>Entregas por técnico</h2><ul>{data.technicians.map(r=><li>{r.technician} · {r.completed}</li>)}</ul></section>
- <section class="staff-card"><h2>Despesas por categoria</h2><ul>{data.expense_categories.map(r=><li>{r.name} · {r.kind} · {brl(r.amount)}</li>)}</ul><h2>Reposição de estoque</h2><ul>{data.stock_alerts.map(r=><li>{r.name} · disponível {r.available} · mínimo {r.minimum}</li>)}</ul>{!data.stock_alerts.length&&<p>Nenhum alerta de reposição.</p>}</section>
- <p>Listas vazias indicam ausência de registros no período. Cadastros de teste não são usados para apresentar resultados da empresa.</p>
+<div class="report">
+ <header>
+  <h1>Indicadores</h1>
+  <nav aria-label="Períodos rápidos">{[['Hoje',today],['Semana',week.toISOString().slice(0,10)],['Mês',today.slice(0,7)+'-01'],['Ano',today.slice(0,4)+'-01-01']].map(([label,from])=><a href={period(from)}>{label}</a>)}</nav>
+ </header>
+  <form method="get" class="staff-card"><label>De <input type="date" name="de" value={start} required/></label><label>Até <input type="date" name="ate" value={end} required/></label>{fin&&<label>Empresa · financeiro<select name="entidade"><option value="">Todas</option>{fin.entities.map(e=><option value={String(e.id)} selected={Astro.url.searchParams.get('entidade')===e.id}>{e.name}</option>)}</select></label>}<button class="button-primary">Aplicar filtros</button></form>
+ <div class="metrics">{metrics.map(([label,key,icon])=><section>
+   <div>{label}<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={icon}/></svg></div>
+   <strong class:list={{negative:Number(data[key])<0}}>{money(key)}</strong>
+ </section>)}</div>
+ <div class="split">
+  <section>
+   <h2>Ordens de serviço</h2>
+   <div class="numbers">{operation.map(([label,key])=><div><strong>{data[key]}</strong>{label}</div>)}</div>
+   <Bars title="Equipamentos recebidos" items={data.demand.map(r=>({label:String(r.category),value:Number(r.total),text:r.total+' OS'}))}/>
+  </section>
+  <section>
+   <h2>Aprovação de orçamentos</h2>
+   <div class="conversion">
+    <div class="ring">
+     <svg viewBox="0 0 120 120" aria-hidden="true">
+      <circle cx="60" cy="60" r="52" stroke={decisions?'var(--color-text-secondary)':'var(--color-border)'}/>
+      <circle cx="60" cy="60" r="52" stroke="var(--color-accent)" transform="rotate(-90 60 60)" pathLength="100" stroke-dasharray={percent+' 100'}/>
+     </svg>
+     <strong>{decisions?percent.toLocaleString('pt-BR')+'%':'—'}</strong>
+    </div>
+    <div><b>{decisions?decisions+' decisões':'Sem decisões'}</b>
+     <p><i></i>Aprovados <b>{data.approved}</b></p>
+     <p><i></i>Recusados <b>{data.declined}</b></p>
+    </div>
+   </div>
+   <p>Considera apenas versões com decisão registrada no período.</p>
+  </section>
+ </div>
+ <div class="split">
+  <section><BillingChart rows={data.daily} start={start} end={end}/></section>
+  <section>
+   <Bars title="Movimentação do caixa" items={cash.map(([label,key])=>({label,value:Number(data[key]??0),text:money(key)}))}/>
+   <div class="balances"><span>A receber hoje<b>{money('receivable')}</b></span><span>A pagar hoje<b>{money('payable')}</b></span></div>
+  </section>
+ </div>
+ <div class="equal">
+  <section><Bars title="Entregas por técnico" items={data.technicians.map(r=>({label:String(r.technician),value:Number(r.completed),text:r.completed+' OS'}))}/></section>
+  <section><Bars title="Despesas por categoria" items={data.expense_categories.map(r=>({label:r.name+' · '+(kinds[String(r.kind)]??r.kind),value:Number(r.amount),text:brl(r.amount)}))}/></section>
+  <section><h2>Reposição de estoque</h2><ul>{data.stock_alerts.map(r=><li>{r.name} · disponível {r.available} · mínimo {r.minimum}</li>)}</ul>{!data.stock_alerts.length&&<p>Nenhum alerta de reposição.</p>}</section>
+ </div>
+ <section class="reports">
+ <h2>Relatórios detalhados</h2>
+ <details><summary>Resumo financeiro e critérios de cálculo</summary>
+ <dl>{Object.entries(cashMetrics).map(([k,label])=><div><dt>{label}</dt><dd>{money(k)}</dd></div>)}</dl>
+ <p>Faturamento não é recebimento. Lucro bruto usa faturamento menos descontos e custos diretos registrados. Não representa lucro líquido contábil. Resultado financeiro = recebimentos − desembolsos − taxas do período. Títulos avulsos sem OS ({data.unlinked_revenue}) não possuem custo direto vinculado. O lucro fica incompleto se houver custos não lançados.</p><p>Descontos, custos e devoluções posteriores atualizam a rentabilidade da OS original. Retrabalho é mostrado separadamente pela data de abertura do retorno. O filtro de entidade restringe o financeiro. Operação e estoque são compartilhados.</p>
+ <p>As entregas são atribuídas ao técnico atual da OS. As datas seguem o horário de São Paulo.</p>
+ </details>
+  <details><summary>Faturamento diário por competência ({data.daily.length})</summary>
+  {data.daily.length?<div class="business-table"><table><caption>Faturamento diário por competência</caption><thead><tr><th>Data</th><th>Faturado</th></tr></thead><tbody>{data.daily.map(r=><tr><td>{r.report_day}</td><td>{brl(r.amount)}</td></tr>)}</tbody></table></div>:<p>Sem registros no período.</p>}</details>
+  <details><summary>Rentabilidade por OS faturada ({data.order_profit.length})</summary>
+  {data.order_profit.length?<div class="business-table"><table><caption>Rentabilidade por OS faturada</caption><thead><tr><th>OS</th><th>Faturado</th><th>Descontos</th><th>Custo direto</th><th>Lucro bruto registrado</th><th>Margem</th></tr></thead><tbody>{data.order_profit.map(r=><tr><td><a href={'/painel/ordens/'+r.id}>{r.number}</a></td><td>{brl(r.billed)}</td><td>{brl(r.discounts)}</td><td>{brl(r.direct_cost)}</td><td>{brl(r.gross_profit)}</td><td>{Number(r.billed)>Number(r.discounts)?(100*Number(r.gross_profit)/(Number(r.billed)-Number(r.discounts))).toFixed(1)+'%':'—'}</td></tr>)}</tbody></table></div>:<p>Sem registros no período.</p>}</details>
+  <details><summary>Rentabilidade por categoria de equipamento ({data.categories.length})</summary>
+  {data.categories.length?<div class="business-table"><table><caption>Rentabilidade por categoria de equipamento</caption><thead><tr><th>Categoria</th><th>Receita após descontos</th><th>Custo direto</th><th>Lucro bruto registrado</th></tr></thead><tbody>{data.categories.map(r=><tr><td>{r.category}</td><td>{brl(r.revenue)}</td><td>{brl(r.direct_cost)}</td><td>{brl(Number(r.revenue)-Number(r.direct_cost))}</td></tr>)}</tbody></table></div>:<p>Sem registros no período.</p>}</details>
+  <details><summary>Serviços mais realizados nas OS entregues ({data.services.length})</summary>
+  {data.services.length?<div class="business-table"><table><caption>Serviços mais realizados nas OS entregues</caption><thead><tr><th>Serviço</th><th>Unidades</th><th>Valor dos itens</th></tr></thead><tbody>{data.services.map(r=><tr><td>{r.description}</td><td>{r.units}</td><td>{brl(r.quoted_total)}</td></tr>)}</tbody></table></div>:<p>Sem registros no período.</p>}</details>
+  <details><summary>Serviços mais lucrativos · custos e descontos rateados pelo valor dos itens ({data.profitable_services.length})</summary>
+  {data.profitable_services.length?<div class="business-table"><table><caption>Serviços mais lucrativos · custos e descontos rateados pelo valor dos itens</caption><thead><tr><th>Serviço</th><th>Lucro bruto rateado</th></tr></thead><tbody>{data.profitable_services.map(r=><tr><td>{r.description}</td><td>{brl(r.gross_profit)}</td></tr>)}</tbody></table></div>:<p>Sem registros no período.</p>}</details>
+ </section>
+</div>
 </StaffLayout>
+
+<style>
+ .report{font-size:.92rem;display:grid;gap:1rem;grid-template-columns:minmax(0,1fr);font-variant-numeric:tabular-nums}
+ header,nav,.metrics section>div,.balances,dl div{display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap}
+ h1{font-size:2rem;margin:0}
+ .report h2{font-size:1.08rem}
+ nav{gap:.1rem;border:1px solid var(--color-border);border-radius:.65rem;background:var(--color-surface)}
+ nav a{padding:.7rem .9rem;text-decoration:none;font-weight:600}
+ nav a:hover,summary:hover{color:var(--color-accent)}
+ section,.report form{margin:0;max-width:none;background:var(--color-surface);padding:1.15rem;border:1px solid var(--color-border);border-radius:.85rem;min-width:0}
+ .report form,.metrics,.split,.numbers,.equal,.conversion{display:grid;gap:1rem}
+ .report form{grid-template-columns:1fr 1fr 1.6fr auto;align-items:end;padding:.8rem 1.1rem;font-size:.85rem}
+ form label{min-width:0;color:var(--color-text-secondary)}
+ form button{min-height:44px;padding:.6rem 1.4rem}
+ .metrics,.numbers{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .metrics section>div,.numbers div,.balances span{color:var(--color-text-secondary)}
+ .metrics svg,i{color:var(--color-accent)}
+ strong,.balances b{display:block;font-size:clamp(1.2rem,2vw,1.75rem);letter-spacing:-.035em;color:var(--color-text-primary);line-height:1.25}
+ .metrics strong{margin-top:.4rem}
+ .metrics strong.negative{color:var(--color-error)}
+ .split{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+ .numbers{margin:1rem 0;padding-bottom:1rem;border-bottom:1px solid var(--color-border);font-size:.84rem}
+ .numbers div+div{padding-left:.85rem;border-left:1px solid var(--color-border)}
+ .conversion{grid-template-columns:minmax(0,10rem) auto;align-items:center;justify-content:space-evenly;margin:1.25rem 0}
+ .ring{position:relative;display:grid;place-items:center}
+ .ring svg{width:100%;fill:none;stroke-width:11}
+ .ring strong{position:absolute;font-size:clamp(1.1rem,2vw,1.5rem)}
+ .conversion p{display:flex;align-items:center;gap:.4rem}
+ .conversion b{margin-left:auto;color:var(--color-text-primary)}
+ i{width:.65rem;height:.65rem;border-radius:50%;background:currentColor}
+ p+p i{color:var(--color-text-secondary)}
+ .report p{margin-top:.7rem;font-size:.86rem}
+ .balances{margin-top:1rem;border-top:1px solid var(--color-border);padding-top:.75rem;font-size:.83rem}
+ .balances b{font-size:1.08rem}
+ .equal{grid-template-columns:repeat(3,minmax(0,1fr))}
+ details{border-top:1px solid var(--color-border)}
+ .reports h2{margin-bottom:.8rem}
+ summary{cursor:pointer;padding:.85rem 0;font-weight:600}
+ dl div{padding:.45rem 0;border-bottom:1px solid var(--color-border)}
+ dd{font-weight:700;margin:0}
+ th,td{min-width:7rem;overflow-wrap:normal}
+ @media(max-width:58rem){
+  .report form,.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .split,.equal{grid-template-columns:minmax(0,1fr)}
+  .report form button{width:100%}
+ }
+ @media(max-width:34rem){
+  .report,.report form,.metrics,.numbers{gap:.65rem}
+  section,.report form{padding:.85rem}
+  .metrics section{padding:.65rem;font-size:.8rem}
+  .metrics svg{display:none}
+  .numbers{grid-template-columns:1fr 1fr}
+  .numbers div:nth-child(3){padding:0;border:none}
+  nav a{padding:.7rem .65rem}
+  .report form label:has(select),form button{grid-column:1/-1}
+  .report form input[type=date]{width:100%;font-size:.79rem;padding:.2rem}
+ }
+</style>

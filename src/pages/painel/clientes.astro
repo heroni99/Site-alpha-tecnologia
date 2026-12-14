@@ -29,29 +29,90 @@ if (listError) {
       : 'Não foi possível cadastrar. Confira os dados informados.';
   }
 }
+const phoneLabel=(value:string)=>{
+  const parts=/^55(\d{2})(\d{4,5})(\d{4})$/.exec(value);
+  return parts?'('+parts[1]+') '+parts[2]+'-'+parts[3]:'+'+value;
+};
+const initials=(name:string)=>name.trim().split(/\s+/).filter((_,i,list)=>i===0||i===list.length-1).map(part=>part.charAt(0)).join('').toUpperCase();
+const base=reception?'/painel/clientes?acao=nova-os':'/painel/clientes';
 ---
 <StaffLayout title={reception ? 'Nova ordem de serviço' : 'Clientes'}>
-  {reception && <a href="/painel/ordens">Voltar às ordens</a>}
+ <div class="directory">
+  {reception && <a href="/painel/ordens">← Voltar às ordens</a>}
   <h1>{reception ? 'Nova ordem de serviço' : 'Clientes'}</h1>
-  {reception && <p>Selecione um cliente existente ou cadastre um cliente para começar.</p>}
-  {message && <p role="alert">{message}</p>}
-  {!message && Astro.url.searchParams.get('criado') === '1' && <p role="status">Cliente cadastrado.</p>}
-  {!listError && (
-    <>
-      <form class="staff-card" method="get">
-        {reception && <input type="hidden" name="acao" value="nova-os" />}
-        <label>Nome ou telefone <input name="q" type="search" value={search} maxlength="120" /></label>
-        <button class="button-secondary">Pesquisar</button>
-      </form>
-      <form class="staff-card" method="post" action={reception ? '/painel/clientes?acao=nova-os' : '/painel/clientes'}>
-        <h2>Novo cliente</h2>
-        <label>Nome <input name="name" minlength="2" maxlength="120" required /></label>
-        <label>WhatsApp com DDD <input name="phone" type="tel" maxlength="40" required /></label>
-        <button class="button-primary">{reception ? 'Cadastrar e receber equipamento' : 'Cadastrar'}</button>
-      </form>
-      {customers?.length ? (
-        <ul>{customers.map((customer) => <li><a href={'/painel/cliente?id=' + customer.id}>{customer.display_name}</a> · +{customer.whatsapp} · <a href={'/painel/ordens/nova?cliente=' + customer.id}>Receber equipamento</a></li>)}</ul>
-      ) : <p>Nenhum cliente encontrado.</p>}
-    </>
-  )}
+  {reception && <p>Escolha o cliente para receber o equipamento ou cadastre um novo.</p>}
+  {message && <p class="staff-error" role="alert">{message}</p>}
+  {!message && Astro.url.searchParams.get('criado') === '1' && <p class="staff-success" role="status">Cliente cadastrado.</p>}
+  {!listError && <>
+   <form class="staff-card search" method="get" role="search">
+    {reception && <input type="hidden" name="acao" value="nova-os" />}
+    <label>
+     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+     <input aria-label="Nome ou telefone" placeholder="Buscar por nome ou telefone" name="q" type="search" value={search} maxlength="120"/>
+    </label>
+    <button class="button-secondary">Pesquisar</button>
+    {search&&<a href={base}>Limpar</a>}
+   </form>
+   <details open={Boolean(message)}>
+    <summary class="button-primary">Novo cliente</summary>
+    <form class="staff-card create" method="post" action={base}>
+     <label>Nome completo<input name="name" autocomplete="off" minlength="2" maxlength="120" required/></label>
+     <label>WhatsApp com DDD<input name="phone" type="tel" autocomplete="off" maxlength="40" required/></label>
+     <button class="button-primary">{reception?'Cadastrar e receber equipamento':'Cadastrar'}</button>
+    </form>
+   </details>
+   {customers?.length ? <div class="people">
+    <div class="head" aria-hidden="true"><span>Cliente · {customers.length} na lista</span><span>WhatsApp</span><span>Atendimento</span></div>
+    <ul>{customers.map(customer=><li>
+     <a class="profile" href={'/painel/cliente?id='+customer.id}>
+      <span aria-hidden="true">{initials(customer.display_name)}</span>{customer.display_name}
+     </a>
+     <a class="phone" href={'tel:+'+customer.whatsapp}>{phoneLabel(customer.whatsapp)}</a>
+     <a class="receive" href={'/painel/ordens/nova?cliente='+customer.id} aria-label={'Receber equipamento de '+customer.display_name}>Receber equipamento <span aria-hidden="true">→</span></a>
+    </li>)}</ul>
+   </div>:<p>{search?'Nenhum cliente encontrado. Confira o nome ou o telefone.':'Nenhum cliente cadastrado.'}</p>}
+  </>}
+ </div>
 </StaffLayout>
+<style>
+ .directory{position:relative;font-size:.95rem}
+ .directory h1{font-size:clamp(1.6rem,3vw,2rem);margin:0 11rem .6rem 0}
+ .directory p{margin:.45rem 0}
+ .directory summary{position:absolute;top:0;right:0;cursor:pointer;list-style:none;border-radius:.6rem}
+ summary::-webkit-details-marker{display:none}
+ summary:before{content:'+';font-size:1.1rem}
+ details[open] summary:before{content:'−'}
+ .directory .staff-card{max-width:none;align-items:end;gap:.75rem;margin:1.25rem 0}
+ .search{display:flex;align-items:center!important;flex-wrap:wrap;background:none;border:none;padding:0}
+ .search label{position:relative;flex:1 1 14rem;max-width:35rem}
+ .search svg{position:absolute;top:50%;transform:translateY(-50%);left:.85rem;color:var(--color-text-secondary)}
+ .search label input[type=search]{margin:0;padding-left:2.6rem;background:var(--color-surface);height:3rem}
+ .create{grid-template-columns:1.4fr 1fr auto;padding:1.1rem}
+ .people{border:1px solid var(--color-border);border-radius:.9rem;overflow:hidden;background:var(--color-surface)}
+ ul{padding:0;list-style:none;margin:0}
+ li,.head{display:grid;grid-template-columns:minmax(0,1fr) minmax(10rem,25%) 13rem;gap:1rem;padding:.55rem 1.25rem;align-items:center}
+ .head{background:var(--color-surface-raised);font-weight:600;color:var(--color-text-secondary);font-size:.87rem;padding-block:.8rem}
+ .head span:last-child{text-align:right}
+ li{border-top:1px solid var(--color-border)}
+ li:hover,li:focus-within{background:color-mix(in srgb,var(--color-accent) 4%,transparent)}
+ li a{text-decoration:none;display:flex;gap:.85rem;align-items:center;min-height:44px;width:fit-content}
+ .profile{font-weight:650}
+ .profile span{background:color-mix(in srgb,var(--color-accent) 12%,transparent);color:var(--color-accent);width:2.4rem;aspect-ratio:1;display:grid;place-items:center;border-radius:50%;font-size:.82rem;flex:none}
+ .phone{font-variant-numeric:tabular-nums;color:var(--color-text-secondary)}
+ .receive{justify-self:end;color:var(--color-accent);font-weight:650;font-size:.88rem;gap:.5rem}
+ .receive span{font-size:1.25rem}
+ li a:hover{text-decoration:underline}
+ @media(max-width:49rem){
+  .directory h1{margin-right:0}
+  .directory summary{position:static;margin-bottom:1rem}
+  .directory .search{margin:1rem 0}
+  .search label{max-width:none}
+  .search button{flex:auto}
+  .create{grid-template-columns:minmax(0,1fr)}
+  .head{display:none}
+  .people{border:0;background:none;overflow:visible}
+  li{grid-template-columns:minmax(0,1fr);gap:0;border:1px solid var(--color-border);border-radius:.8rem;background:var(--color-surface);margin-bottom:.65rem;padding:.75rem}
+  .phone{margin-left:3.25rem}
+  .receive{border-top:1px solid var(--color-border);width:100%;justify-content:space-between}
+ }
+</style>

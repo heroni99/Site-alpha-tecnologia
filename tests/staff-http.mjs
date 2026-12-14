@@ -74,14 +74,26 @@ globalThis.fetch = async (input, init) => {
     case '/rest/v1/rpc/alpha_can_use_crm':
       return Response.json(false);
     case '/rest/v1/rpc/alpha_business_capabilities':
-      return Response.json({ stock: owner, finance: owner, warranty: false, reports: false });
+      return Response.json({ stock: owner, finance: owner, warranty: false, reports: owner });
     case '/rest/v1/rpc/alpha_finance_data':
       return Response.json(owner ? {can_manage:true, can_discount:true, entities:[{id:'1',name:'Loja de teste'}],
         categories:[], methods:[], invoices:[{id:'i',description:'Teste',direction:'receivable'}],
         accounts:[{id:'a',invoice_id:'i',paid:1000,amount:16500,due_on:'2020-01-01',installment:1}],
         payments:[],cash:[],costs:[],orders:[],purchases:[]} : null);
-    case '/rest/v1/rpc/alpha_find_customers':
-      return Response.json([]);
+    case '/rest/v1/rpc/alpha_find_customers': {
+      const {search_text}=await req.json();
+      return Response.json(['Ana Teste','Bruno Exemplo','Carla Demonstração','Daniel Teste'].filter(n=>n.includes(search_text)).map((display_name,i)=>({id:'fixture-'+i,display_name,whatsapp:'551800000000'+i})));
+    }
+    case '/rest/v1/rpc/alpha_business_report': {
+      if(!owner)return Response.json({code:'42501'},{status:403});
+      const {date_from,date_to}=await req.json();
+      const daily=[12000,30000,0,44000,19000,24000,39500,66000,0,29000,57000,35000,26000].map((amount,i)=>({report_day:'2026-12-'+String(i+1).padStart(2,'0'),amount})).filter(d=>d.report_day>=date_from&&d.report_day<=date_to&&d.amount);
+      const billed=daily.reduce((v,r)=>v+r.amount,0);
+      return Response.json({billed,gross_profit:billed*.6,direct_cost:billed*.4,average_ticket:billed/10,financial_result:billed*.5,expenses:billed*.3,received:billed*.8,
+        daily,approved:billed?9:0,declined:billed?3:0,conversion:billed?75:0,opened:14,completed:8,open_now:6,warranty_returns:1,unlinked_revenue:0,
+        order_profit:[],services:[],profitable_services:[],stock_alerts:[],categories:[],expense_categories:[],
+        demand:[{category:'Notebook',total:8},{category:'Console',total:4},{category:'Celular',total:2}],technicians:[{technician:'Equipe teste',completed:8}]});
+    }
     case '/rest/v1/rpc/alpha_staff_directory':
       return Response.json({ staff: [], roles: [], permissions: [] });
     case '/auth/v1/logout':
@@ -142,7 +154,23 @@ for(const [aba,pattern] of Object.entries({contas:/Receber · Teste/,lancamentos
   assert.match(html,/155,00/);
   if(aba!=='configuracoes')assert.doesNotMatch(html,/Cadastrar categoria financeira/);
 }
+const view=async path=>(await request('/painel/'+path,{headers:{cookie}})).text();
+const directory=await view('clientes?acao=nova-os&q=Ana');
+assert.match(directory,/Ana Teste/);
+assert.match(directory,/\(18\) 00000-0000/);
+assert.match(directory,/ordens\/nova\?cliente=fixture-0/);
+assert.doesNotMatch(directory,/Bruno Exemplo/);
+assert.match(await view('clientes?q=ZZZ'),/Nenhum cliente encontrado/);
+const report=await view('indicadores?de=2026-12-01&ate=2026-12-13&entidade=1');
+assert.match(report,/75%/);
+assert.doesNotMatch(report,/NaN%/);
+assert.match(report,/37.5%/);
+assert.match(report,/Faturamento por dia/);
+assert.match(report,/Notebook/);
+assert.match(report,/entidade=1/);
+assert.match(await view('indicadores?de=2025-01-01&ate=2025-01-01'),/Sem decisões/);
 owner = false;
+assert.equal((await request('/painel/indicadores',{headers:{cookie}})).status,403);
 assert.doesNotMatch(await (await request('/painel',{headers:{cookie}})).text(),/href="\/painel\/financeiro/);
 assert.equal((await request('/painel/financeiro',{headers:{cookie}})).status,403);
 assert.equal((await request('/login', { headers: { cookie } })).headers.get('location'), '/painel');

@@ -1,0 +1,20 @@
+---
+interface Props {title:string;items:{label:string;value:number;text:string}[];empty?:string}
+const {title,items,empty='Sem registros no período.'}=Astro.props;
+const max=items.reduce((n,r)=>Math.max(n,Math.abs(r.value)),1);
+---
+<h2>{title}</h2>
+{!items.length&&<p>{empty}</p>}
+{items.map(item=><div class="row">
+ <span>{item.label}</span><b>{item.text}</b>
+ <svg width="100%" height="8" aria-hidden="true">
+   <rect width="100%" height="8" rx="4" fill="var(--color-border)"/>
+   <rect width={100*Math.abs(item.value)/max+'%'} height="8" rx="4" fill={item.value<0?'var(--color-error)':'var(--color-accent)'}/>
+ </svg>
+</div>)}
+<style>
+ h2{font-size:1.08rem}
+ .row{display:grid;grid-template-columns:1fr auto;gap:.4rem .8rem;font-size:.9rem;margin-top:.85rem}
+ svg{grid-column:1/-1}
+ p{font-size:.9rem;margin-top:1rem}
+</style>
