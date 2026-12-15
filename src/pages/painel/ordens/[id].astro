@@ -22,12 +22,16 @@ if (Astro.request.method === 'POST') {
   const technician = form?.get('technician');
   const status = form?.get('status');
   const reason = form?.get('reason');
-  if (!operations || typeof expected !== 'string' || !/^\d{1,9}$/.test(expected) ||
+  const months = Number(form?.get('months'));
+  const setTerm = operation==='status' && operations?.can_set_term;
+  if ((setTerm && (!Number.isInteger(months)||months<1||months>120)) || !operations || typeof expected !== 'string' || !/^\d{1,9}$/.test(expected) ||
       (operation !== 'assign' && operation !== 'status')) {
     Astro.response.status = 400;
     feedback = 'Solicitação inválida.';
   } else {
-    const result = await client.rpc('alpha_change_order', {
+    const result = setTerm ? await client.rpc('alpha_order_term', {
+      target:id, expected:Number(expected), months, destination:String(status??''), note:String(reason??'')
+    }) : await client.rpc('alpha_change_order', {
       target: id, expected: Number(expected), operation,
       technician: typeof technician === 'string' && technician ? technician : null,
       next_status: typeof status === 'string' ? status : '',
@@ -49,6 +53,7 @@ const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', d
     <div class="order-title"><h1>{order.number}</h1><span>{order.status_label}</span></div>
     <p>{equipmentLabel(order.equipment)} · {order.customer_name}</p>
   </header>
+  {operations?.warranty_end && <p>Garantia e portal até <strong>{operations.warranty_end.split('-').reverse().join('/')}</strong></p>}
   <nav class="order-tools" aria-label="Ferramentas da ordem">
     <section>
       <h2>Equipamento</h2>
@@ -98,17 +103,21 @@ const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', d
       <button class="button-secondary">Salvar atribuição</button>
     </form>
   )}
-  {operations && operations.transitions.length > 0 && (
+  {operations && (operations.can_set_term || operations.transitions.length > 0) && (
     <form class="staff-card" method="post">
       <h2>Andamento</h2>
       <input type="hidden" name="operation" value="status" />
       <input type="hidden" name="revision" value={operations.revision} />
-      <label>Novo status <select name="status" required>
-        <option value="">Selecione</option>
+      {operations.can_set_term && <label>Garantia em meses
+        <input name="months" type="number" min="1" max="120" value={operations.warranty_months??3} required/>
+        <small>Começa quando a OS fica pronta para retirada. Confira o prazo prometido no orçamento.</small>
+      </label>}
+      <label>Novo status <select name="status" required={!operations.can_set_term}>
+        <option value="">{operations.can_set_term?'Manter status atual':'Selecione'}</option>
         {operations.transitions.map(item => <option value={item.code}>{item.label}{item.reason_required ? ' (exige motivo)' : ''}</option>)}
       </select></label>
       <label>Motivo <textarea name="reason" maxlength="500"></textarea></label>
-      <button class="button-primary">Atualizar status</button>
+      <button class="button-primary">Salvar andamento</button>
     </form>
   )}
   {operations && (

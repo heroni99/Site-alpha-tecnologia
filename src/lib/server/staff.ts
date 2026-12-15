@@ -126,12 +126,13 @@ export type StaffDatabase = {
       alpha_order_operations: {
         Args: { target: string };
         Returns: {
-          revision: number; assigned: string | null; can_assign: boolean;
+          warranty_months:number; warranty_end:string|null; can_set_term:boolean; revision: number; assigned: string | null; can_assign: boolean;
           technicians: { id: string; name: string }[];
           transitions: { code: string; label: string; reason_required: boolean }[];
           history: { id: number; event: string; occurred_at: string; actor: string; after_value: { label?: string; reason?: string } }[];
         };
       };
+      alpha_order_term: {Args:{target:string;expected:number;months:number;destination:string;note:string};Returns:undefined};
       alpha_change_order: {
         Args: { target: string; expected: number; operation: string; technician: string | null; next_status: string; reason: string };
         Returns: undefined;
@@ -150,12 +151,12 @@ export type StaffDatabase = {
         Returns: { path: string; mime: string } };
       alpha_update_public_status: { Args: { status_code: string; new_public_label: string }; Returns: undefined };
       alpha_tracking_admin: { Args: { target: string; operation: string; token_hash: string; code_hash: string;
-        days: number; allow_receipt: boolean }; Returns: { number: string; access: {
+        days: number; allow_receipt: boolean }; Returns: { number: string; closed:boolean; warranty_end:string|null; access: {
           issued_at: string; revoked_at: string|null; lifetime_days: number; receipt_allowed: boolean;
         } | null };
       };
       alpha_tracking_public_view: { Args: { token_digest: string|null; order_number: string|null; code_digest: string|null };
-        Returns: { number: string; status: string; equipment: string; received_at: string; due_on: string|null;
+        Returns: { warranty_end:string|null; closes_at:string|null; number: string; status: string; equipment: string; received_at: string; due_on: string|null;
           timeline: { status: string; date: string }[]; diagnostic: string|null; photos: { id: string; caption: string }[]; documents: OrderDocument[];
           receipt: { issue: string; accessories: string; condition: string }|null;
           quote: { id: string; version: number; state: string; terms: string; warranty: string; deadline: string;

@@ -6,9 +6,9 @@ import {field as f,choose,choice,formBody,formKey,type BusinessForm} from '../..
 const client=Astro.locals.staffClient!;const {data}=await client.rpc('alpha_warranty_data');
 if(!data)return new Response('Acesso às garantias indisponível ou não permitido.',{status:403});
 const forms:BusinessForm[]=[];
-if(Astro.locals.staff!.owner)for(const w of data.warranties.filter(w=>!w.policy_id))forms.push({command:'complete_policy',title:'Definir prazo pendente · '+w.number+' · '+w.service,hidden:{id:w.id},fields:[choose('policy','Versão da política deste serviço',data.policies.filter(p=>p.service_id===w.service_id).map(p=>({...p,name:'Versão '+p.version+' · '+p.days+' + '+p.additional_days+' dias'}))),f('reason','Justificativa e conferência das condições prometidas','textarea')]});
-if(Astro.locals.staff!.owner)forms.push({command:'policy',title:'Publicar condições de garantia por serviço',fields:[choose('service_id','Serviço',data.services),f('days','Prazo base em dias','number',{min:1,max:3650}),f('additional_days','Garantia adicional em dias','number',{value:0,max:3650}),choice('starts_at','Início da contagem',{delivery:'Entrega',completion:'Conclusão técnica (pronto)'}),f('terms','Condições e cobertura','textarea')]});
-for(const w of data.warranties)forms.push({command:'claim',title:'Abrir retorno · '+w.number+' · '+w.service,hidden:{id:w.id},fields:[f('justification','Relato e justificativa técnica','textarea')]});
+if(Astro.locals.staff!.owner)for(const w of data.warranties.filter(w=>!w.ends_on))forms.push({command:'complete_policy',title:'Definir prazo pendente · '+w.number+' · '+w.service,hidden:{id:w.id},fields:[choose('policy','Versão da política deste serviço',data.policies.filter(p=>p.service_id===w.service_id).map(p=>({...p,name:'Versão '+p.version+' · '+p.days+' + '+p.additional_days+' dias'}))),f('reason','Justificativa e conferência das condições prometidas','textarea')]});
+if(Astro.locals.staff!.owner)forms.push({command:'policy',title:'Publicar condições de garantia por serviço',fields:[choose('service_id','Serviço',data.services),f('days','Prazo base em dias','number',{min:1,max:3650}),f('additional_days','Garantia adicional em dias','number',{value:0,max:3650}),choice('starts_at','Início da contagem',{completion:'Conclusão técnica (pronto)'}),f('terms','Condições e cobertura','textarea')]});
+for(const w of data.warranties)forms.push({command:'claim',title:'Abrir retorno',hidden:{id:w.id},fields:[f('justification','Relato e justificativa técnica','textarea')]});
 const outcomes={review:'Em análise',accepted:'Atendimento em garantia autorizado',denied:'Cobertura recusada',completed:'Atendimento concluído'};
 for(const c of data.claims)forms.push({command:'resolve',title:'Registrar avaliação · '+c.number,hidden:{id:c.id,revision:c.revision},fields:[choice('outcome','Decisão',outcomes),f('resolution','Justificativa técnica e resolução','textarea')]});
 let message='';if(Astro.request.method==='POST')try{
@@ -16,12 +16,95 @@ let message='';if(Astro.request.method==='POST')try{
  const body=formBody(form,spec);const request_id=String(form.get('request_id'));
  const r=spec.command==='complete_policy'?await client.rpc('alpha_complete_warranty_policy',{target:String(body.id),policy:String(body.policy),reason:String(body.reason),request_id}):await client.rpc('alpha_warranty_command',{command:spec.command,body,request_id});if(r.error)throw new Error();return Astro.redirect('/painel/garantias?salvo=1',303);
 }catch{Astro.response.status=400;message='Não foi possível registrar. Confira as permissões de recebimento de OS, os campos e atualize a página.';}
+const day=86400000;
+const today=Date.parse(new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date()));
+const date=(value:unknown)=>String(value).split('-').reverse().join('/');
+const query=(Astro.url.searchParams.get('q')??'').trim().slice(0,100);
+const normalize=(text:string)=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const entries=data.warranties.map(w=>{
+ const end=Date.parse(String(w.ends_on));
+ const duration=(end-Date.parse(String(w.starts_on)))/day;
+ const left=(end-today)/day;
+ const percent=duration>0?Math.max(0,Math.min(100,Math.round(left*100/duration))):0;
+ const state:keyof typeof labels=!w.ends_on?'pending':left<0?'expired':left<=14?'soon':'active';
+ return {w,left,percent,state};
+}).filter(({w})=>normalize([w.customer,w.number,w.service].join(' ')).includes(normalize(query)))
+.sort((a,b)=>Number(a.left<0)-Number(b.left<0)||a.left-b.left);
+const labels={active:'Vigente',soon:'Vence em breve',expired:'Encerrada',pending:'Pendente'};
+const tabs=[['todas','Todas'],['active','Mais de 14 dias'],['soon','Até 14 dias'],['expired','Encerradas']];
+const filter=Astro.url.searchParams.get('prazo')??'todas';
+const shown=entries.filter(e=>filter==='todas'||e.state===filter);
 ---
 <StaffLayout title="Garantias e retornos">
- <h1>Garantias e retornos</h1>{message&&<p role="alert">{message}</p>}{Astro.url.searchParams.has('salvo')&&<p role="status">Registro salvo.</p>}
- <p>A garantia é registrada automaticamente na conclusão ou entrega conforme a política do serviço. Cada registro preserva a versão e as condições vigentes. Serviços sem prazo configurado ficam identificados para revisão administrativa; nenhum prazo comercial é presumido.</p>
- <div class="business-table"><table><caption>Garantias por serviço executado</caption><thead><tr><th>OS / serviço</th><th>Início</th><th>Fim</th><th>Situação</th><th>Condições</th></tr></thead><tbody>{data.warranties.map(w=><tr><td>{w.number} · {w.service}</td><td>{w.starts_on}</td><td>{w.ends_on??'Pendente'}</td><td>{w.condition==='pending'?'Configuração pendente':w.condition==='within'?'No prazo':'Fora do prazo'}</td><td>{w.terms}</td></tr>)}</tbody></table></div>
- <section><h2>Retornos</h2>{data.claims.map(c=><article class="staff-card"><h3><a href={'/painel/ordens/'+c.return_order_id}>{c.number}</a> · {outcomes[c.outcome as keyof typeof outcomes]}</h3><p>Origem: {data.warranties.find(w=>w.id===c.warranty_id)?.number} · {c.eligible?'No prazo na abertura':'Fora do prazo ou prazo pendente'}</p><p>{c.justification}</p><p>{c.resolution}</p><p>Registre peças consumidas e custos adicionais nesta OS de retorno para apurar o retrabalho nos indicadores.</p></article>)}</section>
- <section><h2>Histórico de políticas</h2>{data.policies.map(p=><details class="staff-card"><summary>{data.services.find(s=>s.id===p.service_id)?.name} · versão {p.version}</summary><p>{p.days} dias + {p.additional_days} adicionais · início na {p.starts_at==='delivery'?'entrega':'conclusão'}</p><p>{p.terms}</p></details>)}</section>
- <section><h2>Operações</h2>{forms.map((spec,index)=><Form spec={spec} index={index}/>)}</section>
+
+ <header><h1>Garantias</h1><a class="button-secondary" href="/painel/ordens">Ver ordens</a></header>
+ {message&&<p role="alert">{message}</p>}{Astro.url.searchParams.has('salvo')&&<p role="status">Registro salvo.</p>}
+ <div class="toolbar">
+   <nav aria-label="Validade das garantias">
+     {tabs.map(([key,label])=><a aria-current={filter===key?'page':undefined} href={'?'+new URLSearchParams({prazo:key,q:query})}>{label} <b>{entries.filter(e=>key==='todas'||e.state===key).length}</b></a>)}
+   </nav>
+   <form role="search"><input type="hidden" name="prazo" value={filter}/><input type="search" name="q" aria-label="Cliente, OS ou serviço" placeholder="Cliente, OS ou serviço" value={query} maxlength="100"/><button>Buscar</button></form>
+ </div>
+ <section class="ledger" aria-label="Garantias por cliente">
+ {shown.length===0 && <div class="empty">
+   <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z"/><path d="m8 12 3 3 5-6"/></svg>
+   <h2>{data.warranties.length?'Nenhuma garantia neste filtro':'Nenhuma garantia iniciada'}</h2>
+   {data.warranties.length?<a href="/painel/garantias">Limpar filtros</a>:<p>Ao marcar o serviço como pronto para retirada, a contagem começa aqui. O prazo padrão é de 3 meses e pode ser ajustado na OS.</p>}
+ </div>}
+ {shown.map(({w,left,percent,state})=><article data-state={state}>
+  <div><a href={'/painel/ordens/'+w.order_id}><strong>{w.customer}</strong></a><small>{w.number} · {w.service}</small></div>
+  <div class="meter">
+   <div><strong>{state==='pending'?'Sem prazo':left<0?'Prazo encerrado':left===0?'Vence hoje':left===1?'1 dia restante':left+' dias restantes'}</strong>{w.ends_on&&<b>{percent}%</b>}</div>
+   {w.ends_on&&<progress max="100" value={percent} aria-label={'Garantia restante de '+w.number}/>}
+   <small>{date(w.starts_on)}{w.ends_on&&' até '+date(w.ends_on)}</small>
+  </div>
+  <span>{labels[state]}</span>
+  <details><summary>Detalhes</summary><p>{w.terms}</p>
+   {forms.filter(spec=>spec.hidden?.id===w.id).map((spec,index)=><Form spec={spec} index={index}/>)}
+  </details>
+ </article>)}
+ </section>
+ {data.claims.length>0&&<details class="more"><summary>Retornos ({data.claims.length})</summary>
+ {data.claims.map(c=><section class="staff-card"><h3><a href={'/painel/ordens/'+c.return_order_id}>{c.number}</a> · {outcomes[c.outcome as keyof typeof outcomes]}</h3>
+ <p>Origem {data.warranties.find(w=>w.id===c.warranty_id)?.number} · {c.eligible?'No prazo na abertura':'Fora do prazo ou pendente'}</p><p>{c.justification}</p><p>{c.resolution}</p>
+ {forms.filter(s=>s.command==='resolve'&&s.hidden?.id===c.id).map((spec,index)=><Form spec={spec} index={index}/>)}</section>)}</details>}
+ {(Astro.locals.staff!.owner||data.policies.length>0)&&<details class="more"><summary>Condições por serviço</summary>
+ {forms.filter(s=>s.command==='policy').map((spec,index)=><Form spec={spec} index={index}/>)}
+ {data.policies.map(p=><details class="staff-card"><summary>{data.services.find(s=>s.id===p.service_id)?.name} · versão {p.version}</summary><p>{p.days} dias + {p.additional_days} adicionais · início na {p.starts_at==='delivery'?'entrega':'conclusão'}</p><p>{p.terms}</p></details>)}</details>}
 </StaffLayout>
+<style>
+ header,.toolbar,nav,form,.meter div {display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+ header h1 {margin:0}
+ header a,button,input,nav a {padding:.6rem .85rem;font:inherit;font-size:.9rem;min-height:44px;border-radius:.6rem;color:inherit}
+ .toolbar {margin:1.5rem 0 1rem}
+ nav {justify-content:start;gap:.25rem}
+ nav a {text-decoration:none;font-weight:600}
+ nav b {margin-left:.3rem;opacity:.8}
+ nav a[aria-current],nav a:hover,button:hover {background:color-mix(in srgb,var(--color-accent) 15%,transparent)}
+ form {max-width:100%;flex-wrap:nowrap}
+ input,button,.ledger,.more {background:var(--color-surface);border:1px solid var(--color-border)}
+ input {min-width:0;flex:1}
+ button,summary {cursor:pointer;font-weight:600}
+ .ledger,.more {border-radius:1rem}
+ .empty {text-align:center;padding:3rem 1rem}
+ .empty svg {color:var(--color-accent)}
+ .empty h2 {margin:.7rem 0}
+ .empty p {max-width:48ch;margin:auto}
+ article {display:grid;grid-template-columns:1.25fr 1fr 9rem 6rem;gap:1.6rem;padding:1.25rem;align-items:center;--tone:#22b883;overflow-wrap:anywhere}
+ article+article {border-top:1px solid var(--color-border)}
+ article a {text-decoration:none}
+ article a:hover {text-decoration:underline}
+ small {display:block;color:var(--color-text-secondary);margin-top:.25rem}
+ article[data-state=soon] {--tone:var(--color-accent)}
+ article[data-state=expired],article[data-state=pending] {--tone:#90939c}
+ article span {font-size:.83rem;background:color-mix(in srgb,var(--tone) 16%,transparent);padding:.35rem .7rem;border-radius:2rem;justify-self:start}
+ .meter {font-size:.93rem;font-variant-numeric:tabular-nums}
+ progress {display:block;appearance:none;width:100%;height:.55rem;border:none;border-radius:1rem;overflow:hidden;margin:.45rem 0;background:var(--color-border)}
+ progress::-webkit-progress-bar {background:var(--color-border)}
+ progress::-webkit-progress-value {background:var(--tone);border-radius:1rem}
+ progress::-moz-progress-bar {background:var(--tone)}
+ article details[open] {grid-column:1/-1}
+ .more {padding:1rem 1.25rem;margin-top:1rem}
+ @media(max-width:56rem){article {grid-template-columns:1fr auto;gap:.8rem} .meter {grid-row:2;grid-column:1/-1} article span {grid-area:1/2} article details {grid-column:1/-1} form {width:100%}}
+ @media(max-width:30rem){nav {display:grid;grid-template-columns:1fr 1fr;width:100%} article {grid-template-columns:1fr} article span {grid-area:auto} header a {padding-inline:.5rem}}
+</style>

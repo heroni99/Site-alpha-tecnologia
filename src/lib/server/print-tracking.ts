@@ -5,7 +5,7 @@ import { trackingQrPath } from './tracking-qr';
 export async function printTracking(client: StaffClient, target: string, origin: URL, issue: boolean) {
   const request = { target, token_hash: '', code_hash: '', days: 90, allow_receipt: false };
   const { data } = await client.rpc('alpha_tracking_admin', { ...request, operation: 'read' });
-  if (!data) return { allowed: false as const };
+  if (!data || data.closed) return { allowed: false as const };
 
   const active = Boolean(data.access && !data.access.revoked_at);
   if (!issue) return { allowed: true as const, active };

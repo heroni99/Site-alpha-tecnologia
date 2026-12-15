@@ -17,7 +17,7 @@ let code='';
 if (Astro.request.method==='POST') {
   const form=await Astro.request.formData().catch(()=>null);
   const operation=form?.get('operation');
-  const days=Number(form?.get('days'));
+
   if (operation==='photos') {
     const chosen=form?.getAll('photo')??[];
     if (chosen.length<=30 && chosen.every(item=>typeof item==='string'&&orderIdentifier.test(item))) {
@@ -26,9 +26,9 @@ if (Astro.request.method==='POST') {
     }
     Astro.response.status=400;
     feedback='Confira o link vigente e as fotografias selecionadas.';
-  } else if ((operation!=='issue'&&operation!=='revoke') || (operation==='issue'&&(!Number.isInteger(days)||days<1||days>365))) {
+  } else if ((operation!=='issue'&&operation!=='revoke') || (operation==='issue'&&data.closed)) {
     Astro.response.status=400;
-    feedback='Confira a validade configurada.';
+    feedback='Acesso indisponível. Verifique a garantia.';
   } else {
     const generated=issueTrackingCredentials();
     const tokenHash=trackingDigest('token',generated.token);
@@ -38,7 +38,7 @@ if (Astro.request.method==='POST') {
       feedback='A emissão segura está indisponível.';
     } else {
       const changed=await client.rpc('alpha_tracking_admin',{
-        target,operation,token_hash:tokenHash,code_hash:codeHash,days:operation==='issue'?days:90,
+        target,operation,token_hash:tokenHash,code_hash:codeHash,days:90,
         allow_receipt:form?.has('receipt')??false,
       });
       if (!changed.error) {
@@ -70,12 +70,12 @@ const share = link ? 'https://wa.me/?text=' + encodeURIComponent('Alpha Tecnolog
     <a href={share} target="_blank" rel="noopener noreferrer">Compartilhar pelo WhatsApp</a>
     <p>Copie o link e o código agora. A reemissão invalida as credenciais anteriores.</p>
   </section>}
-  <form class="staff-card" method="post">
+  {data.closed ? <p>Portal encerrado. A reemissão está bloqueada.</p> : <form class="staff-card" method="post">
     <h2>Emitir acesso</h2>
-    <label>Validade em dias <input name="days" type="number" min="1" max="365" value={data.access?.lifetime_days??90} required /></label>
+    <p>{data.warranty_end?'Acesso até '+data.warranty_end.split('-').reverse().join('/'):'O acesso acompanha o prazo de garantia da OS.'}</p>
     <label><input name="receipt" type="checkbox" checked={data.access?.receipt_allowed??false} /> Exibir comprovante de recebimento ao cliente</label>
     <button class="button-primary" name="operation" value="issue">Emitir ou renovar acesso</button>
-  </form>
+  </form>}
   {((data.access && !data.access.revoked_at)||link) && <form class="staff-card" method="post">
     <button class="button-secondary" name="operation" value="revoke">Revogar acesso atual</button>
   </form>}

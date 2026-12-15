@@ -11,6 +11,7 @@ const {data,error}=await client.rpc('alpha_quotes_for_order',{target});
 if (!data) return new Response('Orçamentos indisponíveis.',{status:error?.code==='42501'?403:503});
 const page='/painel/ordens/orcamentos?os='+target;
 const active=data.versions.find(item=>item.state==='draft');
+const months=active ? (await client.rpc('alpha_order_operations',{target})).data?.warranty_months??3 : 3;
 const currency=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
 const states:Record<string,string>={draft:'Rascunho',estimate:'Estimativa sem aceite',issued:'Emitido',approved:'Aprovado',declined:'Recusado',superseded:'Substituído'};
 let feedback='';
@@ -104,7 +105,7 @@ if (Astro.request.method==='POST') {
       <input type="hidden" name="selected" value={active.id} />
       <label>Condições de pagamento e sinal <textarea name="terms" maxlength="2000" required>{active.terms}</textarea></label>
       <label>Prazo <input name="deadline" maxlength="250" value={active.deadline} required /></label>
-      <label>Garantia <textarea name="warranty" maxlength="1000" required>{active.warranty}</textarea></label>
+      <label>Garantia <textarea name="warranty" maxlength="1000" required>{active.warranty||months+(months===1?' mês':' meses')+' a partir da conclusão do serviço.'}</textarea></label>
       <label>Validade em dias <input name="valid_days" type="number" value="10" min="1" max="365" required /></label>
       <button class="button-primary" name="action" value="issue">Emitir versão formal</button>
 <button class="button-secondary" name="action" value="estimate" formnovalidate>Emitir como estimativa</button>

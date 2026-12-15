@@ -107,8 +107,16 @@ globalThis.fetch = async (input, init) => {
       ]});
     case '/rest/v1/rpc/alpha_find_orders':
       return Response.json([{number:'ALPHA-2026-000001',equipment:'Controle PS5',customer_name:'Cliente de teste',status:'received',status_label:'Equipamento recebido',received_at:'2026-12-14T12:00Z',issue:'Analógico com desvio'}]);
+    case '/rest/v1/rpc/alpha_warranty_data': {
+      const day=n=>new Date(Date.parse(new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date()))+n*86400000).toISOString().slice(0,10);
+      return Response.json({services:[],claims:[],policies:[],warranties:[60,7,-2].map((left,i)=>({
+        id:'teste-'+i,order_id:user.id,number:'TESTE-0'+(i+1),customer:['Ana Teste','Lucas Teste','João Teste'][i],
+        service:['Limpeza preventiva','Analógico TMR · Par','Manutenção de notebook'][i],
+        starts_on:day(left-90),ends_on:day(left),terms:'Cobertura fictícia'
+      }))});
+    }
     case '/rest/v1/rpc/alpha_order_operations':
-      return Response.json({history:[],transitions:[],technicians:[]});
+      return Response.json({history:[],transitions:[],technicians:[],revision:0,can_set_term:true,warranty_months:3});
     case '/rest/v1/rpc/alpha_order_device_fields':
     case '/rest/v1/rpc/alpha_diagnostic_for_order':
     case '/rest/v1/rpc/alpha_quotes_for_order':
@@ -209,6 +217,14 @@ assert.match(await view('ordens?view=kanban&late=1'),/status-column/);
 assert.doesNotMatch(panelHtml,/painel\/crm/);
 const orderDetail=await view('ordens/'+user.id);
 assert.match(orderDetail,/<h1[^>]*>ALPHA-2026-000001<\/h1>\s*<span[^>]*>Equipamento recebido<\/span>/);
+assert.match(orderDetail,/name="months"[^>]*value="3"/);
+const coverage=await view('garantias');
+assert.match(coverage,/60 dias restantes/);
+assert.match(coverage,/67%/);
+assert.match(coverage,/Vence em breve/);
+assert.match(coverage,/Prazo encerrado/);
+assert.doesNotMatch(await view('garantias?prazo=soon'),/Ana Teste|João Teste/);
+assert.match(await view('garantias?q=joao'),/João Teste/);
 const calendar=await view('agenda?data=2026-12-13');
 assert.match(calendar,/Ana Teste/);
 assert.match(calendar,/149,00/);

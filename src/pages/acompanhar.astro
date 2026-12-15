@@ -90,6 +90,7 @@ const states:Record<string,string>={issued:'Aguardando decisão',estimate:'Estim
       <>
         {!feedback && Astro.url.searchParams.get('decisao')==='1' && <p role="status">Sua decisão foi registrada.</p>}
         <TrackingProgress order={data}/>
+        {data.warranty_end && <p data-close={data.closes_at}>Garantia e acesso ao portal até <strong>{data.warranty_end.split('-').reverse().join('/')}</strong></p>}
         <a class="button-secondary" href={getWhatsAppUrl()} target="_blank" rel="noopener noreferrer">Falar com a Alpha pelo WhatsApp</a>
         {data.photos.length>0 && <section class="tracking-card">
           <h2>Fotografias autorizadas</h2>
@@ -140,6 +141,24 @@ const states:Record<string,string>={issued:'Aguardando decisão',estimate:'Estim
   </section>
 </BaseLayout>
 <script>
+  const closeAt=Date.parse(document.querySelector<HTMLElement>('[data-close]')?.dataset.close??'');
+  if (Number.isFinite(closeAt)) {
+    const check=()=>{
+      if(Date.now()>=closeAt) {
+        document.querySelector('.tracking')?.replaceChildren('Consulta encerrada.');
+
+      }
+    };
+    check();
+    const schedule=()=>{
+      const delay=closeAt-Date.now();
+      if(delay<=0)check();
+      else setTimeout(schedule,Math.min(86400000,delay));
+    };
+    schedule();
+    window.addEventListener('pageshow',check);
+    document.addEventListener('visibilitychange',check);
+  }
   const hash = window.location.hash.slice(1);
   const form = document.querySelector<HTMLFormElement>('#link-tracking');
   const field = form?.querySelector<HTMLInputElement>('input[name="token"]');
