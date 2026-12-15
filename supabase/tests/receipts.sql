@@ -24,6 +24,7 @@ begin
  if first_receipt->'document'->>'accessories'<>'Carregador' or first_receipt->>'issued_at' is null then
   raise exception 'Comprovante não foi emitido';
  end if;
+ if first_receipt#>>'{identity,phone}' is null or (first_receipt->'document') ?| array['cpf','phone','serial'] or jsonb_array_length(first_receipt#>'{document,checklist}')<>0 then raise exception 'Dados da via incorretos';end if;
  perform public.alpha_save_order_checklist(o,0,'{"Tela":"fault"}');
  if public.alpha_order_receipt(o,true) is distinct from first_receipt then raise exception 'Comprovante histórico foi alterado'; end if;
 end $$;

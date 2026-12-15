@@ -2,7 +2,9 @@
 export const prerender = false;
 import StaffLayout from '../../../layouts/StaffLayout.astro';
 import PrintTracking from '../../../components/PrintTracking.astro';
-import OrderPrintSheet from '../../../components/OrderPrintSheet.astro';
+import eagle from '../../../assets/images/brand/alpha-eagle.png';
+import { siteConfig } from '../../../config/site';
+import { equipmentLabel } from '../../../lib/equipment-label';
 import OrderReceiptTerms from '../../../components/OrderReceiptTerms.astro';
 import { printTracking } from '../../../lib/server/print-tracking';
 import { orderIdentifier } from '../../../lib/server/order-photos';
@@ -18,7 +20,7 @@ if (issue && data.document) return Astro.redirect('/painel/ordens/comprovante?os
 const doc = data.document;
 const tracking = doc ? await printTracking(client, target, Astro.url, preparePrint) : null;
 if (preparePrint && !tracking?.print) Astro.response.status = tracking?.allowed ? 503 : 403;
-const label: Record<string,string> = {ok:'Funcionando',fault:'Com defeito',untested:'Não testado',na:'Não aplicável'};
+const identity=data.identity;
 const date = new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
 ---
 <StaffLayout title="Imprimir ordem de serviço">
@@ -32,48 +34,47 @@ const date = new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateS
         <button class="button-secondary" type="button" data-packet-print="ambas">Imprimir ambas as vias</button>
         <button class="button-primary" type="button" data-packet-print="cliente">Salvar PDF completo</button>
       </div>}
+      {preparePrint && !tracking?.print && <p class="print-hidden" role="alert">Não foi possível gerar o QR Code. Confira o prazo da garantia e as permissões.</p>}
+      {!tracking?.print && <div class="print-hidden"><PrintTracking action={'/painel/ordens/comprovante?os='+target} allowed={tracking?.allowed??false} active={tracking?.active} showPrintButton={false}/></div>}
       {['cliente', 'empresa'].map(copy => (
         <div class="order-copy" data-copy={copy}>
-    <OrderPrintSheet title="Ordem de serviço" number={doc.number}>
-      <p><strong>Via {copy === 'cliente' ? 'do cliente' : 'da empresa'}</strong></p>
-      <section class="sheet-section">
-        <h2>Identificação e entrada</h2>
-        <dl class="sheet-fields">
-          <div><dt>Cliente</dt><dd>{doc.customer}</dd></div>
-          <div><dt>Funcionário responsável</dt><dd>{doc.receiver}</dd></div>
-          <div><dt>Recebimento</dt><dd>{date.format(new Date(doc.received_at))}</dd></div>
-          {data.issued_at && <div><dt>Emissão</dt><dd>{date.format(new Date(data.issued_at))}</dd></div>}
-        </dl>
-      </section>
-      <section class="sheet-section">
-        <h2>Equipamento recebido</h2>
-        <dl class="sheet-fields">
-          <div><dt>Equipamento</dt><dd>{doc.equipment}</dd></div>
-          <div><dt>Defeito relatado</dt><dd>{doc.issue}</dd></div>
-          {doc.accessories && <div><dt>Acessórios</dt><dd>{doc.accessories}</dd></div>}
-          {doc.condition && <div><dt>Estado de conservação</dt><dd>{doc.condition}</dd></div>}
-        </dl>
-      </section>
-      {doc.checklist.length > 0 && <section class="sheet-section">
-        <h2>Checklist de entrada</h2>
-        <table>
-          <thead><tr><th scope="col">Item</th><th scope="col">Resultado</th></tr></thead>
-          <tbody>{doc.checklist.map(item => <tr><td>{item.item}</td><td>{label[item.result] ?? 'Não testado'}</td></tr>)}</tbody>
-        </table>
-      </section>}
-      <section class="sheet-section">
-        <h2>Assinaturas de recebimento</h2>
-        <div class="sheet-fields signatures">
-          <div><strong>Cliente</strong><p>{doc.customer}</p><p>Data: ____ / ____ / ________</p></div>
-          <div><strong>Funcionário</strong><p>{doc.receiver}</p><p>Data: ____ / ____ / ________</p></div>
-        </div>
-      </section>
-      {copy === 'cliente' && preparePrint && !tracking?.print && <p class="print-hidden" role="alert">O QR Code não foi emitido. Confira suas permissões e tente novamente.</p>}
-      <PrintTracking action={'/painel/ordens/comprovante?os=' + target} allowed={copy === 'cliente' && (tracking?.allowed ?? false)} active={tracking?.active} print={tracking?.print} showPrintButton={false} />
-    </OrderPrintSheet>
-          <div class="order-terms-page">
-            <OrderReceiptTerms number={doc.number} customer={doc.customer} equipment={doc.equipment} receiver={doc.receiver} />
-          </div>
+          <article class="paper">
+            <header>
+              <img src={eagle.src} width="55" height="55" alt=""/>
+              <div><strong>{siteConfig.name}</strong>
+                <p>{siteConfig.street}, {siteConfig.number} · {siteConfig.city}/{siteConfig.state}</p>
+                <p>{siteConfig.phoneDisplay} · Via {copy==='cliente'?'do cliente':'da empresa'}</p>
+              </div>
+              <div class="number"><h1>Ordem de serviço</h1><strong>{doc.number}</strong>
+                <p>Entrada em {date.format(new Date(doc.received_at))}</p>
+              </div>
+            </header>
+            <div class="intake">
+              <dl>
+                <div><dt>Cliente</dt><dd>{doc.customer}</dd></div>
+                <div><dt>Telefone</dt><dd>{identity?.phone||'________________'} {identity?.cpf&&<><b> · CPF </b>{identity.cpf}</>}</dd></div>
+                <div><dt>Equipamento</dt><dd>{equipmentLabel(doc.equipment)}</dd></div>
+                <div><dt>Série / IMEI</dt><dd>{identity?.serial||'—'}</dd></div>
+                <div><dt>Acessórios</dt><dd>{doc.accessories||'—'}</dd></div>
+                <div><dt>Estado físico</dt><dd>{doc.condition||'—'}</dd></div>
+                <div><dt>Defeito relatado</dt><dd>{doc.issue}</dd></div>
+              </dl>
+              <aside>
+                {tracking?.print ? <>
+                  <svg role="img" aria-label="QR Code do acompanhamento" viewBox="0 0 49 49" shape-rendering="crispEdges"><rect width="49" height="49" fill="white"/><path d={tracking.print.qr} fill="black"/></svg>
+                  <b>Código {tracking.print.code}</b>
+                  <a href={tracking.print.link} rel="noreferrer">Acompanhar OS</a>
+                  <small>Leia com a câmera do celular</small>
+                </> : <b>QR Code indisponível</b>}
+              </aside>
+            </div>
+            {identity?.live&&<small>Telefone, CPF e série conforme cadastro atual.</small>}
+            <OrderReceiptTerms/>
+            <footer>
+              <div><b>Assinatura do cliente</b><p>{doc.customer}</p><p>Data ____ / ____ / ________</p></div>
+              <div><b>Responsável pelo recebimento</b><p>{doc.receiver}</p><p>Data ____ / ____ / ________</p></div>
+            </footer>
+          </article>
         </div>
       ))}
     </div>
@@ -94,13 +95,33 @@ const date = new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateS
   });
 </script>
 <style>
-  .signatures { break-inside: avoid; }
-  .signatures > div { margin-top: 7mm; border-top: 1px solid #333; padding-top: .25rem; }
-  @media screen { [data-copy="empresa"] { display: none; } }
-  @media print {
-    .order-terms-page, .order-copy + .order-copy { break-before: page; }
-    [data-print-mode="cliente"] [data-copy="empresa"],
-    [data-print-mode="empresa"] [data-copy="cliente"] { display: none; }
-    [data-print-mode="empresa"] [data-copy="empresa"] { break-before: auto; }
-  }
+ .paper {box-sizing:border-box;width:210mm;max-width:100%;margin:1rem auto;background:white;color:#151515;padding:8mm 9mm;font:10pt/1.16 Arial,sans-serif;overflow-wrap:anywhere}
+ .paper p,.paper dl,.paper dd,.paper h1 {margin:0;color:inherit;font:inherit;letter-spacing:normal}
+ header {display:flex;gap:3mm;align-items:center;border-bottom:2pt solid #b54700;padding-bottom:2mm}
+ header strong {font-size:14pt}
+ header img {object-fit:contain}
+ .number {margin-left:auto;text-align:right}
+ .number h1 {text-transform:uppercase;font-weight:bold;font-size:9pt;letter-spacing:.08em}
+ .number strong {font-size:15pt}
+ .intake {display:grid;grid-template-columns:1fr 39mm;border:1px solid #888;margin:2mm 0 3mm}
+ dl>div {display:grid;grid-template-columns:32mm 1fr;padding:1.1mm 1.5mm}
+ dl>div+div {border-top:1px solid #ccc}
+ dt {font-weight:700}
+ aside {display:flex;flex-direction:column;align-items:center;justify-content:center;border-left:1px solid #888;text-align:center;font-size:9pt}
+ aside svg {width:31mm;height:31mm}
+ aside a {color:inherit}
+ aside small {font-size:7.5pt}
+ footer {display:grid;grid-template-columns:1fr 1fr;gap:12mm;margin-top:16mm;text-align:center;break-inside:avoid}
+ footer div {border-top:1px solid #333;padding-top:1mm}
+ @media screen { [data-copy="empresa"] {display:none} }
+ @media screen and (max-width:42rem){header{flex-wrap:wrap}.intake{grid-template-columns:1fr}aside{border:0}.number{margin:0}.paper{padding:4mm}dl>div{display:block}}
+ @page {size:A4;margin:0}
+ @media print {
+   :global(html),:global(body),:global(.staff-shell) {background:#fff!important;color:#151515!important;color-scheme:light}
+   :global(.staff-header),:global(.skip-link),:global(.print-hidden){display:none!important}
+   :global(.staff-main){width:100%;max-width:none;margin:0;padding:0}
+   .paper {margin:0;max-width:none;box-decoration-break:clone}
+   [data-print-mode="ambas"] [data-copy="empresa"] {break-before:page}
+   [data-print-mode="cliente"] [data-copy="empresa"],[data-print-mode="empresa"] [data-copy="cliente"] {display:none}
+ }
 </style>

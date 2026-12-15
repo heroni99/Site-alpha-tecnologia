@@ -108,9 +108,9 @@ export type StaffDatabase = {
       alpha_status_catalog: { Args: Record<never, never>; Returns: { code: string; label: string; color: string; sort_order: number; public_label: string|null }[] };
       alpha_status_settings: { Args: { status_code: string; new_label: string; new_color: string; new_sort: number }; Returns: undefined };
       alpha_order_receipt: { Args: { target: string; issue_document: boolean }; Returns: {
-        issued_at: string | null; can_issue: boolean; document: {
+        identity: {phone:string;cpf:string|null;serial:string|null;live?:boolean}|null; issued_at: string | null; can_issue: boolean; document: {
           number: string; customer: string; equipment: string; received_at: string; receiver: string;
-          issue: string; accessories: string; condition: string; checklist: { item: string; result: string }[];
+          issue: string; accessories: string; condition: string;
         } | null;
       } };
       alpha_order_photos: { Args: { target: string }; Returns: {

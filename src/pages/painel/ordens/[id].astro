@@ -58,13 +58,12 @@ const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', d
     <section>
       <h2>Equipamento</h2>
       <a href={'/painel/agenda?os='+id}>Serviço e prazo de entrega</a>
-      <a href={'/painel/ordens/checklist?os=' + id}>Checklist</a>
       <a href={'/painel/ordens/fotos?os=' + id}>Fotos privadas</a>
       {diagnostic && <a href={'/painel/ordens/diagnostico?os=' + id}>Diagnóstico técnico</a>}
     </section>
     <section>
       <h2>Cliente</h2>
-      <a href={'/painel/ordens/comprovante?os=' + id}>Imprimir ordem de serviço e termo</a>
+      <a href={'/painel/ordens/comprovante?os=' + id}>Imprimir OS com QR Code</a>
       <a href={'/painel/ordens/documentos?os=' + id}>Documentos e impressão</a>
       {tracking && <a href={'/painel/ordens/acompanhamento?os=' + id}>Acompanhamento pelo cliente</a>}
       {order.status === 'ready' && <a href={'/painel/ordens/retirada?os=' + id}>Registrar retirada</a>}

@@ -120,8 +120,13 @@ globalThis.fetch = async (input, init) => {
     case '/rest/v1/rpc/alpha_order_device_fields':
     case '/rest/v1/rpc/alpha_diagnostic_for_order':
     case '/rest/v1/rpc/alpha_quotes_for_order':
-    case '/rest/v1/rpc/alpha_analysis_for_order':
-    case '/rest/v1/rpc/alpha_tracking_admin':return Response.json([]);
+    case '/rest/v1/rpc/alpha_analysis_for_order':return Response.json([]);
+    case '/rest/v1/rpc/alpha_order_receipt':
+      return Response.json({can_issue:true,identity:{phone:'(18) 90000-0000',cpf:'000.000.000-00',serial:'TESTE-12345'},document:{
+        number:'MODELO-0001',customer:'Ana Silva (exemplo)',receiver:'Equipe Alpha',received_at:'2026-12-15T13:30Z',
+        equipment:'Sony DualSense PS5',issue:'Analógico esquerdo com movimento involuntário.',accessories:'Cabo USB-C',condition:'Marcas leves de uso na carcaça.'
+      }});
+    case '/rest/v1/rpc/alpha_tracking_admin':return Response.json({number:'MODELO-0001',access:null});
     case '/rest/v1/rpc/alpha_reception_fields':return Response.json([]);
     case '/rest/v1/rpc/alpha_reception_options':return Response.json({categories:[{code:'notebook',label:'Notebook'}],devices:[]});
     case '/rest/v1/rpc/alpha_agenda':{
@@ -225,6 +230,11 @@ assert.match(coverage,/Vence em breve/);
 assert.match(coverage,/Prazo encerrado/);
 assert.doesNotMatch(await view('garantias?prazo=soon'),/Ana Teste|João Teste/);
 assert.match(await view('garantias?q=joao'),/João Teste/);
+const sample=(await (await post('/painel/ordens/comprovante?os='+user.id,{action:'print-tracking'},cookie)).text());
+assert.equal((sample.match(/class="paper"/g)??[]).length,2);
+assert.equal((sample.match(/QR Code do acompanhamento/g)??[]).length,2);
+assert.match(sample,/90 DIAS/);
+assert.doesNotMatch(sample,/checklist|order-terms-page/i);
 const calendar=await view('agenda?data=2026-12-13');
 assert.match(calendar,/Ana Teste/);
 assert.match(calendar,/149,00/);

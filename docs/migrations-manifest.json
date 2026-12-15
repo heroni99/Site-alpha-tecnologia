@@ -294,5 +294,12 @@
     "remote_name": "alpha_warranty_clock",
     "sha256": "0920348050a0f636e69c2960a9df9d81ba2347fd140534758e91d8ca63f409a1",
     "production_version": "20261215103119"
+  },
+  {
+    "file": "20261215115000_alpha_receipt_a4.sql",
+    "remote_version": null,
+    "remote_name": "alpha_receipt_a4",
+    "sha256": "cc45115345fc632af7319e925770c29f3a0c7505e461c3c8399b9c39b4ec9fd8",
+    "production_version": "20261215105228"
   }
 ]
