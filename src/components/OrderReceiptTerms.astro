@@ -1,30 +1,13 @@
----
-const clauses = [
-  ['Recebimento e análise técnica', 'O cliente autoriza a realização de testes, desmontagem e procedimentos necessários à identificação dos defeitos do equipamento. Eventuais valores referentes à análise técnica serão previamente informados na ordem de serviço.'],
-  ['Aprovação do orçamento', 'A execução do reparo dependerá da autorização expressa do cliente. Caso sejam identificados defeitos adicionais, será apresentado orçamento complementar para aprovação.'],
-  ['Prazos', 'Os prazos de diagnóstico e execução serão informados ao cliente. Eventuais alterações serão comunicadas e acordadas entre as partes.'],
-  ['Garantia', 'Os serviços realizados possuem garantia legal conforme o Código de Defesa do Consumidor. Eventual garantia contratual adicional será especificada no documento de entrega.'],
-  ['Dados e arquivos pessoais', 'Recomenda-se que o cliente realize backup de seus arquivos antes da entrega do equipamento. Procedimentos que possam ocasionar a exclusão de dados dependerão de autorização específica, preservadas as responsabilidades legais da assistência técnica.'],
-  ['Condições do equipamento', 'O estado físico, acessórios e eventuais avarias identificadas no recebimento serão registrados na ordem de serviço.'],
-  ['Comunicação', 'O cliente declara que os dados de contato informados estão corretos e poderão ser utilizados para comunicações relacionadas à ordem de serviço.'],
-];
----
 <section class="terms">
-  <h2>Termo de recebimento e condições gerais · v2</h2>
-  {clauses.map(([title, body], index) => <p><strong>{index+1}. {title}. </strong>{body}</p>)}
-  <section class="withdrawal">
-
-      <h2>8. PRAZO DE RETIRADA DO EQUIPAMENTO — 90 DIAS</h2>
-      <p>O cliente compromete-se a retirar o equipamento no prazo máximo de 90 (noventa) dias corridos, contados a partir da comunicação comprovada de sua disponibilidade para retirada.</p>
-      <p>Decorrido esse prazo sem a retirada, a Alpha Tecnologia poderá realizar notificação extrajudicial e adotar as medidas legais cabíveis para cobrança de valores devidos e obtenção de autorização judicial para destinação do equipamento, inclusive venda, doação ou descarte.</p>
-      <p><strong>A ausência de retirada não caracteriza automaticamente abandono ou transferência de propriedade.</strong></p>
-      </section>
-  <p><strong>9. Ciência e concordância. </strong>Declaro que tive acesso prévio às condições deste termo, compreendi seu conteúdo e recebi uma via da ordem de serviço e deste documento.</p>
+<div class="clause"><h2>8. Retirada do equipamento</h2></div>
+<p>O cliente deverá retirar o equipamento em até <b>90 dias corridos</b>, contados a partir da comunicação comprovada de que o equipamento está disponível para retirada.</p>
+<p>A partir do 91º dia, se previamente acordada, será cobrada uma taxa de guarda de R$ 10,00 por dia até a retirada. A taxa não está incluída no total desta OS.</p>
+<p>A Alpha Tecnologia poderá notificar o cliente extrajudicialmente, cobrar os valores devidos e solicitar autorização judicial para destinação do equipamento, inclusive venda, doação ou descarte.</p>
+<p><b>A falta de retirada não implica abandono nem transferência automática de propriedade.</b></p>
 </section>
 <style>
- .terms {font:12pt/1.16 Arial,sans-serif}
- .terms h2 {font:700 12pt/1.16 Arial,sans-serif;margin:0 0 1mm;letter-spacing:normal}
- .terms p {font:inherit;margin:0 0 1.2mm;color:#151515}
- .withdrawal {border:1pt solid #333;border-left:3pt solid #a34000;padding:1.5mm 2mm;margin:1mm 0;break-inside:avoid}
- .withdrawal p:last-child {margin:0}
+ .terms{border:1pt solid #282828;border-radius:2mm;padding:3mm 4mm;font:12pt/1.19 Arial,sans-serif;break-inside:avoid}
+ .terms p{margin:2mm 0 0;color:#171b20;font:inherit}
+ .clause{border-bottom:1px solid #aaa;padding-bottom:2mm}
+ .clause h2{border-left:4px solid #eb720c;padding-left:2mm;margin:0;font:700 13pt/1.2 Arial,sans-serif;letter-spacing:normal}
 </style>

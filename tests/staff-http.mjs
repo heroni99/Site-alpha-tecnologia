@@ -118,8 +118,8 @@ globalThis.fetch = async (input, init) => {
     case '/rest/v1/rpc/alpha_order_operations':
       return Response.json({history:[],transitions:[],technicians:[],revision:0,can_set_term:true,warranty_months:3});
     case '/rest/v1/rpc/alpha_order_device_fields':
-    case '/rest/v1/rpc/alpha_diagnostic_for_order':
-    case '/rest/v1/rpc/alpha_quotes_for_order':
+    case '/rest/v1/rpc/alpha_diagnostic_for_order':return Response.json([]);
+    case '/rest/v1/rpc/alpha_quotes_for_order':return Response.json({versions:[{version:1,state:'approved',total:24000,analysis_credit:0,items:[{description:'Troca de analógicos TMR',quantity:2,unit_material:4000,unit_total:12000}]}]});
     case '/rest/v1/rpc/alpha_analysis_for_order':return Response.json([]);
     case '/rest/v1/rpc/alpha_order_receipt':
       return Response.json({can_issue:true,identity:{phone:'(18) 90000-0000',cpf:'000.000.000-00',serial:'TESTE-12345'},document:{
@@ -233,7 +233,12 @@ assert.match(await view('garantias?q=joao'),/João Teste/);
 const sample=(await (await post('/painel/ordens/comprovante?os='+user.id,{action:'print-tracking'},cookie)).text());
 assert.equal((sample.match(/class="paper"/g)??[]).length,2);
 assert.equal((sample.match(/QR Code do acompanhamento/g)??[]).length,2);
-assert.match(sample,/90 DIAS/);
+assert.match(sample,/90 dias corridos/);
+assert.equal(sample.split('10,00 por dia').length,3);
+assert.match(sample,/240,00/);
+assert.match(sample,/160,00/);
+assert.match(sample,/80,00/);
+assert.doesNotMatch(sample,/Ciência e concordância|Dados e arquivos pessoais/);
 assert.doesNotMatch(sample,/checklist|order-terms-page/i);
 const calendar=await view('agenda?data=2026-12-13');
 assert.match(calendar,/Ana Teste/);
