@@ -27,7 +27,7 @@ viewQuery.set('view',board ? 'list' : 'kanban');
       <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d={board?'M2 4h16M2 10h16M2 16h16':'M4 2v16M10 2v10M16 2v13'} /></svg>
       {board ? 'Lista' : 'Kanban'}
     </a>
-    <a class="button-primary" href="/painel/clientes?acao=nova-os"><span aria-hidden="true">＋</span> Nova OS</a>
+    <a class="button-primary" href="/painel/ordens/nova"><span aria-hidden="true">＋</span> Nova OS</a>
   </header>
   <form class="staff-card filters" method="get" role="search">
     {board && <input type="hidden" name="view" value="kanban" />}

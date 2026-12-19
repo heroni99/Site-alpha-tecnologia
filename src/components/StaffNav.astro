@@ -10,7 +10,7 @@ const {access,customers,orders}=Astro.locals.navigation ?? await loadMenu();
 const finance = '/painel/financeiro';
 const groups = [
   {name:'Oficina', columns:[
-    {label:'Atendimento', links:[...(customers?[['Clientes e equipamentos','/painel/clientes'],['Nova OS','/painel/clientes?acao=nova-os']]:[])]},
+    {label:'Atendimento', links:[...(customers?[['Clientes e equipamentos','/painel/clientes'],['Nova OS','/painel/ordens/nova']]:[])]},
     {label:'Serviços',links:[...(orders?[['Agenda da equipe','/painel/agenda'],['Ordens de serviço','/painel/ordens'],['OS entregues','/painel/ordens?status=delivered']]:[]),...(access?.warranty?[['Garantias e retornos','/painel/garantias']]:[])]}
   ].filter(c=>c.links.length)},
   ...(access?.finance || access?.reports?[{name:'Financeiro',columns:[

@@ -137,8 +137,10 @@ export type StaffDatabase = {
         Args: { target: string; expected: number; operation: string; technician: string | null; next_status: string; reason: string };
         Returns: undefined;
       };
+      alpha_intake: { Args:{payload:Record<string,unknown>};Returns:{id:string;customer:string} };
+      alpha_intake_plan: { Args:{target:string}; Returns:{service:string|null;base:number|null;minutes:number|null;total:number;freight:number;discount:number;payment:string;note:string;lines:{label:string;kind:string;qty:number;cents:number;minutes:number}[]} };
       alpha_reception_options: {
-        Args: { customer: string };
+        Args: { customer: string|null };
         Returns: { categories: { code: string; label: string }[]; devices: { id: string; brand: string; model: string }[] };
       };
       alpha_documents_for_order: { Args: { target: string }; Returns: { number: string; can_issue: boolean; can_share: boolean;

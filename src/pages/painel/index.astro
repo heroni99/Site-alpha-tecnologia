@@ -24,7 +24,7 @@ const format = new Intl.NumberFormat('pt-BR');
       <p class="text-eyebrow">OPERAÇÃO DA ALPHA</p>
       <h1>Olá, {staff.display_name}.</h1>
       <p>Acompanhe as ordens e os prazos da oficina.</p>
-      {!customersError && <a class="button-primary dashboard-create" href="/painel/clientes?acao=nova-os">Nova ordem de serviço</a>}
+      {!customersError && <a class="button-primary dashboard-create" href="/painel/ordens/nova">Nova ordem de serviço</a>}
     </header>
     {overviewError && overviewError.code !== '42501' && <p role="status">O resumo das ordens está temporariamente indisponível.</p>}
     {overview && (

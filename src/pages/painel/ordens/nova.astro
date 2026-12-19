@@ -4,23 +4,37 @@ import { randomUUID } from 'node:crypto';
 import StaffLayout from '../../../layouts/StaffLayout.astro';
 const client = Astro.locals.staffClient!;
 import ScheduleFields from '../../../components/ScheduleFields.astro';
-import {appointmentFields} from '../../../lib/agenda';
-const customer = Astro.url.searchParams.get('cliente');
-const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
-if (!customer || !uuid.test(customer)) return Astro.redirect('/painel/clientes?acao=nova-os', 303);
-const { data: options, error } = await client.rpc('alpha_reception_options', { customer });
-if (!options) return new Response('Recebimento indisponível.', { status: error?.code === '42501' ? 403 : 503 });
-
-const {data: definitions} = await client.rpc('alpha_reception_fields');
-const {data:schedule}=await client.rpc('alpha_agenda',{action:'options',payload:{}});
-let message = '';
-const opened = Astro.url.searchParams.get('aberta') ?? '';
+import {localDay,appointmentFields} from '../../../lib/agenda';
 const isPost = Astro.request.method === 'POST';
 const form = isPost ? await Astro.request.formData().catch(() => null) : null;
 const fields = (key: string) => {
   const value = form?.get(key);
   return typeof value === 'string' ? value.trim() : '';
 };
+import {decimalInput} from '../../../lib/pricing-fields';
+const inline=fields('customer')==='new';
+const customer=inline?null:(fields('customer')||Astro.url.searchParams.get('cliente')||null);
+const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+if(customer&&!uuid.test(customer))return new Response('Cliente inválido.',{status:400});
+const { data: options, error } = await client.rpc('alpha_reception_options', { customer });
+if (!options) return new Response('Recebimento indisponível.', { status: error?.code === '42501' ? 403 : 503 });
+
+if(fields('lookup')==='devices')return Response.json(options.devices);
+const {data:customers}=await client.rpc('alpha_find_customers',{search_text:fields('search').slice(0,120)});
+if(fields('lookup')==='customers')return Response.json(customers??[],{status:customers?200:503});
+if(customer&&customers&&!customers.some(c=>c.id===customer)){
+ const {data:profile}=await client.rpc('alpha_customer_profile',{target:customer});
+ if(profile&&!profile.archived)customers.unshift({id:customer,display_name:profile.name,whatsapp:profile.whatsapp});
+}
+const lines=Array.from(form?.getAll('line')??[],(label,i)=>{
+ const col=(key:string)=>String(form?.getAll(key)[i]??'').trim();
+ return {reference:col('reference'),label:String(label).trim(),kind:col('kind'),qty:col('qty'),price:col('unit'),minutes:col('minutes')};
+});
+const {data: definitions} = await client.rpc('alpha_reception_fields');
+const {data:schedule}=await client.rpc('alpha_agenda',{action:'options',payload:{}});
+const catalog=schedule?.services?.filter(s=>s.days!==null&&s.cents!==null)??[];
+let message = '';
+const opened = Astro.url.searchParams.get('aberta') ?? '';
 const requestId = fields('request');
 if (isPost) {
   const device = fields('device');
@@ -36,7 +50,10 @@ if (isPost) {
   const equipmentValid = device
     ? options.devices.some(item => item.id === device)
     : options.categories.some(item => item.code === category) && brand.length > 0 && model.length > 0;
-  if (!uuid.test(requestId) || !equipmentValid || brand.length > 100 || model.length > 120 ||
+  if(deadline&&(deadline<localDay()||!Number.isFinite(Date.parse(deadline))||new Date(deadline).toISOString().slice(0,10)!==deadline)){
+    Astro.response.status=400;
+    message='Informe uma data válida a partir de hoje.';
+  } else if ((!customer&&!inline)|| (inline&&(fields('name').length<2||!/^([+0-9(). -]){10,40}$/.test(fields('phone'))))||!uuid.test(requestId) || !equipmentValid || brand.length > 100 || model.length > 120 ||
       serial.length > 100 || issue.length < 2 || issue.length > 2000 || accessories.length > 1000 ||
       condition.length > 2000 || !['normal','high'].includes(priority) ||
       (deadline && !/^\d{4}-\d{2}-\d{2}$/.test(deadline))) {
@@ -57,33 +74,60 @@ if (isPost) {
       condition_notes: condition, priority, due_on: deadline || null,
     };
     const extra=form?appointmentFields(form):null;
-    const result=extra&&(extra.service||extra.seller||extra.technician||extra.time)
-      ? await client.rpc('alpha_agenda',{action:'receive',payload:{...reception,...extra}})
-      : await client.rpc('alpha_receive_order_configured',reception);
-    const created=typeof result.data==='string'?result.data:result.data?.id;
+    try {
+    const money=(v:string)=>decimalInput(v||'0',2,100000000);
+    const selectedLines=lines.filter(l=>l.label||l.price||Number(l.minutes)||l.kind==='Serviço'||l.reference).map(l=>{
+      if(l.kind==='Peça'&&!l.reference)return {kind:l.kind,label:l.label,cents:money(l.price),qty:l.qty,minutes:l.minutes||0};
+      const entry=catalog.find(s=>s.id+':'+s.revision===l.reference);
+      if(!entry||l.kind!=='Serviço'||entry.cents!==money(l.price))throw new Error('catalog');
+      return {kind:l.kind,label:entry.label,cents:entry.cents,qty:l.qty,minutes:entry.minutes??0,
+        service_id:entry.id,estimate_revision:entry.revision,days:entry.days};
+    });
+    const result=await client.rpc('alpha_intake',{payload:{...reception,...extra,
+      name:fields('name'),phone:fields('phone'),months:fields('months')||'3',
+      note:fields('note'),payment:fields('payment'),freight:money(fields('freight')),discount:money(fields('discount')),
+      lines:selectedLines
+    }});
+    const created=result.data?.id;
     if (created) {
       const target = fields('next') === 'another'
-        ? '/painel/ordens/nova?cliente=' + customer + '&aberta=' + created
+        ? '/painel/ordens/nova?cliente=' + result.data!.customer + '&aberta=' + created
         : '/painel/ordens/' + created;
       return Astro.redirect(target, 303);
     }
     const code = result.error?.code ?? '';
-    Astro.response.status = code === '42501' ? 403 : code.startsWith('22') || code.startsWith('23') ? 400 : 503;
-    message = code==='PT409'?'A estimativa mudou. Atualize e confira o valor antes de abrir a OS.':'Confira o cadastro, a categoria do serviço e o prazo de entrega.';
+    Astro.response.status = code === '42501' ? 403 : code==='PT409'?409:code.startsWith('22') || code.startsWith('23') ? 400 : 503;
+    message = code==='23505'?'Cadastro duplicado. Selecione o cliente existente.':code==='42501'?'Seu perfil não permite esta operação.':code==='PT409'?'A estimativa mudou. Atualize e confira o valor antes de abrir a OS.':'Confira o cadastro, a categoria do serviço e o prazo de entrega.';
+    }catch(err){Astro.response.status=400;message=err instanceof Error&&err.message==='catalog'?'Selecione novamente o serviço do catálogo e confira o valor.':'Confira os valores em reais e use até duas casas decimais.';}
   }
 }
 ---
 <StaffLayout title="Nova ordem de serviço">
-  <a href="/painel/clientes?acao=nova-os">Trocar cliente</a>
-  <h1>Nova ordem de serviço</h1>
+  <header class="bar"><h1>Nova ordem de serviço</h1><a href="/painel/ordens">Cancelar</a>
+   </header>
   {uuid.test(opened) && <p class="staff-success" role="status">Ordem aberta. <a href={'/painel/ordens/' + opened}>Ver ordem anterior</a></p>}
   {message && <p role="alert">{message}</p>}
-  <form class="staff-card" method="post" id="reception-form">
+  <form class="staff-card intake" method="post" id="reception-form">
     <input type="hidden" name="request" value={uuid.test(requestId) ? requestId : randomUUID()} />
+    <fieldset class="reception-grid"><legend>01 · Cliente e equipamento</legend>
+    <div><label>Buscar cliente<input type="search" id="lookup" autocomplete="off" placeholder="Nome ou telefone" /></label>
+    <div id="matches"></div></div>
+    <button class="button-secondary" id="create" type="button">Criar novo</button>
+    <select hidden name="customer">
+     <option value="">Selecione</option><option value="new" selected={inline}>＋ Novo cliente</option>
+     {customers?.map(c=><option selected={customer===c.id} value={c.id}>{c.display_name} · {c.whatsapp}</option>)}
+    </select>
     <label>Equipamento <select name="device">
       <option value="">Cadastrar novo</option>
       {options.devices.map(d => <option value={d.id} selected={fields('device') === d.id}>{d.brand} {d.model}</option>)}
     </select></label>
+    <label>Prioridade<select name="priority"><option value="normal">Normal</option><option value="high" selected={fields('priority')==='high'}>Alta</option></select></label>
+    </fieldset>
+    <small id="lookup-status" role="status"></small>
+    <fieldset class="reception-grid" id="new-customer"><legend>Novo cliente</legend>
+     <label>Nome completo<input name="name" value={fields('name')} minlength="2" maxlength="120" required/></label>
+     <label>WhatsApp com DDD<input type="tel" name="phone" value={fields('phone')} required minlength="10" maxlength="40"/></label>
+    </fieldset>
     <fieldset id="new-device" class="reception-grid">
       <legend>Dados do novo equipamento</legend>
       <label>Categoria <select name="category"><option value="">Selecione</option>
@@ -102,15 +146,42 @@ if (isPost) {
         ))}
       </fieldset>
     ))}
+    <fieldset class="reception-grid"><legend>02 · Recebimento</legend>
     <label>Defeito relatado <textarea name="issue" minlength="2" maxlength="2000" required>{fields('issue')}</textarea></label>
     <label>Acessórios entregues <textarea name="accessories" maxlength="1000">{fields('accessories')}</textarea></label>
     <label>Estado físico e avarias <textarea name="condition" maxlength="2000">{fields('condition')}</textarea></label>
-    <p>Use os campos de recebimento apenas para dados técnicos. Credenciais do aparelho devem ficar fora da OS.</p>
-    <label>Prioridade <select name="priority"><option value="normal">Normal</option><option value="high" selected={fields('priority') === 'high'}>Alta</option></select></label>
+    </fieldset>
+    <small>Não registre senhas ou códigos de desbloqueio.</small>
     {schedule?<ScheduleFields options={schedule} form={form}/>:<label>Prazo <input name="due_on" type="date" value={fields('due_on')} /></label>}
+    <fieldset><legend>04 · Peças e serviços adicionais</legend>
+    <div id="items">
+     {(lines.length?lines:[{reference:'',kind:'Peça',label:'',qty:'1',price:'',minutes:''}]).map(l=><div class="line">
+       <label>Tipo<select name="kind"><option>Peça</option><option selected={l.kind==='Serviço'}>Serviço</option></select></label>
+       <div><label>Descrição<input name="line" value={l.label} maxlength="120" minlength="2" placeholder="Descrição do item"/></label>
+       <label hidden>Serviço cadastrado<select name="reference">
+        <option value="">Selecione</option>
+        {catalog.map(s=><option value={s.id+':'+s.revision} selected={l.reference===s.id+':'+s.revision} data-days={s.days} data-min={s.minutes} data-cents={s.cents}>{s.label} · {s.days} dias</option>)}
+       </select></label></div>
+       <label>Qtd.<input type="number" name="qty" value={l.qty} min="1" max="100" required/></label>
+       <label>Min/un.<input type="number" name="minutes" value={l.minutes} min="0" max="1440"/></label>
+       <label>R$ / un.<input inputmode="decimal" name="unit" value={l.price} placeholder="0,00"/></label>
+       <output></output><button type="button" aria-label="Excluir item">×</button>
+     </div>)}
+    </div>
+    <button class="button-secondary" type="button" id="add">＋ Adicionar item</button>
+    </fieldset>
+    <fieldset class="reception-grid"><legend>05 · Condições</legend>
+    <label>Frete (R$)<input name="freight" inputmode="decimal" value={fields('freight')} placeholder="0,00"/></label>
+    <label>Desconto (R$)<input name="discount" inputmode="decimal" value={fields('discount')} placeholder="0,00"/></label>
+    <label>Garantia em meses<input type="number" name="months" min="1" max="120" value={fields('months')||3} readonly={!Astro.locals.staff?.owner} required/></label>
+    <label>Pagamento previsto<input name="payment" maxlength="100" value={fields('payment')} placeholder="A combinar"/></label>
+    </fieldset>
+    <label>Observações internas<textarea name="note" maxlength="1500">{fields('note')}</textarea></label>
+    <div class="sum">Estimativa interna <output id="sum" aria-live="polite"></output></div>
+    <small>Valores base não incluem peças. Esta estimativa não gera orçamento, cobrança ou baixa de estoque.</small>
     <div class="staff-actions">
-      <button class="button-primary" name="next" value="open">Abrir ordem</button>
-      <button class="button-secondary" name="next" value="another">Abrir e receber outro equipamento</button>
+      <label><input type="checkbox" name="next" value="another"/> Receber outro equipamento depois</label>
+      <button type="submit" class="button-primary">Salvar OS</button>
     </div>
   </form>
 </StaffLayout>
@@ -135,6 +206,142 @@ if (isPost) {
   category?.addEventListener('change',setDeviceFields);
   device?.addEventListener('change',setDeviceFields);
   setDeviceFields();
+  const root=document.querySelector<HTMLFormElement>('#reception-form')!;
+  const customer=root.querySelector<HTMLSelectElement>('[name=customer]')!;
+  const inline=root.querySelector<HTMLFieldSetElement>('#new-customer')!;
+  const search=root.querySelector<HTMLInputElement>('#lookup')!;
+  const feedback=root.querySelector<HTMLElement>('#lookup-status')!;
+  async function lookup(params:Record<string,string>){
+    const response=await fetch(location.pathname,{method:'POST',body:new URLSearchParams(params)});
+    if(!response.ok)throw Error();
+    return response.json();
+  }
+  function sync(){
+    search.setCustomValidity(customer.value?'':'Escolha um cliente ou clique em Criar novo.');
+    inline.hidden=inline.disabled=customer.value!=='new';
+    device!.disabled=!inline.hidden;
+    setDeviceFields();
+  }
+  const matches=root.querySelector<HTMLElement>('#matches')!;
+  function choose(value:string){
+    customer.value=value;
+    matches.replaceChildren();
+    if(value!=='new')search.value=customer.selectedOptions[0].text;
+    customer.dispatchEvent(new Event('change'));
+  }
+  if(customer.value&&customer.value!=='new')search.value=customer.selectedOptions[0].text;
+  root.querySelector('#create')!.addEventListener('click',()=>{
+    const term=customer.value?'':search.value.trim();
+    choose('new');
+    search.value='';
+    const name=inline.querySelector<HTMLInputElement>('[name=name]')!;
+    const phone=inline.querySelector<HTMLInputElement>('[name=phone]')!;
+    if(term)(/^[+0-9(). -]+$/.test(term)?phone:name).value=term;
+    (name.value?phone:name).focus();
+  });
+  sync();
+  customer.addEventListener('change',async()=>{
+    const id=customer.value;
+    device!.options.length=1;
+    device!.dispatchEvent(new Event('change'));
+    sync();
+    feedback.textContent='';
+    if(!id||id==='new')return;
+    try{
+      const result=await lookup({lookup:'devices',customer:id});
+      if(id!==customer.value)return;
+      for(const d of result)device!.add(new Option(d.brand+' '+d.model,d.id));
+      feedback.textContent=result.length?'Selecione o equipamento já cadastrado ou informe um novo.':'';
+    }catch{feedback.textContent='Falha ao consultar equipamentos. Selecione o cliente novamente.'}
+  });
+  let timer=0;
+  search.oninput=()=>{
+    clearTimeout(timer);
+    matches.replaceChildren();
+    const term=search.value;
+    customer.options.length=2;
+    customer.selectedIndex=0;
+    customer.dispatchEvent(new Event('change'));
+    if(!term.trim())return;
+    timer=window.setTimeout(async()=>{
+      try{
+        const rows=await lookup({lookup:'customers',search:term});
+        if(search.value!==term||customer.value)return;
+        customer.options.length=2;
+        for(const c of rows){
+          const label=c.display_name+' · '+c.whatsapp;
+          customer.add(new Option(label,c.id));
+          const button=document.createElement('button');
+          button.type='button';
+          button.className='button-secondary';
+          button.textContent=label;
+          button.onclick=()=>choose(c.id);
+          matches.append(button);
+        }
+        feedback.textContent=rows.length?'Selecione o cliente na lista.':'Nenhum resultado. Confira a busca ou clique em Criar novo.';
+      }catch{feedback.textContent='Não foi possível buscar clientes.'}
+    },350);
+  };
+  const items=root.querySelector<HTMLElement>('#items')!;
+  const prototype=items.firstElementChild!.cloneNode(true) as HTMLElement;
+  const format=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+  const amount=(v:string)=>Math.round(Number(v.trim().replace(',','.'))*100);
+  function totals(){
+    root.dispatchEvent(new Event('estimate'));
+    const data=new FormData(root);
+    const service=root.querySelector<HTMLSelectElement>('[name=service]')?.selectedOptions[0];
+    let sum=Number(service?.dataset.cents||0)+amount(String(data.get('freight')))-amount(String(data.get('discount')));
+    items.querySelectorAll('.line').forEach((row,i)=>{
+      const cents=amount(String(data.getAll('unit')[i]))*Number(data.getAll('qty')[i]);
+      row.querySelector('output')!.textContent=Number.isFinite(cents)?format.format(cents/100):'—';
+      sum+=cents;
+    });
+    root.querySelector('#sum')!.textContent=Number.isFinite(sum)&&sum>=0?format.format(sum/100):'Confira os valores';
+  }
+  function add(){
+    if(items.children.length>=30)return;
+    const row=prototype.cloneNode(true) as HTMLElement;
+    row.querySelector('select')!.selectedIndex=0;
+    row.querySelectorAll('input').forEach(i=>i.value=i.name==='qty'?'1':'');
+    items.append(row);
+    bind(row);
+    row.querySelector('input')!.focus();
+    totals();
+  }
+  root.querySelector('#add')!.addEventListener('click',add);
+  items.onclick=e=>{
+    const button=(e.target as Element).closest('button');
+    if(!button)return;
+    button.closest('.line')!.remove();
+    if(!items.children.length)add();
+    totals();
+  };
+  function bind(row:Element){
+    const linked=row.querySelector('select')!.value==='Serviço';
+    const picker=row.querySelector<HTMLSelectElement>('[name=reference]')!;
+    const label=row.querySelector<HTMLInputElement>('[name=line]')!;
+    const unit=row.querySelector<HTMLInputElement>('[name=unit]')!;
+    const minutes=row.querySelector<HTMLInputElement>('[name=minutes]')!;
+    label.parentElement!.hidden=linked;
+    picker.parentElement!.hidden=!linked;
+    picker.required=linked;
+    if(!linked)picker.value='';
+    if(linked||unit.readOnly){
+      const option=picker.selectedOptions[0];
+      label.value=picker.value?option.text.split(' · ').slice(0,-1).join(' · '):'';
+      unit.value=picker.value?(Number(option.dataset.cents)/100).toFixed(2).replace('.',','):'';
+      minutes.value=option.dataset.min??'';
+    }
+    unit.readOnly=minutes.readOnly=linked;
+  }
+  items.querySelectorAll('.line').forEach(bind);
+  items.addEventListener('change',e=>{
+    const input=e.target as HTMLInputElement;
+    if(['kind','reference'].includes(input.name))bind(input.closest('.line')!);
+  });
+  root.addEventListener('input',totals);
+  root.addEventListener('change',totals);
+  totals();
 </script>
 
 <style>
@@ -145,4 +352,24 @@ if (isPost) {
     min-inline-size: 0;
   }
   .reception-grid label + label { margin-top: 0; }
+  .bar,.sum{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+  .bar h1{margin:0 auto 0 0;font-size:clamp(1.4rem,3vw,2rem);letter-spacing:normal}
+  .bar a{font-size:.94rem}
+  form.intake{max-width:none;width:100%;padding:clamp(.7rem,2vw,1.4rem);gap:.9rem;font-size:.93rem;grid-template-columns:minmax(0,1fr)}
+  .intake :global(fieldset){min-width:0;margin:0;padding:.7rem 0 0;border:0;border-top:1px solid var(--color-border)}
+  .intake :global(legend){font-weight:700;color:var(--color-accent);padding:0 .7rem 0 0}
+  .intake :global(label){min-width:0;margin:0!important}
+  .intake :global(textarea){min-height:4rem;height:4.5rem}
+  .intake :global(input:not([type=checkbox])),.intake :global(select){min-height:2.6rem;padding:.45rem .6rem;font-size:.95rem}
+  .intake [hidden]{display:none!important}
+  #create{align-self:end}
+  #matches{display:grid;gap:.25rem}
+  .line>div{min-width:0}
+  .line{display:grid;grid-template-columns:1.25fr 3fr .75fr .9fr 1.1fr auto auto;align-items:end;gap:.6rem;margin-bottom:.65rem}
+  .line button,.line output{line-height:2.6rem}
+  .line button{color:inherit;background:none;border:0;font-size:1.4rem;cursor:pointer;padding:0 .75rem}
+  .sum{justify-content:space-between;padding:1rem;background:var(--color-background);border-block:1px solid var(--color-border)}
+  #sum{font-size:1.4rem;font-weight:700}
+  #lookup-status:empty{display:none}
+  @media(max-width:55rem){.line{grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1px solid var(--color-border);padding:.75rem 0}.line label:nth-child(2){grid-row:1;grid-column:1/-1}}
 </style>

@@ -128,6 +128,20 @@ globalThis.fetch = async (input, init) => {
       }});
     case '/rest/v1/rpc/alpha_tracking_admin':return Response.json({number:'MODELO-0001',access:null});
     case '/rest/v1/rpc/alpha_reception_fields':return Response.json([]);
+    case '/rest/v1/rpc/alpha_customer_profile':return Response.json({name:'Teste',whatsapp:'5518000000000'});
+    case '/rest/v1/rpc/alpha_intake':{
+      const {payload}=await req.json();
+      assert.equal(payload.name,'Teste de entrada');
+      assert.equal(payload.customer,null);
+      assert.equal(payload.months,'3');
+      if(payload.lines[0].kind==='Serviço'){
+        assert.deepEqual(payload.lines[0],{kind:'Serviço',label:'Reparo da dobradiça',cents:24000,qty:'1',minutes:120,service_id:'hinge',estimate_revision:1,days:7});
+        assert.equal(payload.service,null);
+      }else assert.equal(payload.lines[0].cents,1234);
+      assert.equal(payload.discount,100);
+      return Response.json({id:user.id,customer:user.id});
+    }
+    case '/rest/v1/rpc/alpha_intake_plan':return Response.json(null);
     case '/rest/v1/rpc/alpha_reception_options':return Response.json({categories:[{code:'notebook',label:'Notebook'}],devices:[]});
     case '/rest/v1/rpc/alpha_agenda':{
       const {action,payload}=await req.json();
@@ -138,7 +152,7 @@ globalThis.fetch = async (input, init) => {
         assert.equal(payload.category,'controller');
         return Response.json({id:'fixture'});
       }
-      if(action==='options')return Response.json({manage:true,assign:true,people:[{id:'tech',name:'Técnico teste',role:'technician'},{id:'sales',name:'Vendedor teste',role:'seller'}],categories:[{code:'notebook',label:'Notebook'},{code:'controller',label:'Controle'}],services:[service]});
+      if(action==='options')return Response.json({manage:true,assign:true,people:[{id:'tech',name:'Técnico teste',role:'technician'},{id:'sales',name:'Vendedor teste',role:'seller'}],categories:[{code:'notebook',label:'Notebook'},{code:'controller',label:'Controle'}],services:[service,{...service,id:'hinge',label:'Reparo da dobradiça',cents:24000,days:7,minutes:120}]});
       return Response.json({rows:['13','14','14','15','16','16','18','19'].map((d,i)=>({...service,service_id:service.id,id:'sample-'+i,number:'OS-'+(100+i),customer:['Ana Teste','Bruno Exemplo','Carla Teste','Diego Exemplo'][i%4],equipment:'Notebook',technician:'Técnico teste',technician_id:'tech',time:i%2?'10:00':'14:00',status:i%3?'repair':'ready',status_label:i%3?'Em manutenção':'Pronto para retirada',due_on:'2026-12-'+d})).filter(r=>!payload.target||r.id===payload.target)});
     }
     case '/rest/v1/rpc/alpha_staff_directory':
@@ -256,6 +270,18 @@ for(const kind of ['unit','pair']){
  assert.ok(service.includes('value="'+kind+'" selected'));
 }
 assert.equal((await post('/painel/servicos',{label:'Troca de analógico TMR K-Silver',variant:'pair',category:'controller',price:'145,00',days:1,minutes:60,revision:0},cookie)).status,303);
+const draft={customer:'new',name:'Teste de entrada',phone:'5518000000000',request:user.id,category:'notebook',brand:'Teste',model:'Exemplo',issue:'Dobradiça',priority:'normal',line:'Peça teste',kind:'Peça',unit:'12,34',qty:'2',discount:'1'};
+assert.equal((await post('/painel/ordens/nova',draft,cookie)).status,303);
+assert.equal((await post('/painel/ordens/nova',{...draft,unit:'-3'},cookie)).status,400);
+const hinge={...draft,kind:'Serviço',line:'Dobradiça',reference:'hinge:1',qty:'1',minutes:'1',unit:'240,00',service:''};
+assert.equal((await post('/painel/ordens/nova',hinge,cookie)).status,303);
+for(const bad of [{reference:''},{reference:'hinge:2'},{unit:'0,01'},{due_on:'2020-01-01'},{due_on:'2030-02-30'}]){
+ assert.equal((await post('/painel/ordens/nova',{...hinge,...bad},cookie)).status,400);
+}
+const matches=await post('/painel/ordens/nova',{lookup:'customers',search:'Ana'},cookie);
+assert.equal((await matches.json()).length,1);
+const intake=await view('ordens/nova');
+for(const label of ['Novo cliente','Peças e serviços adicionais','Garantia em meses','Salvar OS']) assert.ok(intake.includes(label));
 assert.match(await view('ordens/nova?cliente='+user.id),/Serviço e entrega/);
 const directory=await view('clientes?acao=nova-os&q=Ana');
 assert.match(directory,/Ana Teste/);

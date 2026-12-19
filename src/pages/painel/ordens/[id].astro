@@ -14,6 +14,8 @@ const {data: diagnostic} = await client.rpc('alpha_diagnostic_for_order',{target
 const {data: quotes} = await client.rpc('alpha_quotes_for_order',{target:id});
 const {data: analysis} = await client.rpc('alpha_analysis_for_order',{target:id});
 const {data: tracking} = await client.rpc('alpha_tracking_admin',{target:id,operation:'read',token_hash:'',code_hash:'',days:90,allow_receipt:false});
+const {data:plan}=await client.rpc('alpha_intake_plan',{target:id});
+import {brl} from '../../../lib/server/business';
 let feedback = '';
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData().catch(() => null);
@@ -54,6 +56,13 @@ const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', d
     <p>{equipmentLabel(order.equipment)} · {order.customer_name}</p>
   </header>
   {operations?.warranty_end && <p>Garantia e portal até <strong>{operations.warranty_end.split('-').reverse().join('/')}</strong></p>}
+  {plan&&<details class="intake-summary">
+   <summary>Estimativa na abertura · {brl(plan.total)} · uso interno</summary>
+   {plan.service&&<p>{plan.service} · {plan.base?brl(plan.base):'A orçar'} · {plan.minutes} min</p>}
+   {plan.lines.map(line=><p>{line.kind} · {line.label} · {line.qty} × {brl(line.cents)} {line.minutes?' · '+line.minutes+' min/un.':''}</p>)}
+   <p>Frete {brl(plan.freight)} · Desconto {brl(plan.discount)} · {plan.payment||'Pagamento a combinar'}</p>
+   {plan.note&&<p>{plan.note}</p>}
+  </details>}
   <nav class="order-tools" aria-label="Ferramentas da ordem">
     <section>
       <h2>Equipamento</h2>

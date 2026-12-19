@@ -41,7 +41,7 @@ const extras=[{name:'Vencidas antes deste período',entries:rows.filter(r=>r.due
  <div class="agenda">
  <header><h1>Agenda da equipe</h1>
  {options?.manage&&<><a href="/painel/servicos">Serviços e prazos</a><a href="/painel/funcionarios">Vendedores e técnicos</a></>}
- {options&&<a class="button-primary" href="/painel/clientes?acao=nova-os">+ Nova OS</a>}</header>
+ {options&&<a class="button-primary" href="/painel/ordens/nova">+ Nova OS</a>}</header>
  {item?<>
   <a href={href(item.due_on??today)}>← Ver semana da entrega</a>
   <section class="staff-card">

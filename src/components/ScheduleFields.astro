@@ -7,22 +7,23 @@ const {options,item,form}=Astro.props;
 const services=options.services?.filter(s=>s.days!==null&&s.id!==item?.service_id)??[];
 const today=localDay();
 const selected=(key:string,value?:string|null)=>String(form?.get(key)??value??'');
-const text=(cents:number|null,days:number|null,minutes:number|null)=>brl(cents)+' · '+days+' dia(s) corridos · '+duration(minutes??0)+' de bancada';
+const text=(cents:number|null,days:number|null,minutes:number|null)=>((cents===0)?'A orçar':brl(cents))+' · '+days+' dia(s) corridos · '+duration(minutes??0)+' de bancada';
 ---
 <fieldset data-schedule data-today={today}>
- <legend>Serviço e entrega</legend>
+ <legend>{!item?'03 · ':''}Serviço e entrega</legend>
+ <div class="choose"><label>Localizar serviço<input type="search" placeholder="Ex. dobradiça, PS5, analógico" autocomplete="off"/></label>
  <label>Serviço principal
   <select name="service">
-   <option value="">A definir</option>
+   <option value="">Selecione</option>
    {item?.service_id&&<option value={item.service_id+':0'} selected data-info={text(item.cents,item.days,item.minutes)}>{item.label} · valor da OS</option>}
-   {services.map(s=><option value={s.id+':'+s.revision} data-days={s.days} data-info={text(s.cents,s.days,s.minutes)} selected={selected('service')===s.id+':'+s.revision}>{s.label} · {text(s.cents,s.days,s.minutes)}</option>)}
+   {services.map(s=><option value={s.id+':'+s.revision} data-category={s.category} data-cents={s.cents} data-days={s.days} data-info={text(s.cents,s.days,s.minutes)} selected={selected('service')===s.id+':'+s.revision}>{s.label}</option>)}
   </select>
- </label>
+ </label></div>
  <output aria-live="polite"></output>
  <small>Estimativa interna. O orçamento continua sujeito à aprovação.</small>
  {options.manage&&<a href="/painel/servicos" target="_blank" rel="noopener noreferrer">Gerenciar serviços</a>}
  <div>
-  <label>Entrega prevista<input name="due_on" type="date" value={selected('due_on',item?.due_on)}/></label>
+  <label>Entrega prevista<input min={!item?today:undefined} name="due_on" type="date" value={selected('due_on',item?.due_on)}/></label>
   <label>Horário de entrega<input name="time" type="time" value={selected('time',item?.time)}/></label>
   {['seller','technician'].filter(role=>role==='seller'||options.assign).map(role=>
    <label>{role==='seller'?'Vendedor':'Técnico'}
@@ -31,27 +32,74 @@ const text=(cents:number|null,days:number|null,minutes:number|null)=>brl(cents)+
     </select>
    </label>)}
  </div>
+ { !item&&<><small data-unassigned>Sem técnico atribuído. Quem só vê as próprias OS não verá esta ordem.</small><small role="status" data-warning></small></>}
 </fieldset>
 <script>
  import {shift} from '../lib/agenda';
  for(const box of document.querySelectorAll<HTMLElement>('[data-schedule]')){
   const service=box.querySelector('select')!;
   const due=box.querySelector<HTMLInputElement>('[name=due_on]')!;
+  const intake=box.closest('#reception-form');
+  const hour=box.querySelector<HTMLInputElement>('[name=time]')!;
+  function warn(){
+   if(!intake)return;
+   box.querySelector<HTMLElement>('[data-unassigned]')!.hidden=Boolean(box.querySelector<HTMLSelectElement>('[name=technician]')?.value);
+   const day=due.valueAsDate?.getUTCDay();
+   const outside=hour.value&&(hour.value<'09:00'||hour.value>=(day===6?'14:00':'18:00')||day===0);
+   box.querySelector('[data-warning]')!.textContent=[
+    due.value&&due.value<due.min?'Escolha hoje ou uma data futura.':'',
+    day===0||day===6?'Fim de semana. Confirme a disponibilidade.':'',
+    outside?'Horário fora do expediente.':''
+   ].filter(Boolean).join(' ');
+  }
   let manual=Boolean(due.value);
   due.addEventListener('input',()=>manual=Boolean(due.value));
   function update(){
    const {info,days}=service.selectedOptions[0].dataset;
    box.querySelector('output')!.textContent=info??'';
-   if(!manual)due.value=days?shift(box.dataset.today!,Number(days)):'';
+   const terms=Array.from(intake?.querySelectorAll<HTMLOptionElement>('[name=reference] option:checked')??[],o=>o.dataset.days);
+   const values=[days,...terms].filter(v=>v!==undefined).map(Number);
+   if(!manual)due.value=values.length?shift(box.dataset.today!,Math.max(...values)):'';
+   warn();
   }
+  intake?.addEventListener('estimate',update);
   service.addEventListener('change',update);
-  update();
+  const query=box.querySelector<HTMLInputElement>('[type=search]')!;
+  const category=box.closest('form')?.querySelector<HTMLSelectElement>('[name=category]');
+  const device=box.closest('form')?.querySelector<HTMLSelectElement>('[name=device]');
+  const all=Array.from(service.options);
+  const normalize=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  function filter(){
+   const code=device?.value?'':category?.value;
+   const before=service.value;
+   const matches=all.filter(o=>(!code||!o.dataset.category||o.dataset.category===code)&&
+     (!o.value||o.dataset.days===undefined||normalize(query.value).split(/\s+/).every(t=>normalize(o.text).includes(t))));
+   service.replaceChildren(...matches);
+   service.value=matches.some(o=>o.value===before)?before:'';
+   service.options[0].textContent=matches.length===1?'Nenhum serviço encontrado':'Selecione';
+   if(before!==service.value)service.dispatchEvent(new Event('change',{bubbles:true}));
+   update();
+  }
+  if(intake)query.addEventListener('keydown',event=>{
+   if(event.key!=='Enter')return;
+   event.preventDefault();
+   if(service.options.length===2){
+    service.selectedIndex=1;
+    service.dispatchEvent(new Event('change',{bubbles:true}));
+   }else service.focus();
+  });
+  query.addEventListener('input',filter);
+  category?.addEventListener('change',filter);
+  device?.addEventListener('change',filter);
+  filter();
  }
 </script>
 <style>
+ .choose{grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))}
  fieldset{min-width:0}
  legend,output{font-weight:700}
  output,small,a{display:block;margin-block:.4rem}
+ small[hidden]{display:none}
  output,a{color:var(--color-accent)}
  div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.8rem}
  fieldset div label{margin:0;min-width:0}
