@@ -110,8 +110,8 @@ if (isPost) {
   <form class="staff-card intake" method="post" id="reception-form">
     <input type="hidden" name="request" value={uuid.test(requestId) ? requestId : randomUUID()} />
     <fieldset class="reception-grid"><legend>01 · Cliente e equipamento</legend>
-    <div><label>Buscar cliente<input type="search" id="lookup" autocomplete="off" placeholder="Nome ou telefone" /></label>
-    <div id="matches"></div></div>
+    <div class="customer-search"><label>Buscar cliente<input type="search" id="lookup" autocomplete="off" placeholder="Digite o nome ou telefone" role="combobox" aria-autocomplete="list" aria-controls="matches" aria-expanded="false" /></label>
+    <div id="matches" role="listbox" hidden></div></div>
     <button class="button-secondary" id="create" type="button">Criar novo</button>
     <select hidden name="customer">
      <option value="">Selecione</option><option value="new" selected={inline}>＋ Novo cliente</option>
@@ -124,9 +124,12 @@ if (isPost) {
     <label>Prioridade<select name="priority"><option value="normal">Normal</option><option value="high" selected={fields('priority')==='high'}>Alta</option></select></label>
     </fieldset>
     <small id="lookup-status" role="status"></small>
-    <fieldset class="reception-grid" id="new-customer"><legend>Novo cliente</legend>
+    <div class="customer-backdrop" id="customer-backdrop" hidden></div>
+    <fieldset class="customer-drawer" id="new-customer" role="dialog" aria-modal="true" aria-label="Cadastrar novo cliente"><legend>Novo cliente</legend>
+     <p>Cadastre o cliente sem sair da ordem de serviço.</p>
      <label>Nome completo<input name="name" value={fields('name')} minlength="2" maxlength="120" required/></label>
      <label>WhatsApp com DDD<input type="tel" name="phone" value={fields('phone')} required minlength="10" maxlength="40"/></label>
+     <div class="drawer-actions"><button type="button" class="button-secondary" id="close-customer">Cancelar</button><button type="button" class="button-primary" id="confirm-customer">Usar este cliente</button></div>
     </fieldset>
     <fieldset id="new-device" class="reception-grid">
       <legend>Dados do novo equipamento</legend>
@@ -211,6 +214,19 @@ if (isPost) {
   const inline=root.querySelector<HTMLFieldSetElement>('#new-customer')!;
   const search=root.querySelector<HTMLInputElement>('#lookup')!;
   const feedback=root.querySelector<HTMLElement>('#lookup-status')!;
+  const matches=root.querySelector<HTMLElement>('#matches')!;
+  const backdrop=root.querySelector<HTMLElement>('#customer-backdrop')!;
+  const create=root.querySelector<HTMLButtonElement>('#create')!;
+  const name=inline.querySelector<HTMLInputElement>('[name=name]')!;
+  const phone=inline.querySelector<HTMLInputElement>('[name=phone]')!;
+  let previousCustomer=customer.value;
+  function closeDrawer(restore=false){
+    inline.hidden=true;
+    backdrop.hidden=true;
+    document.body.classList.remove('customer-drawer-open');
+    if(restore){ customer.value=previousCustomer; customer.dispatchEvent(new Event('change')); }
+    create.focus();
+  }
   async function lookup(params:Record<string,string>){
     const response=await fetch(location.pathname,{method:'POST',body:new URLSearchParams(params)});
     if(!response.ok)throw Error();
@@ -218,27 +234,39 @@ if (isPost) {
   }
   function sync(){
     search.setCustomValidity(customer.value?'':'Escolha um cliente ou clique em Criar novo.');
-    inline.hidden=inline.disabled=customer.value!=='new';
-    device!.disabled=!inline.hidden;
+    inline.disabled=customer.value!=='new';
+    if(customer.value!=='new')inline.hidden=backdrop.hidden=true;
+    device!.disabled=customer.value==='new';
     setDeviceFields();
   }
-  const matches=root.querySelector<HTMLElement>('#matches')!;
   function choose(value:string){
     customer.value=value;
     matches.replaceChildren();
+    matches.hidden=true;
+    search.setAttribute('aria-expanded','false');
+    closeDrawer();
     if(value!=='new')search.value=customer.selectedOptions[0].text;
     customer.dispatchEvent(new Event('change'));
   }
   if(customer.value&&customer.value!=='new')search.value=customer.selectedOptions[0].text;
-  root.querySelector('#create')!.addEventListener('click',()=>{
+  create.addEventListener('click',()=>{
     const term=customer.value?'':search.value.trim();
+    previousCustomer=customer.value;
     choose('new');
-    search.value='';
-    const name=inline.querySelector<HTMLInputElement>('[name=name]')!;
-    const phone=inline.querySelector<HTMLInputElement>('[name=phone]')!;
-    if(term)(/^[+0-9(). -]+$/.test(term)?phone:name).value=term;
+    if(term && !name.value)(/^[+0-9(). -]+$/.test(term)?phone:name).value=term;
+    inline.hidden=backdrop.hidden=false;
+    document.body.classList.add('customer-drawer-open');
     (name.value?phone:name).focus();
   });
+  root.querySelector('#close-customer')!.addEventListener('click',()=>closeDrawer(true));
+  backdrop.addEventListener('click',()=>closeDrawer(true));
+  root.querySelector('#confirm-customer')!.addEventListener('click',()=>{
+    if(!name.reportValidity()||!phone.reportValidity())return;
+    search.value=name.value;
+    closeDrawer();
+    feedback.textContent='Novo cliente pronto para ser salvo com a OS.';
+  });
+  inline.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();closeDrawer(true)}});
   sync();
   customer.addEventListener('change',async()=>{
     const id=customer.value;
@@ -258,11 +286,14 @@ if (isPost) {
   search.oninput=()=>{
     clearTimeout(timer);
     matches.replaceChildren();
+    matches.hidden=true;
+    search.setAttribute('aria-expanded','false');
     const term=search.value;
     customer.options.length=2;
     customer.selectedIndex=0;
     customer.dispatchEvent(new Event('change'));
     if(!term.trim())return;
+    feedback.textContent='Buscando clientes…';
     timer=window.setTimeout(async()=>{
       try{
         const rows=await lookup({lookup:'customers',search:term});
@@ -274,10 +305,13 @@ if (isPost) {
           const button=document.createElement('button');
           button.type='button';
           button.className='button-secondary';
+          button.setAttribute('role','option');
           button.textContent=label;
           button.onclick=()=>choose(c.id);
           matches.append(button);
         }
+        matches.hidden=!rows.length;
+        search.setAttribute('aria-expanded',String(Boolean(rows.length)));
         feedback.textContent=rows.length?'Selecione o cliente na lista.':'Nenhum resultado. Confira a busca ou clique em Criar novo.';
       }catch{feedback.textContent='Não foi possível buscar clientes.'}
     },350);
@@ -363,7 +397,15 @@ if (isPost) {
   .intake :global(input:not([type=checkbox])),.intake :global(select){min-height:2.6rem;padding:.45rem .6rem;font-size:.95rem}
   .intake [hidden]{display:none!important}
   #create{align-self:end}
-  #matches{display:grid;gap:.25rem}
+  .customer-search{position:relative;min-width:0}
+  #matches:not([hidden]){position:absolute;z-index:20;top:100%;left:0;right:0;display:grid;gap:.2rem;max-height:18rem;overflow:auto;padding:.35rem;background:var(--color-background);border:1px solid var(--color-border);border-radius:.65rem;box-shadow:0 12px 30px #0008}
+  #matches button{text-align:left;min-height:2.75rem;white-space:normal}
+  .customer-backdrop:not([hidden]){position:fixed;z-index:80;inset:0;background:#0009}
+  .customer-drawer:not([hidden]){position:fixed;z-index:81;inset:0 0 0 auto;display:flex;flex-direction:column;gap:1rem;width:min(100%,26rem);height:100dvh;overflow:auto;padding:clamp(1.25rem,3vw,2rem);background:var(--color-background);border:0;border-left:2px solid var(--color-accent);box-shadow:-1rem 0 3rem #0007}
+  .customer-drawer legend{font-size:1.35rem}
+  .customer-drawer p{margin:0}
+  .drawer-actions{display:flex;gap:.75rem;flex-wrap:wrap;margin-top:auto}
+  :global(body.customer-drawer-open){overflow:hidden}
   .line>div{min-width:0}
   .line{display:grid;grid-template-columns:1.25fr 3fr .75fr .9fr 1.1fr auto auto;align-items:end;gap:.6rem;margin-bottom:.65rem}
   .line button,.line output{line-height:2.6rem}
