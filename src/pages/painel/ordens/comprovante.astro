@@ -36,6 +36,11 @@ const warranty=until?'Até '+until.split('-').reverse().join('/'):quote?.warrant
 const tracking = doc ? await printTracking(client, target, Astro.url, preparePrint) : null;
 if (preparePrint && !tracking?.print) Astro.response.status = tracking?.allowed ? 503 : 403;
 const identity=data.identity;
+function customerCpf(value?: string | null) {
+  if (!value?.trim()) return '—';
+  const digits = value.replace(/\D/g, '');
+  return '***.***.***-' + (digits.length === 11 ? digits.slice(-2) : '**');
+}
 const date = new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
 ---
 <StaffLayout title="Imprimir ordem de serviço">
@@ -68,7 +73,7 @@ const date = new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateS
               <dl>
                 <div><dt>Cliente</dt><dd>{doc.customer}</dd></div>
                 <div><dt>Telefone</dt><dd>{identity?.phone||'—'}</dd></div>
-                <div><dt>CPF</dt><dd>{identity?.cpf||'—'}</dd></div>
+                <div><dt>CPF</dt><dd>{copy==='cliente' ? customerCpf(identity?.cpf) : (identity?.cpf||'—')}</dd></div>
                 <div class="two"><dt>Equipamento</dt><dd>{equipmentLabel(doc.equipment)}</dd></div>
                 <div><dt>Série / IMEI</dt><dd>{identity?.serial||'—'}</dd></div>
                 <div class="full"><dt>Problema relatado</dt><dd>{doc.issue}</dd></div>
