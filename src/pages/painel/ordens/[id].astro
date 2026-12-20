@@ -8,11 +8,15 @@ const client = Astro.locals.staffClient!;
 const { data, error } = await client.rpc('alpha_find_orders', { search_text: '', order_id: id });
 const order = data?.[0];
 if (!order) return new Response(error ? 'Consulta indisponível.' : 'Ordem não encontrada.', { status: error ? 503 : 404 });
-const { data: operations } = await client.rpc('alpha_order_operations', { target: id });
-const {data: deviceFields} = await client.rpc('alpha_order_device_fields',{target:id});
-const {data: diagnostic} = await client.rpc('alpha_diagnostic_for_order',{target:id});
-const {data: quotes} = await client.rpc('alpha_quotes_for_order',{target:id});
-const {data: analysis} = await client.rpc('alpha_analysis_for_order',{target:id});
+const [{data:operations},{data:deviceFields},{data:diagnostic}] = await Promise.all([
+ client.rpc('alpha_order_operations',{target:id}),
+ client.rpc('alpha_order_device_fields',{target:id}),
+ client.rpc('alpha_diagnostic_for_order',{target:id}),
+]);
+const [{data:quotes},{data:analysis}] = await Promise.all([
+ client.rpc('alpha_quotes_for_order',{target:id}),
+ client.rpc('alpha_analysis_for_order',{target:id}),
+]);
 const {data: tracking} = await client.rpc('alpha_tracking_admin',{target:id,operation:'read',token_hash:'',code_hash:'',days:90,allow_receipt:false});
 const {data:plan}=await client.rpc('alpha_intake_plan',{target:id});
 import {brl} from '../../../lib/server/business';

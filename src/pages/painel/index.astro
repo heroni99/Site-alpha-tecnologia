@@ -1,16 +1,17 @@
 ---
 export const prerender = false;
 import StaffLayout from '../../layouts/StaffLayout.astro';
+import { menuAccess } from '../../lib/server/staff';
 const staff = Astro.locals.staff!;
 const client = Astro.locals.staffClient!;
 const [
-  { data: business },
+  business,
   { data: overview, error: overviewError },
   { error: customersError },
 ] = await Promise.all([
-  client.rpc('alpha_business_capabilities'),
+  menuAccess(Astro.locals),
   client.rpc('alpha_order_overview'),
-  client.rpc('alpha_find_customers', { search_text: '' }),
+  client.rpc('alpha_find_customers', { search_text: '' }).select('id').limit(1),
 ]);
 Astro.locals.navigation = { access: business, customers: !customersError, orders: Boolean(overview) };
 const statuses = (overview?.statuses ?? []).filter(status => status.total > 0);

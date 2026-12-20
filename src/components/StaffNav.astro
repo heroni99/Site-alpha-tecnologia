@@ -1,12 +1,10 @@
 ---
 import { settings } from '../lib/staff-settings';
 const staff = Astro.locals.staff!;
-const client = Astro.locals.staffClient!;
-async function loadMenu() {
- const business=await client.rpc('alpha_business_capabilities');
- return {access:business.data, customers:true, orders:true};
-}
-const {access,customers,orders}=Astro.locals.navigation ?? await loadMenu();
+import { menuAccess } from '../lib/server/staff';
+const {access,customers,orders}=Astro.locals.navigation ?? {
+ access:await menuAccess(Astro.locals), customers:true, orders:true
+};
 const finance = '/painel/financeiro';
 const groups = [
   {name:'Oficina', columns:[

@@ -10,9 +10,9 @@ process.env.SUPABASE_PUBLISHABLE_KEY = 'local-test-key';
 process.env.SUPABASE_SECRET_KEY = 'mock-server-key';
 process.env.STAFF_APP_ORIGIN = origin;
 const encode = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');
-const makeToken = (aal) => [encode({ alg: 'HS256', typ: 'JWT' }), encode({
+const makeToken = (aal, sub='10000000-0000-4000-8000-000000000001') => [encode({ alg: 'HS256', typ: 'JWT' }), encode({
   aal,
-  sub: '10000000-0000-4000-8000-000000000001',
+  sub,
   exp: Math.floor(Date.now() / 1000) + 3600,
 }), 'mock-signature'].join('.');
 let token = makeToken('aal2');
@@ -23,6 +23,11 @@ const user = { id: '10000000-0000-4000-8000-000000000001', email: 'owner@example
 let rateAllowed = true;
 let recovered = false;
 let verified = false;
+let menuCalls = 0;
+let userCalls = 0;
+let expired = false;
+const techId='10000000-0000-4000-8000-000000000002';
+const technician=makeToken('aal1',techId);
 let owner = true;
 let active = true;
 
@@ -56,7 +61,8 @@ globalThis.fetch = async (input, init) => {
       {status:'Equipamento recebido',date:'2026-12-11T13:00Z'},{status:'Em análise técnica',date:'2026-12-12T16:00Z'},{status:'Em manutenção',date:'2026-12-13T14:00Z'}
     ]}:null);
   }
-  assert.equal(req.headers.get('authorization'), 'Bearer ' + token);
+  const tech=req.headers.get('authorization')==='Bearer '+technician;
+  if(!tech)assert.ok(req.headers.get('authorization')==='Bearer '+token);
   switch (url.pathname) {
     case '/auth/v1/factors/' + pendingId:
       assert.equal(req.method, 'DELETE');
@@ -69,10 +75,13 @@ globalThis.fetch = async (input, init) => {
         secret:'MOCK-ONLY', qr_code:'<svg xmlns="http://www.w3.org/2000/svg"><path fill="#000" /></svg>'
       }});
     case '/auth/v1/user':
+      userCalls++;
+      if(expired)return Response.json({code:'bad_jwt',msg:'expired'},{status:401});
+      if(tech)return Response.json({id:techId});
       if (req.method === 'PUT') assert.equal((await req.json()).password, 'new-test-password');
       return Response.json(user);
     case '/rest/v1/rpc/alpha_current_staff':
-      return Response.json(active ? [{ display_name: 'Pessoa de teste', owner }] : []);
+      return Response.json(active ? [{ display_name: tech?'Técnico fictício':'Pessoa de teste', owner:owner&&!tech }] : []);
     case '/rest/v1/rpc/alpha_owner_mfa_required':
       return Response.json(true);
     case '/rest/v1/rpc/alpha_order_overview':
@@ -80,6 +89,8 @@ globalThis.fetch = async (input, init) => {
     case '/rest/v1/rpc/alpha_can_use_crm':
       return Response.json(false);
     case '/rest/v1/rpc/alpha_business_capabilities':
+      menuCalls++;
+      if(tech){await new Promise(r=>setTimeout(r,10));return Response.json({stock:false,finance:false,warranty:false,reports:false})}
       return Response.json({ stock: owner, finance: owner, warranty: false, reports: owner });
     case '/rest/v1/rpc/alpha_finance_data':
       return Response.json(owner ? {can_manage:true, can_discount:true, entities:[{id:'1',name:'Loja de teste'}],
@@ -192,6 +203,14 @@ assert.equal(authenticated.headers.get('location'), '/painel');
 const cookies = authenticated.headers.getSetCookie();
 assert.ok(cookies.some((value) => /secure/i.test(value) && /httponly/i.test(value)));
 const cookie = cookies.map((value) => value.split(';')[0]).join('; ');
+if(process.argv[3]==='--audit-loopback'){
+  const {lab}=await import('../scripts/audit-panel.mjs');
+  await lab(request,cookie);
+  const {spawn}=await import('node:child_process');
+  const child=spawn(process.execPath,['scripts/audit-browser.mjs'],{windowsHide:true,stdio:'inherit'});
+  child.once('exit',code=>process.exit(code??1));
+  await new Promise(()=>{});
+}
 const persistent = cookies.filter(value => /^alpha-staff(?:\.\d+)?=.+?;/.test(value) && /max-age=[1-9]\d*/i.test(value));
 assert.ok(persistent.length > 0);
 const reopened = persistent.map(value => value.split(';')[0]).join('; ');
@@ -201,7 +220,33 @@ assert.equal(resume.headers.get('location'), '/painel');
 assert.equal(resume.headers.get('cache-control'), 'private, no-store');
 const panel = await request('/painel', { headers: { cookie } });
 assert.equal(panel.status, 200);
+const timing=panel.headers.get('server-timing')??'';
+for(const metric of ['auth','alpha_current_staff','alpha_business_capabilities','render','total'])
+  assert.ok(timing.includes(metric+';dur='));
+assert.equal(timing.split('alpha_business_capabilities;').length,2);
+assert.ok(timing.split(', ').every(x=>/^[a-z_0-9]+;dur=[0-9.]+$/.test(x)));
 const panelHtml = await panel.text();
+const saved=token;
+token=technician;
+const techLogin=await post('/login',{email:'tech@example.invalid',password:'mock-password'});
+token=saved;
+const techCookie=techLogin.headers.getSetCookie().map(v=>v.split(';')[0]).join('; ');
+assert.ok(techCookie&&techCookie!==cookie);
+await Promise.all([techCookie,cookie,techCookie,cookie].map(async c=>{
+  const res=await request('/painel',{headers:{cookie:c}});
+  assert.equal(res.status,200);
+  const html=await res.text();
+  assert.ok(html.includes('Pessoa de teste')===(c===cookie));
+  assert.ok(html.includes('Técnico fictício')===(c===techCookie));
+  assert.ok(html.includes('href="/painel/financeiro')===(c===cookie));
+}));
+expired=true;
+const denied=await request('/painel',{headers:{cookie}});
+assert.equal(denied.status,303);
+assert.ok(!denied.headers.has('server-timing'));
+assert.equal(denied.headers.get('location'),'/login');
+expired=false;
+console.log('PASS: isolated overlapping sessions and expired JWT');
 assert.match(panelHtml, /Pessoa de teste/);
 assert.match(panelHtml, /Em manutenção/);
 assert.match(panelHtml, /33%/);
@@ -219,6 +264,13 @@ for(const [aba,pattern] of Object.entries({contas:/Receber · Teste/,lancamentos
   if(aba!=='configuracoes')assert.doesNotMatch(html,/Cadastrar categoria financeira/);
 }
 const view=async path=>(await request('/painel/'+path,{headers:{cookie}})).text();
+const menuBefore=menuCalls;
+const userCallsBefore=userCalls;
+await view('financeiro');
+assert.equal(userCalls-userCallsBefore,1,'Financeiro deve reutilizar a identidade validada na requisição');
+await view('financeiro');
+assert.equal(userCalls-userCallsBefore,2,'Nova requisição deve revalidar a sessão');
+assert.equal(menuCalls-menuBefore,2,'Uma leitura de permissões por página, sem cache entre sessões');
 const trackingLogin=await post('/acompanhar',{action:'enter',number:'OS-TESTE',code:'00000000'});
 assert.equal(trackingLogin.status,303);
 const trackingSession=trackingLogin.headers.getSetCookie().map(v=>v.split(';')[0]).join('; ');

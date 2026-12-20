@@ -1,12 +1,13 @@
 import type { APIContext } from 'astro';
 import { createServerClient, parseCookieHeader, serializeCookieHeader } from '@supabase/ssr';
 
-export function staffClient({ request, url }: Pick<APIContext, 'request' | 'url'>, cookieHeaders: Map<string, string>) {
+export function staffClient({ request, url }: Pick<APIContext, 'request' | 'url'>, cookieHeaders: Map<string, string>, transport?: typeof fetch) {
   const endpoint = process.env.SUPABASE_URL ?? import.meta.env.SUPABASE_URL;
   const key = process.env.SUPABASE_PUBLISHABLE_KEY ?? import.meta.env.SUPABASE_PUBLISHABLE_KEY;
   if (!endpoint || !key) return null;
 
   return createServerClient<StaffDatabase>(endpoint, key, {
+    global: { fetch: transport ?? globalThis.fetch },
     cookieOptions: {
       name: 'alpha-staff',
       path: '/',
@@ -269,6 +270,14 @@ export type StaffDatabase = {
     };
   };
 };
+// Keep this promise on the current Astro request. Never share permissions across sessions.
+export function menuAccess(locals: App.Locals) {
+  return locals.menuAccess ??= (async () => {
+    const { data, error } = await locals.staffClient!.rpc('alpha_business_capabilities');
+    return error ? null : data;
+  })().catch(() => null);
+}
+
 export async function currentStaff(client: StaffClient) {
   return client.rpc('alpha_current_staff').maybeSingle();
 }
