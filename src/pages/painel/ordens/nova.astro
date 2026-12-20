@@ -138,12 +138,13 @@ if (isPost) {
     <div class="customer-backdrop" id="customer-backdrop" hidden></div>
     <fieldset class="customer-drawer" id="new-customer" role="dialog" aria-modal="true" aria-label="Cadastrar novo cliente"><legend>Novo cliente</legend>
      <p>Cadastre o cliente sem sair da ordem de serviço.</p>
-     <label hidden>Tipo de cliente<select name="type"><option value="individual">Pessoa física</option><option value="company" selected={pj}>Pessoa jurídica</option></select></label>
+     <label>Tipo de cliente<select name="type"><option value="individual">Pessoa física</option><option value="company" selected={pj}>Pessoa jurídica</option></select></label>
      <label><span id="name-label">Nome completo</span><input name="name" value={fields('name')} minlength="2" maxlength="120" required/></label>
      <label>WhatsApp com DDD *<input type="tel" name="phone" value={fields('phone')} required minlength="10" maxlength="40"/></label>
-     <div hidden>{[['cpf','CPF'],['company','Nome fantasia'],['cnpj','CNPJ'],['contact','Pessoa de contato'],['ie','Inscrição estadual'],['email','E-mail'],['cep','CEP'],['address','Endereço e número'],['city','Cidade / UF']].map(([key,label])=><label>{label}<input type={key==='email'?'email':'text'} name={key} value={fields(key)} maxlength={key==='cep'?9:240} autocomplete="off"/></label>)}
+     <div class="profile-fields">{[['cpf','CPF'],['company','Nome fantasia'],['cnpj','CNPJ'],['contact','Pessoa de contato'],['ie','Inscrição estadual'],['email','E-mail'],['cep','CEP'],['address','Endereço'],['number','Número'],['district','Bairro'],['city','Cidade'],['uf','UF']].map(([key,label])=><label>{label}<input type={key==='email'?'email':'text'} name={key} value={fields(key)} maxlength={key==='cep'?9:key==='uf'?2:240} autocomplete="off"/></label>)}
      <small id="cep-info" role="status"></small></div>
-     <div class="drawer-actions"><button type="button" class="button-secondary" id="close-customer">Cancelar</button><button type="button" class="button-primary" id="confirm-customer">Usar este cliente</button></div>
+     <small role="alert" id="profile-warning"></small>
+     <div class="drawer-actions"><button type="button" class="button-secondary" id="close-customer">Cancelar</button><button type="button" class="button-primary" id="confirm-customer">Cadastrar cliente</button></div>
     </fieldset>
     <fieldset id="new-device" class="reception-grid">
       <legend>Dados do novo equipamento</legend>
@@ -270,15 +271,31 @@ if (isPost) {
       if(!response.ok)throw Error();
       const data=await response.json();
       if(revision!==cepRevision||cep.value.replace('-','')!==digits)return;
-      for(const key of ['address','city'])if(!input(key).value)input(key).value=data[key]||'';
+      for(const key of ['address','district','city','uf'])if(!input(key).value)input(key).value=data[key]||'';
       info.textContent='Confira o endereço e inclua o número.';
     }catch{if(revision===cepRevision&&cep.value.replace('-','')===digits)info.textContent='CEP indisponível. Digite o endereço manualmente.'}
   });
+  let createdId='';
+  let busy=false;
+  const confirmCustomer=inline.querySelector<HTMLButtonElement>('#confirm-customer')!;
+  const cancelCustomer=inline.querySelector<HTMLButtonElement>('#close-customer')!;
+  const warning=inline.querySelector<HTMLElement>('#profile-warning')!;
+  function selectCreated(){
+    const id=createdId;
+    createdId='';
+    customer.add(new Option(name.value.trim()+' · '+phone.value.trim(),id));
+    choose(id);
+    name.readOnly=phone.readOnly=false;
+    cancelCustomer.textContent='Cancelar';
+    confirmCustomer.textContent='Cadastrar cliente';
+  }
   let previousCustomer=customer.value;
   let snapshot:string[]=[];
   const controls=Array.from(inline.querySelectorAll<HTMLInputElement|HTMLSelectElement>('input,select'));
 
   function closeDrawer(restore=false){
+    if(busy)return;
+    if(restore&&createdId){selectCreated();return;}
     inline.hidden=true;
     backdrop.hidden=true;
     document.body.classList.remove('customer-drawer-open');
@@ -317,6 +334,7 @@ if (isPost) {
   create.addEventListener('click',()=>{
     const term=customer.value?'':search.value.trim();
     previousCustomer=customer.value;
+    warning.textContent='';
     snapshot=controls.map(field=>field.value);
     if(previousCustomer!=='new'){
       controls.forEach(field=>{field.value=field===type?'individual':'';field.setCustomValidity('')});
@@ -331,12 +349,43 @@ if (isPost) {
   });
   root.querySelector('#close-customer')!.addEventListener('click',()=>closeDrawer(true));
   backdrop.addEventListener('click',()=>closeDrawer(true));
-  root.querySelector('#confirm-customer')!.addEventListener('click',()=>{
+  confirmCustomer.addEventListener('click',async()=>{
+    if(busy)return;
     for(const field of inline.querySelectorAll('input'))if(!field.reportValidity())return;
-    choose('new');
-    search.value=name.value;
-    feedback.textContent='Novo cliente pronto para ser salvo com a OS.';
+    const body=new URLSearchParams();
+    for(const field of controls)if(!field.disabled)body.set(field.name,field.value);
+    busy=true;
+    cepRevision++;
+    info.textContent='';
+    inline.disabled=true;
+    warning.textContent='Salvando…';
+    async function save(){
+      const response=await fetch('/painel/api/cliente-os',{method:'POST',body});
+      const result=await response.json();
+      if(!response.ok){warning.textContent=result.message;return null}
+      return result.id as string;
+    }
+    let success=false;
+    try{
+      if(!createdId)createdId=await save()||'';
+      if(!createdId)return;
+      body.set('target',createdId);
+      success=Boolean(await save());
+    }catch{
+      warning.textContent=createdId?'Não foi possível confirmar a edição.':'Falha de conexão. Confira a busca antes de repetir o cadastro.';
+    }finally{
+      busy=false;
+      inline.disabled=false;
+      if(success)selectCreated();
+      else if(createdId){
+        name.readOnly=phone.readOnly=true;
+        warning.textContent='Cliente criado. Perfil pendente. '+warning.textContent;
+        cancelCustomer.textContent='Usar cadastro básico';
+        confirmCustomer.textContent='Tentar novamente';
+      }
+    }
   });
+  root.addEventListener('submit',event=>{if(!inline.hidden)event.preventDefault()});
   inline.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();closeDrawer(true)}else if(event.key==='Enter'&&event.target instanceof HTMLInputElement){event.preventDefault();root.querySelector<HTMLButtonElement>('#confirm-customer')!.click()}});
   sync();
   if(customer.value==='new'){search.value=name.value;create.click();}
@@ -477,6 +526,8 @@ if (isPost) {
   .intake #new-customer:not([hidden]){padding:1.4rem;background:var(--color-surface);border-left:3px solid var(--color-accent)}
   .customer-drawer legend{font-size:1.35rem}
   .customer-drawer p{margin:0}
+  .profile-fields{display:grid;gap:.8rem}
+  #profile-warning{color:var(--color-accent)}
   .drawer-actions{display:flex;gap:.75rem;flex-wrap:wrap;margin-top:auto}
   :global(body.customer-drawer-open){overflow:hidden}
   .line>div{min-width:0}

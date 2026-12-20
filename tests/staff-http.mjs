@@ -21,6 +21,8 @@ const pendingId = '20000000-0000-4000-8000-000000000001';
 let replaced = false;
 const user = { id: '10000000-0000-4000-8000-000000000001', email: 'owner@example.invalid' };
 let rateAllowed = true;
+let creations=0,edits=0,canEdit=true,revision=0;
+let profileFields={};
 let recovered = false;
 let verified = false;
 let menuCalls = 0;
@@ -144,7 +146,21 @@ globalThis.fetch = async (input, init) => {
       }});
     case '/rest/v1/rpc/alpha_tracking_admin':return Response.json({number:'MODELO-0001',access:null});
     case '/rest/v1/rpc/alpha_reception_fields':return Response.json([]);
-    case '/rest/v1/rpc/alpha_customer_profile':return Response.json({name:'Teste',whatsapp:'5518000000000'});
+    case '/rest/v1/rpc/alpha_create_customer':
+      creations++;
+      return Response.json(user.id);
+    case '/rest/v1/rpc/alpha_customer_profile':return Response.json({name:'Teste',whatsapp:'5518000000000',fields:profileFields,revision,can_edit:canEdit});
+    case '/rest/v1/rpc/alpha_update_customer':{
+      const {fields,action,expected}=await req.json();
+      assert.equal(action,'edit');
+      assert.equal(expected,0);
+      assert.equal(Object.keys(fields).sort().join(','),'address,cep,city,cnpj,company,cpf,email,notes,type');
+      edits++;
+      if(edits===1)return Response.json({code:'PT409'},{status:409});
+      profileFields=fields;
+      revision++;
+      return new Response(null,{status:204});
+    }
     case '/rest/v1/rpc/alpha_intake':{
       const {payload}=await req.json();
       assert.equal(payload.name,'Teste de entrada');
@@ -333,10 +349,30 @@ assert.equal((await post('/painel/ordens/nova',draft,cookie)).status,303);
 assert.equal((await post('/painel/ordens/nova',{...draft,unit:'-3'},cookie)).status,400);
 assert.equal((await request('/painel/api/cep?cep=12345678')).status,303);
 assert.equal((await request('/painel/api/cep?cep=abc',{headers:{cookie}})).status,400);
-assert.equal((await (await request('/painel/api/cep?cep=12345678',{headers:{cookie}})).json()).city,'Cidade fictícia/SP');
+assert.equal((await (await request('/painel/api/cep?cep=12345678',{headers:{cookie}})).json()).city,'Cidade fictícia');
 assert.ok((await (await post('/painel/api/busca',{term:'Ana'},cookie)).json()).items.some(i=>i.label==='Ana Teste'));
 for(const doc of [{cpf:'11111111111'},{type:'company',cnpj:'11222333000182'}])
  assert.equal((await post('/painel/ordens/nova',{...draft,...doc},cookie)).status,400);
+const pathCustomer='/painel/api/cliente-os';
+const example={type:'company',name:'Teste',phone:'18000000000',cnpj:'11222333000181',contact:'Equipe',ie:'TESTE',address:'Rua Teste',number:'12',district:'Centro',uf:'sp'};
+for(const invalid of [{...example,cnpj:'11222333000182'},{...example,type:'individual',cpf:'11111111111'}])
+  assert.equal((await post(pathCustomer,invalid,cookie)).status,400);
+assert.equal(creations,0);
+const savedId=(await (await post(pathCustomer,example,cookie)).json()).id;
+assert.equal(savedId,user.id);
+const retry={...example,target:savedId};
+canEdit=false;
+assert.equal((await post(pathCustomer,retry,cookie)).status,403);
+canEdit=true;
+assert.equal((await post(pathCustomer,retry,cookie)).status,409);
+assert.equal((await post(pathCustomer,retry,cookie)).status,200);
+assert.equal(profileFields.address,'Rua Teste, 12, Centro, SP');
+assert.ok(profileFields.notes.includes('Contato: Equipe')&&profileFields.notes.includes('IE: TESTE'));
+assert.equal((await post(pathCustomer,retry,cookie)).status,200);
+assert.equal((await post(pathCustomer,{...retry,city:'Outra'},cookie)).status,409);
+assert.equal(creations,1);
+assert.equal(edits,2);
+console.log('PASS: cadastro, perfil completo, permissão, repetição e conflito');
 const hinge={...draft,kind:'Serviço',line:'Dobradiça',reference:'hinge:1',qty:'1',minutes:'1',unit:'240,00',service:''};
 assert.equal((await post('/painel/ordens/nova',hinge,cookie)).status,303);
 for(const bad of [{reference:''},{reference:'hinge:2'},{unit:'0,01'},{due_on:'2020-01-01'},{due_on:'2030-02-30'}]){

@@ -10,6 +10,6 @@ export const GET:APIRoute=async({locals,url})=>{
   if(!res.ok)return reply({},503);
   const data=await res.json();
   if(data.erro)return reply({},404);
-  return reply({address:[data.logradouro,data.bairro].filter(Boolean).join(' - '),city:[data.localidade,data.uf].filter(Boolean).join('/')});
+  return reply({address:data.logradouro,district:data.bairro,city:data.localidade,uf:data.uf});
  }catch{return reply({},503)}
 };
