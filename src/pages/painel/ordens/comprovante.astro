@@ -168,6 +168,11 @@ const date = new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateS
  @media screen and (max-width:42rem){header,.info,.price{flex-wrap:wrap}.intake,dl{grid-template-columns:1fr}.two{grid-column:auto}.number{margin:0}.paper{padding:4mm}table{font-size:8pt}th,td{padding:1mm}}
  @page {size:A4;margin:0}
  @media print {
+   .paper:has(tbody tr:nth-child(6)){padding:6mm 9mm;font-size:9pt}
+   .paper:has(tbody tr:nth-child(6)) :is(td,th){padding:.75mm 1mm}
+   .paper:has(tbody tr:nth-child(6)) dl>div{padding:1mm 2mm}
+   .paper:has(tbody tr:nth-child(6)) .info{margin:2mm 0}
+   .paper:has(tbody tr:nth-child(6)) footer{margin-top:11mm}
    :global(html),:global(body),:global(.staff-shell) {background:#fff!important;color:#151515!important;color-scheme:light}
    :global(.staff-header),:global(.skip-link),:global(.print-hidden){display:none!important}
    :global(.staff-main){width:100%;max-width:none;margin:0;padding:0}

@@ -102,3 +102,25 @@
   .staff-login + .staff-actions {justify-content:space-between;font-size:.93rem}
   .staff-login + .staff-actions a {padding-inline:0}
 }
+
+/* Escala do painel */
+.staff-shell {
+ --ui-base:var(--color-background);--ui-card:var(--color-surface);--ui-raised:color-mix(in srgb,var(--ui-card) 94%,var(--color-text-primary));
+ --ui-line:var(--color-border);--ui-brand:var(--color-accent);
+ --ui-xs:.75rem;--ui-sm:.875rem;--ui-md:1rem;--ui-lg:1.25rem;--ui-xl:1.75rem;
+ --ui-1:.25rem;--ui-2:.5rem;--ui-3:.75rem;--ui-4:1rem;--ui-6:1.5rem;
+ --ui-radius:12px;--ui-shadow:0 12px 32px #0003;
+ --ui-danger:#ff928c;--ui-good:#61dfa8;--ui-info:#8fc8ff;--ui-wait:#ffc478;
+}
+.staff-shell.staff-light{--ui-danger:#aa231a;--ui-good:#006447;--ui-info:#08579a;--ui-wait:#874100}
+@media screen {
+ .staff-shell .staff-main small{font-size:max(var(--ui-xs),.8em)}
+ .staff-main .staff-card{border-radius:var(--ui-radius);background:var(--ui-card)}
+ .staff-main h2{font-size:var(--ui-lg)}
+ .staff-shell .staff-main .os-chip{display:inline-flex;align-items:center;gap:var(--ui-2);width:fit-content;padding:5px 10px;border-radius:30px;color:var(--tone);background:color-mix(in srgb,var(--tone) 10%,var(--ui-card));font-size:var(--ui-xs);font-weight:650;line-height:1.4}
+ .os-chip{--tone:var(--ui-wait)}
+ .os-chip:is([data-status=delivered],[data-status=ready]){--tone:var(--ui-good)}
+ .os-chip:is([data-status=received],[data-status=diagnosing],[data-status=repair]){--tone:var(--ui-info)}
+ .os-chip:is([data-status=cancelled],[data-status=declined],[data-status=unrepairable]){--tone:var(--ui-danger)}
+ .os-chip::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+}

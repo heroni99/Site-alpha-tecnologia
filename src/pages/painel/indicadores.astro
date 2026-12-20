@@ -25,7 +25,7 @@ const metrics=[
  ['Ticket médio','average_ticket','M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4ZM14 8v2m0 4v2']
 ];
 const cash=[['Recebimentos','received'],['Despesas e compras','expenses'],['Taxas','fees']];
-const operation=[['Recebidas','opened'],['Entregues','completed'],['Em aberto agora','open_now'],['Retornos','warranty_returns']];
+const operation=[['Recebidas','opened'],['Retiradas registradas','completed'],['Em aberto agora','open_now'],['Retornos','warranty_returns']];
 const kinds:Record<string,string>={fixed:'Fixa',variable:'Variável',purchase:'Compra',tax:'Tributo',other:'Outros'};
 ---
 <StaffLayout title="Indicadores administrativos">
@@ -71,7 +71,7 @@ const kinds:Record<string,string>={fixed:'Fixa',variable:'Variável',purchase:'C
   </section>
  </div>
  <div class="equal">
-  <section><Bars title="Entregas por técnico" items={data.technicians.map(r=>({label:String(r.technician),value:Number(r.completed),text:r.completed+' OS'}))}/></section>
+  <section><p>Contamos as retiradas registradas no período. Uma OS importada como entregue só entra se tiver registro de retirada.</p><Bars title="Entregas por técnico" items={data.technicians.map(r=>({label:String(r.technician),value:Number(r.completed),text:r.completed+' OS'}))}/></section>
   <section><Bars title="Despesas por categoria" items={data.expense_categories.map(r=>({label:r.name+' · '+(kinds[String(r.kind)]??r.kind),value:Number(r.amount),text:brl(r.amount)}))}/></section>
  </div>
  <section class="reports">

@@ -1,14 +1,19 @@
 ---
 export const prerender = false;
+import Icon from '../../components/PanelIcon.astro';
 import StaffLayout from '../../layouts/StaffLayout.astro';
 import { menuAccess } from '../../lib/server/staff';
 const staff = Astro.locals.staff!;
 const client = Astro.locals.staffClient!;
+import {localDay} from '../../lib/agenda';
+const today=localDay();
 const [
+  {data:agenda},
   business,
   { data: overview, error: overviewError },
   { error: customersError },
 ] = await Promise.all([
+  client.rpc('alpha_agenda',{action:'list',payload:{start:today}}),
   menuAccess(Astro.locals),
   client.rpc('alpha_order_overview'),
   client.rpc('alpha_find_customers', { search_text: '' }).select('id').limit(1),
@@ -16,7 +21,7 @@ const [
 Astro.locals.navigation = { access: business, customers: !customersError, orders: Boolean(overview) };
 const statuses = (overview?.statuses ?? []).filter(status => status.total > 0);
 const maxStatus = Math.max(1, ...statuses.map(status => status.total));
-const overdue = overview && overview.open ? Math.round(overview.late * 100 / overview.open) : 0;
+const count=(code:string)=>statuses.find(s=>s.code===code)?.total??0;
 const format = new Intl.NumberFormat('pt-BR');
 ---
 <StaffLayout title="Painel interno">
@@ -25,16 +30,14 @@ const format = new Intl.NumberFormat('pt-BR');
       <p class="text-eyebrow">OPERAÇÃO DA ALPHA</p>
       <h1>Olá, {staff.display_name}.</h1>
       <p>Acompanhe as ordens e os prazos da oficina.</p>
-      {!customersError && <a class="button-primary dashboard-create" href="/painel/ordens/nova">Nova ordem de serviço</a>}
+      {!customersError && <a class="button-primary dashboard-create" href="/painel/ordens/nova"><Icon name="plus"/> Nova ordem de serviço</a>}
     </header>
     {overviewError && overviewError.code !== '42501' && <p role="status">O resumo das ordens está temporariamente indisponível.</p>}
     {overview && (
       <section class="dashboard-section" aria-labelledby="overview-title">
         <h2 id="overview-title">Visão geral das ordens</h2>
         <dl class="summary-grid">
-          <div><dt>Em aberto</dt><dd>{format.format(overview.open)}</dd></div>
-          <div><dt>Recebidas hoje e em aberto</dt><dd>{format.format(overview.today)}</dd></div>
-          <div><dt>Com prazo vencido</dt><dd>{format.format(overview.late)}</dd></div>
+          {[['Para hoje',agenda?.rows?.filter(o=>o.due_on===today).length??'—'],['Atrasadas',overview.late],['Aguardando aprovação',count('waiting_approval')],['Aguardando peça',count('waiting_parts')],['Prontas',count('ready')]].map(([label,total])=><div><dt>{label}</dt><dd>{total}</dd></div>)}
         </dl>
         <div class="chart-grid">
           <section class="dashboard-card">
@@ -48,14 +51,9 @@ const format = new Intl.NumberFormat('pt-BR');
             ) : <p>Nenhuma ordem em andamento.</p>}
           </section>
           <section class="dashboard-card deadline">
-            <h3>Prazos</h3>
-            {overview.open ? (
-              <>
-                <strong class="deadline-number">{overdue}%</strong>
-                <meter min="0" max="100" value={overdue} aria-hidden="true"></meter>
-                <p>{overview.late} de {overview.open} ordens abertas com prazo vencido.</p>
-              </>
-            ) : <p>As ordens abertas aparecerão aqui.</p>}
+            <h3>Entregas de hoje</h3>
+            {!agenda?.rows?<p>Agenda indisponível.</p>:agenda.rows.some(o=>o.due_on===today)?agenda.rows.filter(o=>o.due_on===today).map(o=><p><a href={'/painel/ordens/'+o.id}>{o.time?.slice(0,5)||'Sem horário'} · {o.customer} · {o.number}</a></p>):<p>Sem entregas previstas.</p>}
+            <a href="/painel/agenda">Ver agenda</a>
           </section>
         </div>
       </section>
@@ -70,7 +68,7 @@ const format = new Intl.NumberFormat('pt-BR');
   .dashboard-create { margin-top: 1rem; }
   .dashboard-section > h2 { margin-bottom: 1rem; font-size: 1.3rem; }
   .summary-grid,.chart-grid { display:grid; gap:.8rem; }
-  .summary-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%, 14rem),1fr)); }
+  .summary-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%, 11rem),1fr)); }
   .summary-grid { margin-bottom:.8rem; }
   .summary-grid > div,.dashboard-card { padding: clamp(1rem, 3vw, 1.35rem); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: .65rem; min-width:0; }
   .summary-grid > div { border-top: 2px solid var(--color-accent); }
@@ -88,4 +86,12 @@ const format = new Intl.NumberFormat('pt-BR');
   .chart-list meter { grid-column:1 / -1; }
   .deadline p { margin-top:.5rem; }
   @media (max-width: 42rem) { .chart-grid { grid-template-columns:1fr; } }
+
+ .dashboard .summary-grid{gap:var(--ui-3)}
+ .summary-grid>div,.dashboard-card{padding:var(--ui-4);border-radius:var(--ui-radius);box-shadow:var(--ui-shadow);background:var(--ui-card)}
+ .summary-grid dd{margin:var(--ui-2) 0 0;font-size:var(--ui-xl);line-height:1.15}
+ .summary-grid dt{font-size:var(--ui-sm);line-height:1.25}
+ .summary-grid>div:nth-child(2){border-color:var(--ui-line);border-top-color:var(--ui-danger)}
+ .summary-grid>div:last-child{border-top-color:var(--ui-good)}
+ @media(max-width:700px){.dashboard .dashboard-create{display:none}.dashboard .summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ui-2)}.summary-grid>div{padding:var(--ui-3)}.summary-grid dt{min-height:2.5em}.summary-grid>div:last-child{grid-column:1/-1}.dashboard-intro h1{font-size:var(--ui-xl)}}
 </style>

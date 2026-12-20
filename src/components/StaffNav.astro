@@ -1,4 +1,5 @@
 ---
+import Icon from './PanelIcon.astro';
 import { settings } from '../lib/staff-settings';
 const staff = Astro.locals.staff!;
 import { menuAccess } from '../lib/server/staff';
@@ -8,8 +9,8 @@ const {access,customers,orders}=Astro.locals.navigation ?? {
 const finance = '/painel/financeiro';
 const groups = [
   {name:'Oficina', columns:[
-    {label:'Atendimento', links:[...(customers?[['Clientes e equipamentos','/painel/clientes'],['Nova OS','/painel/ordens/nova']]:[])]},
-    {label:'Serviços',links:[...(orders?[['Agenda da equipe','/painel/agenda'],['Ordens de serviço','/painel/ordens'],['OS entregues','/painel/ordens?status=delivered']]:[]),...(access?.warranty?[['Garantias e retornos','/painel/garantias']]:[])]}
+    {label:'Atendimento', links:[...(customers?[['Clientes e equipamentos','/painel/clientes']]:[])]},
+    {label:'Operação',links:[...(orders?[['Agenda da equipe','/painel/agenda'],['OS entregues','/painel/ordens?status=delivered']]:[]),...(access?.warranty?[['Garantias e retornos','/painel/garantias']]:[])]}
   ].filter(c=>c.links.length)},
   ...(access?.finance || access?.reports?[{name:'Financeiro',columns:[
     ...(access?.finance?[
@@ -21,8 +22,13 @@ const groups = [
   ...(staff.owner?[{name:'Configurações',columns:settings}]:[])
 ].filter(g=>g.columns.length);
 ---
-<nav class="modules" aria-label="Área interna">
-  <a href="/painel" aria-current={Astro.url.pathname==='/painel'?'page':undefined}>Painel</a>
+<div class="mobile-tools"><button id="menu-open" aria-label="Abrir menu" aria-controls="modules" aria-expanded="false"><Icon name="menu"/></button>
+{customers&&<a href="/painel/ordens/nova"><Icon name="plus"/>Nova OS</a>}</div>
+<nav id="modules" class="modules" aria-label="Área interna">
+  <button id="menu-close" aria-label="Fechar menu"><Icon name="close"/> Fechar</button>
+  <a href="/painel" aria-current={Astro.url.pathname==='/painel'?'page':undefined}><Icon name="home"/>Painel</a>
+  {orders&&<a href="/painel/ordens"><Icon name="orders"/>Ordens</a>}
+  {customers&&<a href="/painel/ordens/nova"><Icon name="plus"/>Nova OS</a>}
   {staff.owner&&<a href="/painel/servicos" aria-current={Astro.url.pathname==='/painel/servicos'?'page':undefined}>Serviços</a>}
   {groups.map(group=><details name="module">
     <summary class:list={{current:group.columns.some(c=>c.links.some(([,url])=>url===Astro.url.pathname))}}>{group.name}</summary>
@@ -35,8 +41,8 @@ const groups = [
   <details name="module" class="finder">
     <summary aria-label="Pesquisar no menu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>Pesquisar</summary>
     <div class="flyout">
-      <input aria-label="Buscar uma função" placeholder="Buscar uma função…" type="search" />
-      {staff.owner&&<a href="/painel/servicos">Serviços e prazos</a>}
+      <input aria-label="Buscar OS, cliente, telefone ou função" placeholder="OS, cliente, telefone…" type="search" />
+      <div id="results" aria-live="polite"></div>
       {groups.flatMap(g=>g.columns.flatMap(c=>c.links)).map(([label,url])=><a href={url}>{label}</a>)}
       <p hidden role="status">Nenhuma função encontrada.</p>
     </div>
@@ -47,6 +53,18 @@ const groups = [
 <script>
  const nav=document.querySelector('.modules');
  if(nav){
+   const open=document.querySelector<HTMLButtonElement>('#menu-open')!;
+   const exit=document.querySelector<HTMLButtonElement>('#menu-close')!;
+   function toggle(show:boolean){
+     nav!.classList.toggle('shown',show);
+     open.setAttribute('aria-expanded',String(show));
+     for(const el of document.querySelectorAll<HTMLElement>('.staff-main,.staff-brand,.mobile-tools'))el.inert=show;
+     if(show)exit.focus();else open.focus();
+   }
+   open.onclick=()=>toggle(true);
+   exit.onclick=()=>toggle(false);
+   nav.addEventListener('keydown',e=>{if(e instanceof KeyboardEvent&&e.key==='Escape'&&nav.classList.contains('shown')&&!nav.querySelector('details[open]'))toggle(false)});
+   matchMedia('(max-width: 700px)').addEventListener('change',()=>toggle(false));
    const close=(focus=false)=>{
      const active=nav.querySelector<HTMLDetailsElement>('details[open]');
      if(active){active.open=false;if(focus)active.querySelector('summary')?.focus();}
@@ -59,12 +77,33 @@ const groups = [
    const input=finder.querySelector('input')!;
    finder.addEventListener('toggle',()=>{if(finder.open)input.focus()});
    const clean=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+   let timer=0;
+   const results=finder.querySelector<HTMLElement>('#results')!;
    input.addEventListener('input',()=>{
-     const matches=Array.from(finder.querySelectorAll('a')).filter(a=>{
+     const term=input.value.trim();
+     clearTimeout(timer);
+     results.replaceChildren();
+     if(term.length>=2)timer=window.setTimeout(async()=>{
+       try{
+         const response=await fetch('/painel/api/busca',{method:'POST',body:new URLSearchParams({term})});
+         if(!response.ok)throw Error();
+         const data=await response.json();
+         if(input.value.trim()!==term)return;
+         results.replaceChildren();
+         for(const item of data.items){
+           const link=document.createElement('a');
+           link.href=item.href;
+           link.textContent=item.label;
+           results.append(link);
+         }
+         if(!data.items.length)results.textContent=data.partial?'Busca parcial. Nenhum resultado disponível.':'Nenhum resultado.';
+       }catch{if(input.value.trim()===term)results.textContent='Busca indisponível.'}
+     },300);
+     const matches=Array.from(finder.querySelectorAll<HTMLAnchorElement>('.flyout > a')).filter(a=>{
        a.hidden=!clean(a.textContent??'').includes(clean(input.value));
        return !a.hidden;
      });
-     finder.querySelector('p')!.hidden=matches.length>0;
+     finder.querySelector('p')!.hidden=matches.length>0||term.length>=2;
    });
  }
 </script>
@@ -75,7 +114,7 @@ const groups = [
  summary::-webkit-details-marker{display:none}
  summary::after{content:"";width:.35rem;height:.35rem;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
  .modules :is(a:hover,summary:hover,button:hover,[open]>summary,.current,[aria-current]){background:color-mix(in srgb,var(--color-accent) 12%,transparent);color:var(--color-accent)}
- .finder{margin-left:auto}
+ .finder{margin-left:auto}.modules{flex-wrap:wrap}#results :global(a){display:block;padding:.65rem;color:inherit}
  .modules .finder summary,.finder input{background:var(--color-background);color:var(--color-text-secondary);border:1px solid var(--color-border);border-radius:.5rem}
  .finder summary::after{display:none}
  .finder input{width:100%;padding:.7rem;position:sticky;top:0;margin-bottom:.6rem}
@@ -88,4 +127,18 @@ const groups = [
  @media(min-width:75rem){.finder summary{min-width:12rem}}
  @media(max-width:66rem){:global(.staff-header) nav.modules{flex-basis:100%}.finder{margin-left:0}.modules :is(summary,a,button){padding-inline:.5rem}}
  @media(max-width:38rem){:global(.staff-header) nav.modules{font-size:.81rem}.flyout{max-height:52dvh;gap:.4rem}.modules :is(summary,a,button){padding-inline:.36rem}}
+
+ .mobile-tools,.modules #menu-close{display:none}
+ @media(max-width:700px){
+ :global(.staff-header:has(.modules) .container){flex-wrap:nowrap;padding:6px 4px;gap:4px}
+ :global(.staff-header:has(.modules) .staff-brand){font-size:var(--ui-md);white-space:nowrap}
+ .mobile-tools,.mobile-tools :is(a,button),.modules #menu-close{display:flex;align-items:center;gap:5px}
+ .mobile-tools :is(a,button){background:var(--ui-brand);color:#151515;padding:0 10px;border:0;border-radius:9px;min-height:44px;text-decoration:none;font-size:var(--ui-sm);font-weight:700}
+ .mobile-tools button{background:transparent;color:inherit;min-width:44px;justify-content:center}
+ :global(.staff-header) nav.modules{display:none}
+ :global(.staff-header) nav.modules.shown{display:flex;position:fixed;inset:0 0 0 auto;width:min(90vw,360px);z-index:120;background:var(--ui-card);box-shadow:-100vw 0 0 100vw #0008;flex-flow:column nowrap;align-items:stretch;overflow:auto;padding:var(--ui-4);font-size:var(--ui-md)}
+ .modules .flyout{position:static;width:100%;box-shadow:none;max-height:none;background:var(--ui-raised)}
+ .modules .finder{margin:0}
+ :global(body:has(.modules.shown)){overflow:hidden}
+ }
 </style>

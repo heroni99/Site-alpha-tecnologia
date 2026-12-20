@@ -12,6 +12,11 @@ const fields = (key: string) => {
   return typeof value === 'string' ? value.trim() : '';
 };
 import {decimalInput} from '../../../lib/pricing-fields';
+import {documentoValido} from '../../../lib/documento';
+const pj=fields('type')==='company';
+const documentKey=pj?'cnpj':'cpf';
+const profile=Object.fromEntries([documentKey,'email','address','city','cep',...(pj?['company']:[])].filter(k=>fields(k)).map(k=>[k,fields(k)]));
+if(pj)profile.notes=[fields('contact')&&'Contato: '+fields('contact'),fields('ie')&&'IE: '+fields('ie')].filter(Boolean).join('\n');
 const inline=fields('customer')==='new';
 const customer=inline?null:(fields('customer')||Astro.url.searchParams.get('cliente')||null);
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -50,7 +55,10 @@ if (isPost) {
   const equipmentValid = device
     ? options.devices.some(item => item.id === device)
     : options.categories.some(item => item.code === category) && brand.length > 0 && model.length > 0;
-  if(deadline&&(deadline<localDay()||!Number.isFinite(Date.parse(deadline))||new Date(deadline).toISOString().slice(0,10)!==deadline)){
+  if(inline&&(!documentoValido(fields(documentKey),pj)||(profile.email&&!/^[^ @]+@[^ @]+[.][^ @]+$/.test(profile.email))||(profile.cep&&!/^[0-9]{5}-?[0-9]{3}$/.test(profile.cep)))){
+    Astro.response.status=400;
+    message='Confira o documento, o e-mail e o CEP do cliente.';
+  }else if(deadline&&(deadline<localDay()||!Number.isFinite(Date.parse(deadline))||new Date(deadline).toISOString().slice(0,10)!==deadline)){
     Astro.response.status=400;
     message='Informe uma data válida a partir de hoje.';
   } else if ((!customer&&!inline)|| (inline&&(fields('name').length<2||!/^([+0-9(). -]){10,40}$/.test(fields('phone'))))||!uuid.test(requestId) || !equipmentValid || brand.length > 100 || model.length > 120 ||
@@ -83,7 +91,10 @@ if (isPost) {
       return {kind:l.kind,label:entry.label,cents:entry.cents,qty:l.qty,minutes:entry.minutes??0,
         service_id:entry.id,estimate_revision:entry.revision,days:entry.days};
     });
+    const extended=inline&&(pj||Object.keys(profile).length>0);
+    if(extended)return new Response('Perfil ampliado indisponível.',{status:400});
     const result=await client.rpc('alpha_intake',{payload:{...reception,...extra,
+
       name:fields('name'),phone:fields('phone'),months:fields('months')||'3',
       note:fields('note'),payment:fields('payment'),freight:money(fields('freight')),discount:money(fields('discount')),
       lines:selectedLines
@@ -127,8 +138,11 @@ if (isPost) {
     <div class="customer-backdrop" id="customer-backdrop" hidden></div>
     <fieldset class="customer-drawer" id="new-customer" role="dialog" aria-modal="true" aria-label="Cadastrar novo cliente"><legend>Novo cliente</legend>
      <p>Cadastre o cliente sem sair da ordem de serviço.</p>
-     <label>Nome completo<input name="name" value={fields('name')} minlength="2" maxlength="120" required/></label>
-     <label>WhatsApp com DDD<input type="tel" name="phone" value={fields('phone')} required minlength="10" maxlength="40"/></label>
+     <label hidden>Tipo de cliente<select name="type"><option value="individual">Pessoa física</option><option value="company" selected={pj}>Pessoa jurídica</option></select></label>
+     <label><span id="name-label">Nome completo</span><input name="name" value={fields('name')} minlength="2" maxlength="120" required/></label>
+     <label>WhatsApp com DDD *<input type="tel" name="phone" value={fields('phone')} required minlength="10" maxlength="40"/></label>
+     <div hidden>{[['cpf','CPF'],['company','Nome fantasia'],['cnpj','CNPJ'],['contact','Pessoa de contato'],['ie','Inscrição estadual'],['email','E-mail'],['cep','CEP'],['address','Endereço e número'],['city','Cidade / UF']].map(([key,label])=><label>{label}<input type={key==='email'?'email':'text'} name={key} value={fields(key)} maxlength={key==='cep'?9:240} autocomplete="off"/></label>)}
+     <small id="cep-info" role="status"></small></div>
      <div class="drawer-actions"><button type="button" class="button-secondary" id="close-customer">Cancelar</button><button type="button" class="button-primary" id="confirm-customer">Usar este cliente</button></div>
     </fieldset>
     <fieldset id="new-device" class="reception-grid">
@@ -190,6 +204,7 @@ if (isPost) {
 </StaffLayout>
 
 <script>
+  import {documentoValido} from '../../../lib/documento';
   const form = document.querySelector<HTMLFormElement>('#reception-form');
   const category = form?.querySelector<HTMLSelectElement>('[name="category"]');
   const device = form?.querySelector<HTMLSelectElement>('[name="device"]');
@@ -219,12 +234,62 @@ if (isPost) {
   const create=root.querySelector<HTMLButtonElement>('#create')!;
   const name=inline.querySelector<HTMLInputElement>('[name=name]')!;
   const phone=inline.querySelector<HTMLInputElement>('[name=phone]')!;
+  const input=(key:string)=>inline.querySelector<HTMLInputElement>('[name='+key+']')!;
+  const type=inline.querySelector('select')!;
+  function displayType(){
+    const company=type.value==='company';
+    inline.querySelector('#name-label')!.textContent=company?'Razão social *':'Nome completo *';
+    for(const key of ['cpf','cnpj','contact','company','ie']){
+      const field=input(key);
+      field.disabled=field.parentElement!.hidden=key==='cpf'?company:!company;
+    }
+  }
+  type.onchange=displayType;
+  displayType();
+  for(const key of ['cpf','cnpj','cep']){
+    const field=input(key);
+    field.oninput=()=>{
+      const pattern=key==='cpf'?'###.###.###-##':key==='cnpj'?'##.###.###/####-##':'#####-###';
+      const digits=field.value.replace(/[^0-9]/g,'');
+      let index=0;
+      field.value=Array.from(pattern,c=>index>=digits.length?'':c==='#'?digits[index++]:c).join('');
+      field.setCustomValidity((key==='cep'?(!digits||digits.length===8):documentoValido(field.value,key==='cnpj'))?'':'Confira o '+key.toUpperCase()+'.');
+    };
+  }
+  let cepRevision=0;
+  const cep=input('cep');
+  const info=inline.querySelector<HTMLElement>('#cep-info')!;
+  cep.addEventListener('input',async()=>{
+    const revision=++cepRevision;
+    const digits=cep.value.replace('-','');
+    info.textContent='';
+    if(digits.length!==8)return;
+    info.textContent='Consultando CEP…';
+    try{
+      const response=await fetch('/painel/api/cep?cep='+digits);
+      if(!response.ok)throw Error();
+      const data=await response.json();
+      if(revision!==cepRevision||cep.value.replace('-','')!==digits)return;
+      for(const key of ['address','city'])if(!input(key).value)input(key).value=data[key]||'';
+      info.textContent='Confira o endereço e inclua o número.';
+    }catch{if(revision===cepRevision&&cep.value.replace('-','')===digits)info.textContent='CEP indisponível. Digite o endereço manualmente.'}
+  });
   let previousCustomer=customer.value;
+  let snapshot:string[]=[];
+  const controls=Array.from(inline.querySelectorAll<HTMLInputElement|HTMLSelectElement>('input,select'));
+
   function closeDrawer(restore=false){
     inline.hidden=true;
     backdrop.hidden=true;
     document.body.classList.remove('customer-drawer-open');
-    if(restore){ customer.value=previousCustomer; customer.dispatchEvent(new Event('change')); }
+    cepRevision++;
+    if(restore){
+      controls.forEach((field,i)=>{field.value=snapshot[i];field.setCustomValidity('')});
+      displayType();
+      info.textContent='';
+      customer.value=previousCustomer;
+      sync();
+    }
     create.focus();
   }
   async function lookup(params:Record<string,string>){
@@ -252,7 +317,13 @@ if (isPost) {
   create.addEventListener('click',()=>{
     const term=customer.value?'':search.value.trim();
     previousCustomer=customer.value;
-    choose('new');
+    snapshot=controls.map(field=>field.value);
+    if(previousCustomer!=='new'){
+      controls.forEach(field=>{field.value=field===type?'individual':'';field.setCustomValidity('')});
+      displayType();
+    }
+    info.textContent='';
+    inline.disabled=false;
     if(term && !name.value)(/^[+0-9(). -]+$/.test(term)?phone:name).value=term;
     inline.hidden=backdrop.hidden=false;
     document.body.classList.add('customer-drawer-open');
@@ -261,13 +332,14 @@ if (isPost) {
   root.querySelector('#close-customer')!.addEventListener('click',()=>closeDrawer(true));
   backdrop.addEventListener('click',()=>closeDrawer(true));
   root.querySelector('#confirm-customer')!.addEventListener('click',()=>{
-    if(!name.reportValidity()||!phone.reportValidity())return;
+    for(const field of inline.querySelectorAll('input'))if(!field.reportValidity())return;
+    choose('new');
     search.value=name.value;
-    closeDrawer();
     feedback.textContent='Novo cliente pronto para ser salvo com a OS.';
   });
-  inline.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();closeDrawer(true)}});
+  inline.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();closeDrawer(true)}else if(event.key==='Enter'&&event.target instanceof HTMLInputElement){event.preventDefault();root.querySelector<HTMLButtonElement>('#confirm-customer')!.click()}});
   sync();
+  if(customer.value==='new'){search.value=name.value;create.click();}
   customer.addEventListener('change',async()=>{
     const id=customer.value;
     device!.options.length=1;
@@ -401,7 +473,8 @@ if (isPost) {
   #matches:not([hidden]){position:absolute;z-index:20;top:100%;left:0;right:0;display:grid;gap:.2rem;max-height:18rem;overflow:auto;padding:.35rem;background:var(--color-background);border:1px solid var(--color-border);border-radius:.65rem;box-shadow:0 12px 30px #0008}
   #matches button{text-align:left;min-height:2.75rem;white-space:normal}
   .customer-backdrop:not([hidden]){position:fixed;z-index:80;inset:0;background:#0009}
-  .customer-drawer:not([hidden]){position:fixed;z-index:81;inset:0 0 0 auto;display:flex;flex-direction:column;gap:1rem;width:min(100%,26rem);height:100dvh;overflow:auto;padding:clamp(1.25rem,3vw,2rem);background:var(--color-background);border:0;border-left:2px solid var(--color-accent);box-shadow:-1rem 0 3rem #0007}
+  .customer-drawer:not([hidden]){position:fixed;z-index:81;inset:0 0 0 auto;display:flex;flex-direction:column;gap:1rem;width:min(100%,26rem);box-sizing:border-box;height:100dvh;overflow:auto;padding:clamp(1.25rem,3vw,2rem);background:var(--color-background);border:0;border-left:2px solid var(--color-accent);box-shadow:-1rem 0 3rem #0007}
+  .intake #new-customer:not([hidden]){padding:1.4rem;background:var(--color-surface);border-left:3px solid var(--color-accent)}
   .customer-drawer legend{font-size:1.35rem}
   .customer-drawer p{margin:0}
   .drawer-actions{display:flex;gap:.75rem;flex-wrap:wrap;margin-top:auto}

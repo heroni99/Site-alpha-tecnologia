@@ -34,6 +34,10 @@ let active = true;
 globalThis.fetch = async (input, init) => {
   const req = new Request(input, init);
   const url = new URL(req.url);
+  if(url.origin==='https://viacep.com.br'){
+    assert.equal(url.pathname,'/ws/12345678/json/');
+    return Response.json({logradouro:'Rua de teste',localidade:'Cidade fictícia',uf:'SP'});
+  }
   assert.equal(url.origin, api);
   if (url.pathname === '/auth/v1/token') {
     return Response.json({ access_token: token, refresh_token: 'mock-refresh', token_type: 'bearer', expires_in: 3600, user });
@@ -111,6 +115,7 @@ globalThis.fetch = async (input, init) => {
         order_profit:[],services:[],profitable_services:[],stock_alerts:[],categories:[],expense_categories:[],
         demand:[{category:'Notebook',total:8},{category:'Console',total:4},{category:'Celular',total:2}],technicians:[{technician:'Equipe teste',completed:8}]});
     }
+    case '/rest/v1/rpc/alpha_search_serial':return Response.json([{id:user.id,number:'SERIE-TESTE'}]);
     case '/rest/v1/rpc/alpha_order_board':
       return Response.json({statuses:[{code:'delivered',label:'Entregue'}],rows:[
         {id:user.id,number:'ALPHA-2026-000001',customer_name:'Ana Teste',equipment:'Asus Asus',status:'received',status_label:'Equipamento recebido',sort_order:1,color:'amber',due_on:'2026-12-10',overdue:true,priority:'high'},
@@ -249,12 +254,13 @@ expired=false;
 console.log('PASS: isolated overlapping sessions and expired JWT');
 assert.match(panelHtml, /Pessoa de teste/);
 assert.match(panelHtml, /Em manutenção/);
-assert.match(panelHtml, /33%/);
+for(const label of ['Para hoje','Atrasadas','Aguardando aprovação','Aguardando peça','Prontas'])assert.ok(panelHtml.includes(label));
+assert.doesNotMatch(panelHtml,/33%/);
 assert.doesNotMatch(panelHtml, /Acesso rápido|shortcuts-title|admin-title|settings-grid/);
 assert.match(panelHtml, /href="\/painel\/funcionarios"/);
 assert.match(panelHtml, /Nova ordem de serviço/);
 assert.equal((await request('/painel/funcionarios', { headers: { cookie } })).status, 200);
-assert.match(panelHtml,/Buscar uma função/);
+assert.match(panelHtml,/OS, cliente, telefone/);
 for(const [aba,pattern] of Object.entries({contas:/Receber · Teste/,lancamentos:/Faturar orçamento/,caixa:/Abrir meu caixa/,pagamentos:/Nenhum pagamento/,configuracoes:/Editar entidade · Loja de teste/})){
   const page=await request('/painel/financeiro?aba='+aba,{headers:{cookie}});
   assert.equal(page.status,200);
@@ -325,6 +331,12 @@ assert.equal((await post('/painel/servicos',{label:'Troca de analógico TMR K-Si
 const draft={customer:'new',name:'Teste de entrada',phone:'5518000000000',request:user.id,category:'notebook',brand:'Teste',model:'Exemplo',issue:'Dobradiça',priority:'normal',line:'Peça teste',kind:'Peça',unit:'12,34',qty:'2',discount:'1'};
 assert.equal((await post('/painel/ordens/nova',draft,cookie)).status,303);
 assert.equal((await post('/painel/ordens/nova',{...draft,unit:'-3'},cookie)).status,400);
+assert.equal((await request('/painel/api/cep?cep=12345678')).status,303);
+assert.equal((await request('/painel/api/cep?cep=abc',{headers:{cookie}})).status,400);
+assert.equal((await (await request('/painel/api/cep?cep=12345678',{headers:{cookie}})).json()).city,'Cidade fictícia/SP');
+assert.ok((await (await post('/painel/api/busca',{term:'Ana'},cookie)).json()).items.some(i=>i.label==='Ana Teste'));
+for(const doc of [{cpf:'11111111111'},{type:'company',cnpj:'11222333000182'}])
+ assert.equal((await post('/painel/ordens/nova',{...draft,...doc},cookie)).status,400);
 const hinge={...draft,kind:'Serviço',line:'Dobradiça',reference:'hinge:1',qty:'1',minutes:'1',unit:'240,00',service:''};
 assert.equal((await post('/painel/ordens/nova',hinge,cookie)).status,303);
 for(const bad of [{reference:''},{reference:'hinge:2'},{unit:'0,01'},{due_on:'2020-01-01'},{due_on:'2030-02-30'}]){

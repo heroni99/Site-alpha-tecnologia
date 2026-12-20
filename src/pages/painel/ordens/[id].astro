@@ -1,6 +1,7 @@
 ---
 import { equipmentLabel } from '../../../lib/equipment-label';
 export const prerender = false;
+import Icon from '../../../components/PanelIcon.astro';
 import StaffLayout from '../../../layouts/StaffLayout.astro';
 const id = Astro.params.id;
 if (!id || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) return new Response('Ordem não encontrada.', { status: 404 });
@@ -56,7 +57,7 @@ const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', d
 <StaffLayout title={order.number}>
   <a href="/painel/ordens">Ordens de serviço</a>
   <header class="order-header">
-    <div class="order-title"><h1>{order.number}</h1><span>{order.status_label}</span></div>
+    <div class="order-title"><h1>{order.number}</h1>{order.number.startsWith("BLING-")&&<span>Importada</span>}<span class="os-chip" data-status={order.status}>{order.status_label}</span></div>
     <p>{equipmentLabel(order.equipment)} · {order.customer_name}</p>
   </header>
   {operations?.warranty_end && <p>Garantia e portal até <strong>{operations.warranty_end.split('-').reverse().join('/')}</strong></p>}
@@ -67,6 +68,40 @@ const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', d
    <p>Frete {brl(plan.freight)} · Desconto {brl(plan.discount)} · {plan.payment||'Pagamento a combinar'}</p>
    {plan.note&&<p>{plan.note}</p>}
   </details>}
+  <section class="staff-card receipt">
+    <header><h2>Recebimento</h2><strong>Prioridade {order.priority==='high'?'alta':'normal'}</strong></header>
+    <dl>
+      <div ><dt>Entrada</dt><dd>{date.format(new Date(order.received_at))}</dd></div>
+      <div ><dt>Cliente</dt><dd>{order.customer_name}</dd></div>
+      <div ><dt>Equipamento</dt><dd>{equipmentLabel(order.equipment)}</dd></div>
+      {deviceFields?.map(field => <><div ><dt>{field.label}</dt><dd>{field.value}</dd></div></>)}
+      <div class="repeated-status"><dt>Status</dt><dd>{order.status_label}</dd></div>
+            <div class:list={["wide",{active:order.due_on&&!["delivered","cancelled","declined","unrepairable"].includes(order.status)}]}><dt>Prazo</dt><dd>{order.due_on?.split('-').reverse().join('/') ?? 'Sem prazo informado'}</dd></div>
+      <div class:list={["wide",{active:!["delivered","cancelled","declined","unrepairable"].includes(order.status)}]}><dt>Defeito relatado</dt><dd>{order.issue}</dd></div>
+      <div ><dt>Acessórios entregues</dt><dd>{order.accessories || 'Sem registro'}</dd></div>
+      <div ><dt>Estado físico</dt><dd>{order.condition_notes || 'Sem registro'}</dd></div>
+    </dl>
+  </section>
+  {feedback && <p role="alert">{feedback}</p>}
+  {operations && (operations.can_set_term || operations.transitions.length > 0) && (
+    <form id="progress" class="staff-card" method="post">
+      <h2>Andamento</h2>
+      <input type="hidden" name="operation" value="status" />
+      <input type="hidden" name="revision" value={operations.revision} />
+      {operations.can_set_term && <label>Garantia em meses
+        <input name="months" type="number" min="1" max="120" value={operations.warranty_months??3} required/>
+        <small>Começa quando a OS fica pronta para retirada. Confira o prazo prometido no orçamento.</small>
+      </label>}
+      <label>Novo status <select name="status" required={!operations.can_set_term}>
+        <option value="">{operations.can_set_term?'Manter status atual':'Selecione'}</option>
+        {operations.transitions.map(item => <option value={item.code}>{item.label}{item.reason_required ? ' (exige motivo)' : ''}</option>)}
+      </select></label>
+      <label>Motivo <textarea name="reason" maxlength="500"></textarea></label>
+      <button class="button-primary"><Icon name="check"/> Salvar andamento</button>
+    </form>
+  )}
+  {Boolean(operations?.transitions.length)&&<div class="status-bar"><a href="#progress" class="button-primary"><Icon name="edit"/> Mudar status</a></div>}
+  <details id="order-links" open><summary>Ferramentas da ordem</summary>
   <nav class="order-tools" aria-label="Ferramentas da ordem">
     <section>
       <h2>Equipamento</h2>
@@ -87,22 +122,7 @@ const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', d
       {analysis && <a href={'/painel/ordens/analise?os=' + id}>Taxa de análise</a>}
     </section>}
   </nav>
-  <section class="staff-card">
-    <h2>Recebimento</h2>
-    <dl>
-      <dt>Entrada</dt><dd>{date.format(new Date(order.received_at))}</dd>
-      <dt>Cliente</dt><dd>{order.customer_name}</dd>
-      <dt>Equipamento</dt><dd>{equipmentLabel(order.equipment)}</dd>
-      {deviceFields?.map(field => <><dt>{field.label}</dt><dd>{field.value}</dd></>)}
-      <dt>Status</dt><dd>{order.status_label}</dd>
-      <dt>Prioridade</dt><dd>{order.priority === 'high' ? 'Alta' : 'Normal'}</dd>
-      <dt>Prazo</dt><dd>{order.due_on?.split('-').reverse().join('/') ?? 'Sem prazo informado'}</dd>
-      <dt>Defeito relatado</dt><dd>{order.issue}</dd>
-      <dt>Acessórios entregues</dt><dd>{order.accessories || 'Sem registro'}</dd>
-      <dt>Estado físico</dt><dd>{order.condition_notes || 'Sem registro'}</dd>
-    </dl>
-  </section>
-  {feedback && <p role="alert">{feedback}</p>}
+</details>
   {operations?.can_assign && (
     <form class="staff-card" method="post">
       <h2>Atribuição</h2>
@@ -115,27 +135,10 @@ const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', d
       <button class="button-secondary">Salvar atribuição</button>
     </form>
   )}
-  {operations && (operations.can_set_term || operations.transitions.length > 0) && (
-    <form class="staff-card" method="post">
-      <h2>Andamento</h2>
-      <input type="hidden" name="operation" value="status" />
-      <input type="hidden" name="revision" value={operations.revision} />
-      {operations.can_set_term && <label>Garantia em meses
-        <input name="months" type="number" min="1" max="120" value={operations.warranty_months??3} required/>
-        <small>Começa quando a OS fica pronta para retirada. Confira o prazo prometido no orçamento.</small>
-      </label>}
-      <label>Novo status <select name="status" required={!operations.can_set_term}>
-        <option value="">{operations.can_set_term?'Manter status atual':'Selecione'}</option>
-        {operations.transitions.map(item => <option value={item.code}>{item.label}{item.reason_required ? ' (exige motivo)' : ''}</option>)}
-      </select></label>
-      <label>Motivo <textarea name="reason" maxlength="500"></textarea></label>
-      <button class="button-primary">Salvar andamento</button>
-    </form>
-  )}
   {operations && (
 
   <section class="staff-card">
-      <h2>Histórico</h2>
+      <h2>Histórico</h2>{!operations.history.length&&<p>Ainda não há movimentações nesta ordem.</p>}
       <ul>{operations.history.map(event => (
         <li>{date.format(new Date(event.occurred_at))} · {event.actor} · {event.after_value.label ?? 'Equipamento recebido'}
           {event.after_value.reason && <p>{event.after_value.reason}</p>}
@@ -149,7 +152,7 @@ const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', d
   .order-header { margin-block: 1rem; }
   .order-title { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin-bottom: .35rem; }
   .order-title h1 { margin:0; font-size:clamp(1.35rem,2.1vw,1.85rem); letter-spacing:normal; }
-  .order-title span { font-size:.92rem; line-height:1.45; letter-spacing:normal; font-weight:600; background:color-mix(in srgb,var(--color-accent) 9%,transparent); border: 1px solid var(--color-border); padding: .25rem .55rem; border-radius: .35rem; color: var(--color-accent); }
+  .order-title span:not(.os-chip) { font-size:.92rem; line-height:1.45; letter-spacing:normal; font-weight:600; background:color-mix(in srgb,var(--color-accent) 9%,transparent); border: 1px solid var(--color-border); padding: .25rem .55rem; border-radius: .35rem; color: var(--color-accent); }
   .order-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .75rem; }
   .order-tools section { padding: 1rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: .65rem; }
   .order-tools h2 { font-size: 1rem; margin-bottom: .4rem; }
@@ -158,4 +161,50 @@ const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', d
   .order-tools a::after {content:'→';color:var(--color-accent)}
   .order-tools a:hover {color:var(--color-accent)}
   .order-tools h2 {font-size:1.05rem}
+</style>
+
+<style>
+ section.receipt{width:100%;max-width:none;box-sizing:border-box}
+ .receipt header{display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap}
+ .receipt h2{font-size:1.3rem;margin:0}
+ .receipt strong{font-size:.82rem;border:1px solid var(--color-border);border-radius:2rem;padding:.35rem .7rem}
+ .receipt dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin:1rem 0 0}
+ .receipt dl div{border-top:1px solid var(--color-border);padding-top:.75rem}
+ .receipt dt{font-size:.82rem;color:color-mix(in srgb,currentColor 75%,gray)}
+ .receipt dd{font-weight:600;margin:.25rem 0 0;overflow-wrap:anywhere}
+ .receipt .wide{grid-column:1/-1}
+ .receipt .active dd{color:var(--color-accent)}
+ @media(max-width:900px){.receipt dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+ @media(max-width:560px){.receipt dl{grid-template-columns:1fr}}
+</style>
+<script>
+ const links=document.querySelector<HTMLDetailsElement>('#order-links')!;
+ const narrow=matchMedia('(max-width:700px)');
+ const sync=()=>{links.open=!narrow.matches};
+ sync();narrow.addEventListener('change',sync);
+ document.querySelector('.status-bar a')?.addEventListener('click',event=>{
+   event.preventDefault();
+   const status=document.querySelector<HTMLSelectElement>('#progress select')!;
+   status.focus({preventScroll:true});
+   status.scrollIntoView({block:'center'});
+ });
+</script>
+<style>
+ .receipt .wide.active{border-left:3px solid var(--ui-brand);padding:var(--ui-3);background:color-mix(in srgb,var(--ui-brand) 6%,transparent);border-radius:6px}
+ #progress{scroll-margin-top:5rem}
+ .order-title .os-chip{border:1px solid currentColor}
+ .order-tools summary{font-size:var(--ui-md)}
+ #order-links summary,.status-bar{display:none}
+ @media(max-width:700px){
+ .receipt dl{gap:var(--ui-2);margin-top:var(--ui-3)}
+ .receipt dl div{padding-top:var(--ui-2)}
+ .receipt .repeated-status{display:none}
+ .receipt dd{font-size:var(--ui-sm)}
+ #order-links summary{display:list-item;cursor:pointer;padding:var(--ui-4);background:var(--ui-card);border-radius:var(--ui-radius);font-weight:600}
+ .order-tools{grid-template-columns:1fr}
+ .status-bar{display:flex;position:fixed;inset:auto 0 0;z-index:8;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--ui-card);border-top:1px solid var(--ui-line)}
+ .status-bar a{width:100%;gap:var(--ui-2)}
+ :global(.staff-main:has(.status-bar)){padding-bottom:100px}
+ :global(html:has(.status-bar)){scroll-padding-bottom:95px}
+ }
 </style>

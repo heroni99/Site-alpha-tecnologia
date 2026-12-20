@@ -1,6 +1,8 @@
 ---
 import { equipmentLabel } from '../../../lib/equipment-label';
 export const prerender = false;
+import Icon from '../../../components/PanelIcon.astro';
+import {localDay} from '../../../lib/agenda';
 import StaffLayout from '../../../layouts/StaffLayout.astro';
 const client = Astro.locals.staffClient!;
 const query = Astro.url.searchParams;
@@ -12,7 +14,19 @@ const { data, error } = await client.rpc('alpha_order_board', {
   search_text: search, filter_status: filterStatus, filter_priority: priority, only_overdue: onlyOverdue,
 });
 if (error) Astro.response.status = 503;
-const orders = data?.rows ?? [];
+const today=localDay();
+const showValue=false;
+const {data:agenda}=await client.rpc('alpha_agenda',{action:'list',payload:{start:today}});
+const tech=new Map(agenda?.rows?.map(o=>[o.id,o.technician]));
+const onlyToday=query.get('hoje')==='1';
+const orders=(data?.rows??[]).filter(o=>!onlyToday||(o.due_on===today&&!['delivered','cancelled','unrepairable','declined'].includes(o.status)));
+const quick=[['Todas',''],['Hoje','hoje=1'],['Atrasadas','late=1'],['Aguardando aprovação','status=waiting_approval'],['Prontas','status=ready']];
+const quickLink=(filter:string)=>{
+ const params=new URLSearchParams(query);
+ for(const key of ['hoje','late','status'])params.delete(key);
+ new URLSearchParams(filter).forEach((v,k)=>params.set(k,v));
+ return '?'+params.toString();
+};
 const board = query.get('view') === 'kanban';
 const columns = Map.groupBy(orders, order => order.status);
 const groups = [...columns.values()].sort((a,b) => a[0].sort_order-b[0].sort_order);
@@ -29,8 +43,9 @@ viewQuery.set('view',board ? 'list' : 'kanban');
     </a>
     <a class="button-primary" href="/painel/ordens/nova"><span aria-hidden="true">＋</span> Nova OS</a>
   </header>
+  <nav class="quick" aria-label="Filtros rápidos">{quick.map(([title,filter])=><a href={quickLink(filter)} aria-current={quickLink(filter)===quickLink(onlyToday?'hoje=1':onlyOverdue?'late=1':filterStatus?'status='+filterStatus:'')?'page':undefined}>{title}</a>)}</nav>
   <form class="staff-card filters" method="get" role="search">
-    {board && <input type="hidden" name="view" value="kanban" />}
+    {onlyToday&&<input type="hidden" name="hoje" value="1"/>}{board && <input type="hidden" name="view" value="kanban" />}
     <input name="q" type="search" aria-label="Buscar por OS, cliente ou equipamento" placeholder="OS, cliente ou equipamento" value={search} maxlength="120" />
     <select name="status" aria-label="Status"><option value="">Todos os status</option>
       {data?.statuses.map(s => <option value={s.code} selected={s.code===filterStatus}>{s.label}</option>)}
@@ -40,8 +55,8 @@ viewQuery.set('view',board ? 'list' : 'kanban');
       <option value="high" selected={priority==='high'}>Alta</option>
     </select>
     <label><input type="checkbox" name="late" value="1" checked={onlyOverdue} /> Só vencidas</label>
-    <button class="button-secondary">Buscar</button>
-    {(filterStatus || priority || onlyOverdue || search) && <a href={board?'?view=kanban':'/painel/ordens'}>Limpar</a>}
+    <button class="button-secondary"><Icon name="search"/> Buscar</button>
+    {(onlyToday || filterStatus || priority || onlyOverdue || search) && <a href={board?'?view=kanban':'/painel/ordens'}>Limpar</a>}
   </form>
   {error && <p role="alert">Não foi possível consultar as ordens.</p>}
   {!error && orders.length === 0 && <p>Nenhuma ordem encontrada.</p>}
@@ -51,7 +66,7 @@ viewQuery.set('view',board ? 'list' : 'kanban');
         <section class="column status-column" data-color={items[0].color}>
           <h2>{items[0].status_label} · {items.length}</h2>
           {items.map(o => <a class="ticket" href={'/painel/ordens/'+o.id}>
-            <strong>{o.number}</strong>{o.customer_name}<span>{equipmentLabel(o.equipment)}</span>
+            <strong>{o.number} {o.number.startsWith("BLING-")&&<small class="imported">Importada</small>}</strong>{o.customer_name}<span>{equipmentLabel(o.equipment)}</span>
             {o.overdue && <b class="late">Prazo vencido</b>}
           </a>)}
         </section>
@@ -59,16 +74,18 @@ viewQuery.set('view',board ? 'list' : 'kanban');
     </div>
   ) : orders.length > 0 && (
     <section class="listing" aria-label="Resultados da busca">
-      <div class="row labels"><span>OS</span><span>Cliente</span><span>Equipamento</span><span>Prazo</span><span>Status</span></div>
+      <div class="row labels"><span>OS</span><span>Cliente</span><span>Equipamento</span><span>Técnico</span>{showValue&&<span>Valor aprovado</span>}<span>Prazo</span><span>Status</span></div>
       {orders.map(o => (
-        <a class="row item" href={'/painel/ordens/'+o.id}>
-          <strong>{o.number}</strong>
+        <a class="row item" data-os={o.id} href={'/painel/ordens/'+o.id}>
+          <strong>{o.number} {o.number.startsWith("BLING-")&&<small class="imported">Importada</small>}</strong>
           <span class="customer">{o.customer_name}</span>
           <span class="device">{equipmentLabel(o.equipment)}</span>
+          <span class="tech"><small>Técnico </small>{tech.has(o.id)?tech.get(o.id)||'Sem técnico':'—'}</span>
+          {showValue&&<span class="value">—</span>}
           <span class="due" class:list={{late:o.overdue}}>
             {o.overdue && <b>Vencido </b>}{o.due_on ? o.due_on.split('-').reverse().join('/') : '—'}
           </span>
-          <span class="state" data-color={o.status==='delivered'?'green':o.color}>{o.status_label}</span>
+          <span class="state os-chip" data-status={o.status} data-color={o.status==='delivered'?'green':o.color}>{o.status_label}</span>
           <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
         </a>
       ))}
@@ -85,7 +102,7 @@ viewQuery.set('view',board ? 'list' : 'kanban');
   .filters label {white-space:nowrap;cursor:pointer;min-height:44px}
   .filters input[type=checkbox] {width:1rem;height:1rem}
   .listing,.ticket,.column {border:1px solid var(--color-border);border-radius:.85rem;background:var(--color-surface)}
-  .row {display:grid;grid-template-columns:1.15fr 1.5fr 1.35fr .85fr 1.3fr 1rem;align-items:center;gap:1rem;padding:.95rem 1.15rem;font-size:.94rem;overflow-wrap:anywhere}
+  .row {display:grid;grid-template-columns:1.15fr 1.3fr 1.2fr 1fr 1fr 1.1fr 1rem;align-items:center;gap:1rem;padding:.95rem 1.15rem;font-size:.94rem;overflow-wrap:anywhere}
   .labels,.device,.due,.ticket span {color:var(--color-text-secondary)}
   .labels {font-size:.82rem;font-weight:600;background:color-mix(in srgb,currentColor 5%,transparent)}
   .item,.ticket {text-decoration:none;color:var(--color-text-primary)}
@@ -93,8 +110,14 @@ viewQuery.set('view',board ? 'list' : 'kanban');
   .item:hover,.ticket:hover {background:color-mix(in srgb,var(--color-accent) 7%,transparent)}
   .row strong,.ticket strong,.due {font-variant-numeric:tabular-nums;font-size:.86rem}
   .due b {display:block}
+  .item .late{color:var(--ui-danger)}
+  .quick{display:flex;flex-wrap:wrap;gap:var(--ui-2);margin-top:var(--ui-4)}
+  .quick a{padding:10px 14px;border:1px solid var(--ui-line);border-radius:22px;text-decoration:none;color:inherit;font-size:var(--ui-sm)}
+  .quick a[aria-current],.quick a:hover{background:var(--ui-brand);color:#151515}
+  .tech small,.value small{display:none}
+  @media(max-width:55rem){.tech,.value{grid-column:1/-1;font-size:var(--ui-sm)}.tech small,.value small{display:inline;color:var(--color-text-secondary)}}
+
   .state {width:fit-content;border-radius:1rem;padding:.28rem .65rem;font-size:.82rem;font-weight:600;background:color-mix(in srgb,var(--tone,#ff961b) 13%,transparent)}
-  .state:before {content:'';width:.48rem;height:.48rem;border-radius:50%;background:var(--tone,#ff961b);flex:none}
   [data-color=green] {--tone:#23b77d}
   [data-color=blue] {--tone:#529fff}
   [data-color=red] {--tone:#ed6161}
@@ -120,6 +143,7 @@ viewQuery.set('view',board ? 'list' : 'kanban');
     .due b {display:inline}
   }
   @media(max-width:42rem){
+    .topline .button-primary{display:none}
     .topline h1 {flex-basis:100%;margin-bottom:.5rem}
     .filters {grid-template-columns:repeat(2,minmax(0,1fr))}
     .item {grid-template-columns:minmax(0,1fr) auto}
@@ -127,3 +151,5 @@ viewQuery.set('view',board ? 'list' : 'kanban');
     .due b {display:block}
   }
 </style>
+
+<style>.imported{display:inline-block;padding:.15rem .45rem;border:1px solid currentColor;border-radius:1rem;font-size:.75rem}</style>
