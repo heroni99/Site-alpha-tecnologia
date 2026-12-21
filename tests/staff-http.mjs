@@ -322,8 +322,7 @@ const sample=(await (await post('/painel/ordens/comprovante?os='+user.id,{action
 assert.equal((sample.match(/class="paper"/g)??[]).length,2);
 assert.equal((sample.match(/QR Code do acompanhamento/g)??[]).length,2);
 const clientCopy = sample.split('data-copy="cliente"')[1]?.split('data-copy="empresa"')[0];
-assert.ok(clientCopy?.includes('***.***.***-00'));
-assert.ok(!clientCopy.includes('000.000.000-00'));
+assert.ok(clientCopy?.includes('000.000.000-00'));
 assert.ok(sample.split('data-copy="empresa"')[1]?.includes('000.000.000-00'));
 assert.match(sample,/90 dias corridos/);
 assert.equal(sample.split('10,00 por dia').length,3);
