@@ -153,7 +153,7 @@ globalThis.fetch = async (input, init) => {
     case '/rest/v1/rpc/alpha_update_customer':{
       const {fields,action,expected}=await req.json();
       assert.equal(action,'edit');
-      assert.equal(expected,0);
+      assert.equal(expected,revision);
       assert.equal(Object.keys(fields).sort().join(','),'address,cep,city,cnpj,company,cpf,email,notes,type');
       edits++;
       if(edits===1)return Response.json({code:'PT409'},{status:409});
@@ -376,6 +376,19 @@ assert.equal((await post(pathCustomer,retry,cookie)).status,200);
 assert.equal((await post(pathCustomer,{...retry,city:'Outra'},cookie)).status,409);
 assert.equal(creations,1);
 assert.equal(edits,2);
+const loadCustomer={mode:'load',target:savedId};
+canEdit=false;
+assert.equal((await post(pathCustomer,loadCustomer,cookie)).status,403);
+canEdit=true;
+const loaded=await (await post(pathCustomer,loadCustomer,cookie)).json();
+assert.equal(loaded.values.phone2,example.phone2);
+assert.equal(loaded.values.contact,example.contact);
+const update={...loaded.values,mode:'edit',target:savedId,revision:String(loaded.revision),city:'Cidade corrigida'};
+assert.equal((await post(pathCustomer,update,cookie)).status,200);
+assert.equal(profileFields.city,update.city);
+assert.equal(profileFields.address,'Rua Teste, 12, Centro, SP');
+assert.equal((await post(pathCustomer,update,cookie)).status,409);
+assert.equal(creations,1);
 console.log('PASS: cadastro, perfil completo, permissão, repetição e conflito');
 const hinge={...draft,kind:'Serviço',line:'Dobradiça',reference:'hinge:1',qty:'1',minutes:'1',unit:'240,00',service:''};
 assert.equal((await post('/painel/ordens/nova',hinge,cookie)).status,303);

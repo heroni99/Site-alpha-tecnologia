@@ -123,7 +123,10 @@ if (isPost) {
     <fieldset class="reception-grid"><legend>01 · Cliente e equipamento</legend>
     <div class="customer-search"><label>Buscar cliente<input type="search" id="lookup" autocomplete="off" placeholder="Digite o nome ou telefone" role="combobox" aria-autocomplete="list" aria-controls="matches" aria-expanded="false" /></label>
     <div id="matches" role="listbox" hidden></div></div>
-    <button class="button-secondary" id="create" type="button">Criar novo</button>
+    <div class="customer-actions">
+      <button class="button-secondary" id="edit-customer" type="button" hidden>Editar cliente</button>
+      <button class="button-secondary" id="create" type="button">Criar novo</button>
+    </div>
     <select hidden name="customer">
      <option value="">Selecione</option><option value="new" selected={inline}>＋ Novo cliente</option>
      {customers?.map(c=><option selected={customer===c.id} value={c.id}>{c.display_name} · {c.whatsapp}</option>)}
@@ -301,6 +304,17 @@ if (isPost) {
     cancelCustomer.textContent='Cancelar';
     confirmCustomer.textContent='Cadastrar cliente';
   }
+  const edit=root.querySelector<HTMLButtonElement>('#edit-customer')!;
+  let editing='';
+  let revision=0;
+  function drawerMode(id=''){
+    editing=id;
+    const title=id?'Editar cliente':'Novo cliente';
+    inline.querySelector('legend')!.textContent=title;
+    inline.setAttribute('aria-label',title);
+    confirmCustomer.textContent=id?'Salvar alterações':'Cadastrar cliente';
+    inline.querySelector('p')!.textContent=id?'Confira os dados. O endereço salvo inclui número, bairro e UF.':'Cadastre o cliente sem sair da ordem de serviço.';
+  }
   let previousCustomer=customer.value;
   let snapshot:string[]=[];
   const controls=Array.from(inline.querySelectorAll<HTMLInputElement|HTMLSelectElement>('input,select'));
@@ -319,7 +333,9 @@ if (isPost) {
       customer.value=previousCustomer;
       sync();
     }
-    create.focus();
+    const trigger=editing?edit:create;
+    drawerMode();
+    trigger.focus();
   }
   async function lookup(params:Record<string,string>){
     const response=await fetch(location.pathname,{method:'POST',body:new URLSearchParams(params)});
@@ -328,6 +344,7 @@ if (isPost) {
   }
   function sync(){
     search.setCustomValidity(customer.value?'':'Escolha um cliente ou clique em Criar novo.');
+    edit.hidden=!customer.value||customer.value==='new';
     inline.disabled=customer.value!=='new';
     if(customer.value!=='new')inline.hidden=backdrop.hidden=true;
     device!.disabled=customer.value==='new';
@@ -343,6 +360,34 @@ if (isPost) {
     customer.dispatchEvent(new Event('change'));
   }
   if(customer.value&&customer.value!=='new')search.value=customer.selectedOptions[0].text;
+  edit.addEventListener('click',async()=>{
+    const id=customer.value;
+    if(!id||id==='new'||busy)return;
+    edit.disabled=create.disabled=true;
+    feedback.textContent='Carregando cadastro…';
+    try{
+      const response=await fetch('/painel/api/cliente-os',{method:'POST',body:new URLSearchParams({mode:'load',target:id})});
+      const data=await response.json();
+      if(customer.value!==id)return;
+      if(!response.ok){feedback.textContent=data.message;return}
+      feedback.textContent='';
+      previousCustomer=id;
+      snapshot=controls.map(field=>field.value);
+      drawerMode(id);
+      revision=data.revision;
+      warning.textContent=info.textContent='';
+      auto.clear();
+      for(const field of controls){
+        field.value=data.values[field.name]??'';
+        field.setCustomValidity('');
+      }
+      displayType();
+      inline.disabled=inline.hidden=backdrop.hidden=false;
+      document.body.classList.add('customer-drawer-open');
+      name.focus();
+    }catch{feedback.textContent='Não foi possível abrir o cadastro. Confira a sessão e tente novamente.'}
+    finally{edit.disabled=create.disabled=false}
+  });
   create.addEventListener('click',()=>{
     const term=customer.value?'':search.value.trim();
     previousCustomer=customer.value;
@@ -389,6 +434,13 @@ if (isPost) {
     }
     let success=false;
     try{
+      if(editing){
+        body.set('mode','edit');
+        body.set('target',editing);
+        body.set('revision',String(revision));
+        success=Boolean(await save());
+        return;
+      }
       if(!createdId)createdId=await save()||'';
       if(!createdId)return;
       body.set('target',createdId);
@@ -398,7 +450,13 @@ if (isPost) {
     }finally{
       busy=false;
       inline.disabled=false;
-      if(success)selectCreated();
+      if(success&&editing){
+        const label=name.value.trim()+' · '+phone.value.trim();
+        customer.selectedOptions[0].text=search.value=label;
+        closeDrawer();
+        sync();
+        feedback.textContent='Cadastro atualizado.';
+      }else if(success)selectCreated();
       else if(createdId){
         name.readOnly=phone.readOnly=true;
         warning.textContent='Cliente criado. Perfil pendente. '+warning.textContent;
@@ -539,7 +597,8 @@ if (isPost) {
   .intake :global(textarea){min-height:4rem;height:4.5rem}
   .intake :global(input:not([type=checkbox])),.intake :global(select){min-height:2.6rem;padding:.45rem .6rem;font-size:.95rem}
   .intake [hidden]{display:none!important}
-  #create{align-self:end}
+  .customer-actions{display:flex;align-self:end;gap:.5rem;flex-wrap:wrap}
+  #edit-customer[hidden]{display:none}
   .customer-search{position:relative;min-width:0}
   #matches:not([hidden]){position:absolute;z-index:20;top:100%;left:0;right:0;display:grid;gap:.2rem;max-height:18rem;overflow:auto;padding:.35rem;background:var(--color-background);border:1px solid var(--color-border);border-radius:.65rem;box-shadow:0 12px 30px #0008}
   #matches button{text-align:left;min-height:2.75rem;white-space:normal}
