@@ -148,7 +148,7 @@ if (isPost) {
      <div class="profile-fields">{[['cpf','CPF'],['company','Nome fantasia'],['cnpj','CNPJ'],['contact','Pessoa de contato'],['ie','Inscrição estadual'],['email','E-mail'],['cep','CEP'],['address','Endereço'],['number','Número'],['district','Bairro'],['city','Cidade'],['uf','UF']].map(([key,label])=><label>{label}<input type={key==='email'?'email':'text'} name={key} value={fields(key)} inputmode={key==='cep'?'numeric':undefined} maxlength={key==='cep'?16:key==='uf'?2:240} autocomplete="off"/>{key==='cep'&&<small id="cep-info" role="status"></small>}</label>)}
      <button type="button" class="button-secondary" id="retry-cep">Consultar CEP novamente</button></div>
      <small role="alert" id="profile-warning"></small>
-     <div class="drawer-actions"><button type="button" class="button-secondary" id="close-customer">Cancelar</button><button type="button" class="button-primary" id="confirm-customer">Cadastrar cliente</button></div>
+     <div class="drawer-actions"><button type="button" id="clear-draft" class="button-secondary">Limpar dados</button><button type="button" class="button-secondary" id="close-customer">Cancelar</button><button type="button" class="button-primary" id="confirm-customer">Cadastrar cliente</button></div>
     </fieldset>
     <fieldset id="new-device" class="reception-grid">
       <legend>Dados do novo equipamento</legend>
@@ -295,7 +295,27 @@ if (isPost) {
   const confirmCustomer=inline.querySelector<HTMLButtonElement>('#confirm-customer')!;
   const cancelCustomer=inline.querySelector<HTMLButtonElement>('#close-customer')!;
   const warning=inline.querySelector<HTMLElement>('#profile-warning')!;
+  const clearDraft=inline.querySelector<HTMLButtonElement>('#clear-draft')!;
+  let draft:string[]|null=null;
+  const draftAddress=new Map<string,string>();
+  function forgetDraft(){
+    draft=null;
+    draftAddress.clear();
+    create.textContent='Criar novo';
+  }
+  clearDraft.onclick=()=>{
+    if(editing||createdId||busy||!window.confirm('Limpar os dados deste novo cliente?'))return;
+    forgetDraft();
+    cepRevision++;
+    auto.clear();
+    controls.forEach(field=>{field.value=field===type?'individual':'';field.setCustomValidity('')});
+    displayType();
+    info.textContent=warning.textContent='';
+    search.value=customer.value&&customer.value!=='new'?customer.selectedOptions[0].text:'';
+    name.focus();
+  };
   function selectCreated(){
+    forgetDraft();
     const id=createdId;
     createdId='';
     customer.add(new Option(name.value.trim()+' · '+phone.value.trim(),id));
@@ -309,6 +329,8 @@ if (isPost) {
   let revision=0;
   function drawerMode(id=''){
     editing=id;
+    clearDraft.hidden=Boolean(id);
+    cancelCustomer.textContent=id?'Cancelar':'Fechar';
     const title=id?'Editar cliente':'Novo cliente';
     inline.querySelector('legend')!.textContent=title;
     inline.setAttribute('aria-label',title);
@@ -322,6 +344,14 @@ if (isPost) {
   function closeDrawer(restore=false){
     if(busy)return;
     if(restore&&createdId){selectCreated();return;}
+    if(restore&&!editing){
+      forgetDraft();
+      if(controls.some(field=>field===type?field.value==='company':Boolean(field.value.trim()))){
+        draft=controls.map(field=>field.value);
+        for(const [key,value] of auto)draftAddress.set(key,value);
+        create.textContent='Continuar cadastro';
+      }
+    }
     inline.hidden=true;
     backdrop.hidden=true;
     document.body.classList.remove('customer-drawer-open');
@@ -394,13 +424,19 @@ if (isPost) {
     warning.textContent='';
     auto.clear();
     snapshot=controls.map(field=>field.value);
-    if(previousCustomer!=='new'){
+    drawerMode();
+    if(draft){
+      controls.forEach((field,i)=>{field.value=draft![i];field.setCustomValidity('')});
+      for(const [key,value] of draftAddress)auto.set(key,value);
+      displayType();
+      inline.querySelector('p')!.textContent='Cadastro em andamento. Confira os dados antes de salvar.';
+    }else if(previousCustomer!=='new'){
       controls.forEach(field=>{field.value=field===type?'individual':'';field.setCustomValidity('')});
       displayType();
     }
     info.textContent='';
     inline.disabled=false;
-    if(term && !name.value)(/^[+0-9(). -]+$/.test(term)?phone:name).value=term;
+    if(!draft && term && !name.value)(/^[+0-9(). -]+$/.test(term)?phone:name).value=term;
     inline.hidden=backdrop.hidden=false;
     document.body.classList.add('customer-drawer-open');
     (name.value?phone:name).focus();
@@ -460,6 +496,7 @@ if (isPost) {
       else if(createdId){
         name.readOnly=phone.readOnly=true;
         warning.textContent='Cliente criado. Perfil pendente. '+warning.textContent;
+        clearDraft.hidden=true;
         cancelCustomer.textContent='Usar cadastro básico';
         confirmCustomer.textContent='Tentar novamente';
       }
@@ -598,7 +635,7 @@ if (isPost) {
   .intake :global(input:not([type=checkbox])),.intake :global(select){min-height:2.6rem;padding:.45rem .6rem;font-size:.95rem}
   .intake [hidden]{display:none!important}
   .customer-actions{display:flex;align-self:end;gap:.5rem;flex-wrap:wrap}
-  #edit-customer[hidden]{display:none}
+  #clear-draft[hidden],#edit-customer[hidden]{display:none}
   .customer-search{position:relative;min-width:0}
   #matches:not([hidden]){position:absolute;z-index:20;top:100%;left:0;right:0;display:grid;gap:.2rem;max-height:18rem;overflow:auto;padding:.35rem;background:var(--color-background);border:1px solid var(--color-border);border-radius:.65rem;box-shadow:0 12px 30px #0008}
   #matches button{text-align:left;min-height:2.75rem;white-space:normal}
