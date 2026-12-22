@@ -1,5 +1,6 @@
 ---
 export const prerender = false;
+import {telefoneValido,notasComTelefone,separarTelefone} from '../../lib/telefones';
 import StaffLayout from '../../layouts/StaffLayout.astro';
 import { orderIdentifier } from '../../lib/server/order-photos';
 const target = Astro.url.searchParams.get('id');
@@ -12,6 +13,8 @@ const labels = {
   company:'Empresa', source:'Origem do atendimento', contact_preference:'Preferências de comunicação',
   authorized_pickup:'Pessoas autorizadas a retirar (um nome completo por linha)', notes:'Observações internas',
 };
+const secondary=separarTelefone(profile.fields.notes);
+let draft:URLSearchParams|null=null;
 let message = '';
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData().catch(() => null);
@@ -22,6 +25,7 @@ if (Astro.request.method === 'POST') {
     Astro.response.status=400;
     message='Confira os dados e confirme a operação.';
   } else {
+    if(action==='edit')draft=new URLSearchParams(Array.from(form, ([key,value])=>[key,String(value)]));
     const fields: Record<string,string> = {};
     for (const key of ['type',...Object.keys(labels)]) {
       const value = form.get(key);
@@ -29,6 +33,12 @@ if (Astro.request.method === 'POST') {
     }
     const name = String(form.get('name') ?? '').trim();
     const phone = String(form.get('phone') ?? '').trim();
+    const phone2=String(form.get('phone2')??'').trim();
+    if(action==='edit' && phone2)fields.notes=notasComTelefone(phone2,fields.notes);
+    if(action==='edit' && ((phone2&&!telefoneValido(phone2))||(fields.notes?.length??0)>1000)){
+      Astro.response.status=400;
+      message='Confira o telefone 2 com DDD e o tamanho das observações.';
+    }else{
     const result = await client.rpc('alpha_update_customer',{
       target,expected:Number(revision),action,customer_name:name,phone,fields,
     });
@@ -37,28 +47,32 @@ if (Astro.request.method === 'POST') {
     message=result.error.code==='PT409' ? 'O cadastro mudou ou possui ordens abertas. Confira os dados atuais.'
       : result.error.code==='23505' ? 'Já existe cadastro ativo com o mesmo nome e telefone.'
       : 'Não foi possível salvar. Confira os dados e permissões.';
+    }
   }
 }
 ---
 <StaffLayout title={profile.name}>
   <a href="/painel/clientes">Voltar aos clientes</a>
   <h1>{profile.name}</h1>
+  {Astro.url.searchParams.get('pendente')==='telefone' && <p role="alert">Cliente criado. O telefone 2 não foi salvo. Informe-o novamente nesta ficha.</p>}
   <p>+{profile.whatsapp} · {profile.device_count} equipamento(s) · {profile.order_count} ordem(ns)</p>
   {profile.archived && <p>Cadastro arquivado.</p>}
   {message && <p role="alert">{message}</p>}
   {!message && Astro.url.searchParams.get('salvo')==='1' && <p role="status">Cadastro atualizado.</p>}
   {profile.can_edit ? (
-    <form class="staff-card" method="post">
+    <form class="staff-card" id="editar-cliente" method="post">
       <h2>Cadastro</h2>
       <input type="hidden" name="action" value="edit" />
       <input type="hidden" name="revision" value={profile.revision} />
-      <label>Nome <input name="name" required minlength="2" maxlength="120" value={profile.name} /></label>
-      <label>WhatsApp <input name="phone" type="tel" required maxlength="40" value={'+' + profile.whatsapp} /></label>
-      <label>Tipo <select name="type"><option value="individual">Pessoa física</option><option value="company" selected={profile.fields.type==='company'}>Pessoa jurídica</option></select></label>
+      <label>Nome <input name="name" required minlength="2" maxlength="120" value={draft?.get('name')??profile.name} /></label>
+      <label>Telefone 1 · WhatsApp <input name="phone" type="tel" required maxlength="40" value={draft?.get('phone')??('+' + profile.whatsapp)} /></label>
+      <label>Telefone 2 (opcional)<input type="tel" name="phone2" maxlength="40" value={draft?.get('phone2')??secondary.phone2}/></label>
+      <label>Tipo <select name="type"><option value="individual">Pessoa física</option><option value="company" selected={(draft?.get('type')??profile.fields.type)==='company'}>Pessoa jurídica</option></select></label>
       {Object.entries(labels).map(([key,label]) => (
         <label>{label}{key==='notes' || key==='authorized_pickup'
-          ? <textarea name={key} maxlength={key==='notes' ? 1000 : 240}>{profile.fields[key]}</textarea>
-          : <input name={key} type={key==='email' ? 'email' : 'text'} maxlength="240" value={profile.fields[key]} />}
+          ? <textarea name={key} maxlength={key==='notes' ? 1000 : 240}>{draft?.get(key)??(key==='notes'?secondary.notes:profile.fields[key])}</textarea>
+          : <input name={key} type={key==='email' ? 'email' : 'text'} maxlength="240" value={draft?.get(key)??profile.fields[key]} />}
+          {key==='cep'&&<small id="cep-feedback" role="status"></small>}
         </label>
       ))}
       <button class="button-primary">Salvar cadastro</button>
@@ -80,3 +94,34 @@ if (Astro.request.method === 'POST') {
     </form>
   )}
 </StaffLayout>
+
+<script>
+ const edit=document.querySelector<HTMLFormElement>('#editar-cliente');
+ if(edit){
+   const field=(key:string)=>edit.querySelector<HTMLInputElement>('[name='+key+']')!;
+   const feedback=edit.querySelector<HTMLElement>('#cep-feedback')!;
+   const cep=field('cep');
+   const auto=new Map<string,string>();
+   let version=0;
+   cep.addEventListener('input',async()=>{
+     const current=++version;
+     const digits=cep.value.replace(/[^0-9]/g,'');
+     for(const [key,value] of auto)if(field(key).value===value)field(key).value='';
+     auto.clear();
+     feedback.textContent='';
+     if(digits.length!==8)return;
+     feedback.textContent='Consultando CEP…';
+     try{
+       const res=await fetch('/painel/api/cep?cep='+digits);
+       if(!res.ok||res.redirected)throw Error();
+       const data=await res.json();
+       if(current!==version)return;
+       const address=[data.address,data.district,data.uf].filter(Boolean).join(', ');
+       for(const [key,value] of [['address',address],['city',data.city]]){
+         if(!field(key).value&&value){field(key).value=value;auto.set(key,value)}
+       }
+       feedback.textContent='Confira o número e o endereço. Dados já digitados foram mantidos. '+address+' · '+data.city;
+     }catch{if(current===version)feedback.textContent='Não foi possível consultar o CEP. Preencha o endereço manualmente.'}
+   });
+ }
+</script>

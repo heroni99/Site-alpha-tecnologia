@@ -352,13 +352,13 @@ assert.equal((await post('/painel/ordens/nova',draft,cookie)).status,303);
 assert.equal((await post('/painel/ordens/nova',{...draft,unit:'-3'},cookie)).status,400);
 assert.equal((await request('/painel/api/cep?cep=12345678')).status,303);
 assert.equal((await request('/painel/api/cep?cep=abc',{headers:{cookie}})).status,400);
-assert.equal((await (await request('/painel/api/cep?cep=12345678',{headers:{cookie}})).json()).city,'Cidade fictícia');
+assert.equal((await (await request('/painel/api/cep?cep=12345-678',{headers:{cookie}})).json()).city,'Cidade fictícia');
 assert.ok((await (await post('/painel/api/busca',{term:'Ana'},cookie)).json()).items.some(i=>i.label==='Ana Teste'));
 for(const doc of [{cpf:'11111111111'},{type:'company',cnpj:'11222333000182'}])
  assert.equal((await post('/painel/ordens/nova',{...draft,...doc},cookie)).status,400);
 const pathCustomer='/painel/api/cliente-os';
-const example={type:'company',name:'Teste',phone:'18000000000',cnpj:'11222333000181',contact:'Equipe',ie:'TESTE',address:'Rua Teste',number:'12',district:'Centro',uf:'sp'};
-for(const invalid of [{...example,cnpj:'11222333000182'},{...example,type:'individual',cpf:'11111111111'}])
+const example={phone2:'(18) 3000-0000',type:'company',name:'Teste',phone:'18000000000',cnpj:'11222333000181',contact:'Equipe',ie:'TESTE',address:'Rua Teste',number:'12',district:'Centro',uf:'sp'};
+for(const invalid of [{...example,phone2:'123'},{...example,cnpj:'11222333000182'},{...example,type:'individual',cpf:'11111111111'}])
   assert.equal((await post(pathCustomer,invalid,cookie)).status,400);
 assert.equal(creations,0);
 const savedId=(await (await post(pathCustomer,example,cookie)).json()).id;
@@ -369,6 +369,7 @@ assert.equal((await post(pathCustomer,retry,cookie)).status,403);
 canEdit=true;
 assert.equal((await post(pathCustomer,retry,cookie)).status,409);
 assert.equal((await post(pathCustomer,retry,cookie)).status,200);
+assert.ok(profileFields.notes.startsWith('Telefone 2: (18) 3000-0000\n'));
 assert.equal(profileFields.address,'Rua Teste, 12, Centro, SP');
 assert.ok(profileFields.notes.includes('Contato: Equipe')&&profileFields.notes.includes('IE: TESTE'));
 assert.equal((await post(pathCustomer,retry,cookie)).status,200);

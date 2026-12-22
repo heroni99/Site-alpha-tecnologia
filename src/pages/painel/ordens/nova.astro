@@ -91,8 +91,8 @@ if (isPost) {
       return {kind:l.kind,label:entry.label,cents:entry.cents,qty:l.qty,minutes:entry.minutes??0,
         service_id:entry.id,estimate_revision:entry.revision,days:entry.days};
     });
-    const extended=inline&&(pj||Object.keys(profile).length>0);
-    if(extended)return new Response('Perfil ampliado indisponível.',{status:400});
+    const extended=inline&&(pj||fields('phone2')||Object.keys(profile).length>0);
+    if(extended)throw new Error('profile');
     const result=await client.rpc('alpha_intake',{payload:{...reception,...extra,
 
       name:fields('name'),phone:fields('phone'),months:fields('months')||'3',
@@ -109,7 +109,7 @@ if (isPost) {
     const code = result.error?.code ?? '';
     Astro.response.status = code === '42501' ? 403 : code==='PT409'?409:code.startsWith('22') || code.startsWith('23') ? 400 : 503;
     message = code==='23505'?'Cadastro duplicado. Selecione o cliente existente.':code==='42501'?'Seu perfil não permite esta operação.':code==='PT409'?'A estimativa mudou. Atualize e confira o valor antes de abrir a OS.':'Confira o cadastro, a categoria do serviço e o prazo de entrega.';
-    }catch(err){Astro.response.status=400;message=err instanceof Error&&err.message==='catalog'?'Selecione novamente o serviço do catálogo e confira o valor.':'Confira os valores em reais e use até duas casas decimais.';}
+    }catch(err){Astro.response.status=400;message=err instanceof Error&&err.message==='profile'?'Conclua o cadastro do cliente antes de salvar a OS.':err instanceof Error&&err.message==='catalog'?'Selecione novamente o serviço do catálogo e confira o valor.':'Confira os valores em reais e use até duas casas decimais.';}
   }
 }
 ---
@@ -140,9 +140,10 @@ if (isPost) {
      <p>Cadastre o cliente sem sair da ordem de serviço.</p>
      <label>Tipo de cliente<select name="type"><option value="individual">Pessoa física</option><option value="company" selected={pj}>Pessoa jurídica</option></select></label>
      <label><span id="name-label">Nome completo</span><input name="name" value={fields('name')} minlength="2" maxlength="120" required/></label>
-     <label>WhatsApp com DDD *<input type="tel" name="phone" value={fields('phone')} required minlength="10" maxlength="40"/></label>
-     <div class="profile-fields">{[['cpf','CPF'],['company','Nome fantasia'],['cnpj','CNPJ'],['contact','Pessoa de contato'],['ie','Inscrição estadual'],['email','E-mail'],['cep','CEP'],['address','Endereço'],['number','Número'],['district','Bairro'],['city','Cidade'],['uf','UF']].map(([key,label])=><label>{label}<input type={key==='email'?'email':'text'} name={key} value={fields(key)} maxlength={key==='cep'?9:key==='uf'?2:240} autocomplete="off"/></label>)}
-     <small id="cep-info" role="status"></small></div>
+     <label>Telefone 1 · WhatsApp com DDD *<input type="tel" name="phone" value={fields('phone')} required minlength="10" maxlength="40"/></label>
+     <label>Telefone 2 (opcional)<input type="tel" name="phone2" maxlength="40" autocomplete="off"/></label>
+     <div class="profile-fields">{[['cpf','CPF'],['company','Nome fantasia'],['cnpj','CNPJ'],['contact','Pessoa de contato'],['ie','Inscrição estadual'],['email','E-mail'],['cep','CEP'],['address','Endereço'],['number','Número'],['district','Bairro'],['city','Cidade'],['uf','UF']].map(([key,label])=><label>{label}<input type={key==='email'?'email':'text'} name={key} value={fields(key)} inputmode={key==='cep'?'numeric':undefined} maxlength={key==='cep'?16:key==='uf'?2:240} autocomplete="off"/>{key==='cep'&&<small id="cep-info" role="status"></small>}</label>)}
+     <button type="button" class="button-secondary" id="retry-cep">Consultar CEP novamente</button></div>
      <small role="alert" id="profile-warning"></small>
      <div class="drawer-actions"><button type="button" class="button-secondary" id="close-customer">Cancelar</button><button type="button" class="button-primary" id="confirm-customer">Cadastrar cliente</button></div>
     </fieldset>
@@ -260,21 +261,32 @@ if (isPost) {
   let cepRevision=0;
   const cep=input('cep');
   const info=inline.querySelector<HTMLElement>('#cep-info')!;
-  cep.addEventListener('input',async()=>{
+  const auto=new Map<string,string>();
+  async function consultar(){
+    for(const [key,value] of auto)if(input(key).value===value)input(key).value='';
+    auto.clear();
     const revision=++cepRevision;
     const digits=cep.value.replace('-','');
     info.textContent='';
-    if(digits.length!==8)return;
+    if(digits.length!==8){info.textContent='Informe os 8 números do CEP.';return;}
     info.textContent='Consultando CEP…';
     try{
       const response=await fetch('/painel/api/cep?cep='+digits);
+      if(revision!==cepRevision)return;
+      if(response.redirected){info.textContent='Sessão expirada. Entre novamente.';return}
+      if(response.status===404){info.textContent='CEP não encontrado. Preencha o endereço manualmente.';return}
       if(!response.ok)throw Error();
       const data=await response.json();
       if(revision!==cepRevision||cep.value.replace('-','')!==digits)return;
-      for(const key of ['address','district','city','uf'])if(!input(key).value)input(key).value=data[key]||'';
-      info.textContent='Confira o endereço e inclua o número.';
+      for(const key of ['address','district','city','uf'])if(!input(key).value && data[key]){
+        input(key).value=data[key];
+        auto.set(key,data[key]);
+      }
+      info.textContent=data.address?'Confira o endereço e inclua o número.':'CEP sem rua cadastrada. Complete o endereço manualmente.';
     }catch{if(revision===cepRevision&&cep.value.replace('-','')===digits)info.textContent='CEP indisponível. Digite o endereço manualmente.'}
-  });
+  }
+  cep.addEventListener('input',consultar);
+  inline.querySelector('#retry-cep')!.addEventListener('click',consultar);
   let createdId='';
   let busy=false;
   const confirmCustomer=inline.querySelector<HTMLButtonElement>('#confirm-customer')!;
@@ -335,6 +347,7 @@ if (isPost) {
     const term=customer.value?'':search.value.trim();
     previousCustomer=customer.value;
     warning.textContent='';
+    auto.clear();
     snapshot=controls.map(field=>field.value);
     if(previousCustomer!=='new'){
       controls.forEach(field=>{field.value=field===type?'individual':'';field.setCustomValidity('')});
@@ -351,7 +364,11 @@ if (isPost) {
   backdrop.addEventListener('click',()=>closeDrawer(true));
   confirmCustomer.addEventListener('click',async()=>{
     if(busy)return;
-    for(const field of inline.querySelectorAll('input'))if(!field.reportValidity())return;
+    for(const field of inline.querySelectorAll('input'))if(!field.reportValidity()){
+      warning.textContent=(field.closest('label')?.firstChild?.textContent||'Campo')+' — '+field.validationMessage;
+      field.focus();
+      return;
+    }
     const body=new URLSearchParams();
     for(const field of controls)if(!field.disabled)body.set(field.name,field.value);
     busy=true;
@@ -361,8 +378,13 @@ if (isPost) {
     warning.textContent='Salvando…';
     async function save(){
       const response=await fetch('/painel/api/cliente-os',{method:'POST',body});
+      if(response.redirected||response.status===401){warning.textContent='Sessão expirada. Entre novamente em outra aba e tente de novo.';return null}
+      if(!response.headers.get('content-type')?.includes('application/json')){
+        warning.textContent='Não foi possível salvar. Verifique sua sessão e tente novamente.';
+        return null;
+      }
       const result=await response.json();
-      if(!response.ok){warning.textContent=result.message;return null}
+      if(!response.ok){warning.textContent=result.message||'Não foi possível salvar o cadastro.';return null}
       return result.id as string;
     }
     let success=false;

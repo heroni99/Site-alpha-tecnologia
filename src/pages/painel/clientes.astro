@@ -1,5 +1,6 @@
 ---
 export const prerender = false;
+import {telefoneValido,notasComTelefone} from '../../lib/telefones';
 import StaffLayout from '../../layouts/StaffLayout.astro';
 
 const client = Astro.locals.staffClient!;
@@ -14,12 +15,19 @@ if (listError) {
   const form = await Astro.request.formData().catch(() => null);
   const name = form?.get('name');
   const phone = form?.get('phone');
+  const phone2=String(form?.get('phone2')??'').trim();
   if (typeof name !== 'string' || name.trim().length < 2 || name.length > 120 ||
-      typeof phone !== 'string' || !/^[+0-9(). -]{10,40}$/.test(phone)) {
+      typeof phone !== 'string' || !telefoneValido(phone) || (phone2 && !telefoneValido(phone2))) {
     Astro.response.status = 400;
-    message = 'Confira o nome e o WhatsApp com DDD.';
+    message = 'Confira o nome e os telefones com DDD.';
   } else {
     const { data: customerId, error } = await client.rpc('alpha_create_customer', { customer_name: name, phone });
+    if(!error && customerId && phone2){
+      const {data:p}=await client.rpc('alpha_customer_profile',{target:customerId});
+      const saved=p?.can_edit && !p.archived && p.revision===0 && !Object.keys(p.fields).length &&
+        !(await client.rpc('alpha_update_customer',{target:customerId,expected:0,action:'edit',customer_name:name,phone,fields:{notes:notasComTelefone(phone2)}})).error;
+      if(!saved)return Astro.redirect('/painel/cliente?id='+customerId+'&pendente=telefone',303);
+    }
     if (!error) return Astro.redirect(reception && customerId
       ? '/painel/ordens/nova?cliente=' + customerId
       : '/painel/clientes?criado=1', 303);
@@ -57,7 +65,8 @@ const base=reception?'/painel/clientes?acao=nova-os':'/painel/clientes';
     <summary class="button-primary">Novo cliente</summary>
     <form class="staff-card create" method="post" action={base}>
      <label>Nome completo<input name="name" autocomplete="off" minlength="2" maxlength="120" required/></label>
-     <label>WhatsApp com DDD<input name="phone" type="tel" autocomplete="off" maxlength="40" required/></label>
+     <label>Telefone 1 · WhatsApp com DDD<input name="phone" type="tel" autocomplete="off" maxlength="40" required/></label>
+     <label>Telefone 2 (opcional)<input type="tel" name="phone2" maxlength="40"/></label>
      <button class="button-primary">{reception?'Cadastrar e receber equipamento':'Cadastrar'}</button>
     </form>
    </details>

@@ -1,3 +1,4 @@
+import {telefoneValido,notasComTelefone} from '../../../lib/telefones';
 import type {APIRoute} from 'astro';
 import {documentoValido} from '../../../lib/documento';
 export const prerender=false;
@@ -10,14 +11,16 @@ export const POST:APIRoute=async({request,locals})=>{
  const get=(key:string)=>String(form?.get(key)??'').trim();
  const name=get('name'),phone=get('phone'),type=get('type'),pj=type==='company';
  const target=get('target');
+ const phone2=get('phone2');
+ if(!telefoneValido(phone))return reply('Confira o telefone 1 com DDD.',400);
+ if(phone2&&!telefoneValido(phone2))return reply('Confira o telefone 2 com DDD ou deixe vazio.',400);
  const fields={
   type,cpf:pj?'':get('cpf'),cnpj:pj?get('cnpj'):'',email:get('email'),
   address:[get('address'),get('number'),get('district'),get('uf').toUpperCase()].filter(Boolean).join(', '),
   city:get('city'),cep:get('cep'),company:pj?get('company'):'',
-  notes:pj?[get('ie')&&'IE: '+get('ie'),get('contact')&&'Contato: '+get('contact')].filter(Boolean).join('\n'):''
+  notes:notasComTelefone(phone2,pj?[get('ie')&&'IE: '+get('ie'),get('contact')&&'Contato: '+get('contact')].filter(Boolean).join('\n'):'')
  };
  if(!['individual','company'].includes(type)||name.length<2||name.length>120||
-    !/^[+0-9(). -]{10,40}$/.test(phone)||!/^\d{10,15}$/.test(phone.replace(/\D/g,''))||
     !documentoValido(pj?fields.cnpj:fields.cpf,pj)||
     (fields.email&&!/^[^\s@]+@[^\s@]+[.][^\s@]+$/.test(fields.email))||
     (fields.cep&&!/^\d{5}-?\d{3}$/.test(fields.cep))||
@@ -38,7 +41,7 @@ export const POST:APIRoute=async({request,locals})=>{
  if(!current||current.archived)return reply('Não foi possível consultar o cadastro.',409);
  const digits=phone.replace(/\D/g,'');
  const normalized=!phone.startsWith('+')&&digits.length<=11?'55'+digits:digits;
- if(current.name!==name||current.whatsapp.replace(/\D/g,'')!==normalized)return reply('O cadastro mudou. Confira a ficha do cliente.',409);
+ if(current.name.trim().replace(/\s+/g,' ')!==name.replace(/\s+/g,' ')||current.whatsapp.replace(/\D/g,'')!==normalized)return reply('O cadastro mudou. Confira a ficha do cliente.',409);
  if(Object.entries(fields).every(([k,v])=>current.fields[k]===v))return reply('Perfil já salvo.',200,target);
  if(!current.can_edit)return reply('Seu acesso não permite editar o perfil. Peça ajuda a um responsável.',403);
  if(current.revision!==0||Object.keys(current.fields).length)return reply('O perfil mudou. Confira a ficha antes de editar.',409);
