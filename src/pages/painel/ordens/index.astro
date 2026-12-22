@@ -6,12 +6,26 @@ import {localDay} from '../../../lib/agenda';
 import StaffLayout from '../../../layouts/StaffLayout.astro';
 const client = Astro.locals.staffClient!;
 const query = Astro.url.searchParams;
+const trash=query.get('lixeira')==='1';
+const owner=Boolean(Astro.locals.staff?.owner);
+let notice='';
+if(Astro.request.method==='POST'){
+  const body=await Astro.request.formData();
+  const target=String(body.get('os'));
+  const version=String(body.get('revision'));
+  const operation=trash?'restore':'trash';
+  if(!owner||body.get('operation')!==operation||!/^\d{1,9}$/.test(version)||!/^[a-f0-9-]{36}$/i.test(target))return new Response('Operação inválida.',{status:403});
+  const result=await client.rpc('alpha_order_action',{target,operation,expected:Number(version)});
+  if(!result.error)return Astro.redirect('/painel/ordens?feito='+operation,303);
+  Astro.response.status=409;
+  notice='Não foi possível alterar a OS. Confira a permissão, o prazo e a versão da ordem.';
+}
 const search = (query.get('q') ?? '').slice(0, 120);
 const filterStatus = (query.get('status') ?? '').slice(0,40);
 const priority = (query.get('priority') ?? '').slice(0,10);
 const onlyOverdue = query.get('late') === '1';
 const { data, error } = await client.rpc('alpha_order_board', {
-  search_text: search, filter_status: filterStatus, filter_priority: priority, only_overdue: onlyOverdue,
+  search_text: search, filter_status: trash?'__trash':filterStatus, filter_priority: priority, only_overdue: onlyOverdue,
 });
 if (error) Astro.response.status = 503;
 const today=localDay();
@@ -19,7 +33,7 @@ const showValue=false;
 const {data:agenda}=await client.rpc('alpha_agenda',{action:'list',payload:{start:today}});
 const tech=new Map(agenda?.rows?.map(o=>[o.id,o.technician]));
 const onlyToday=query.get('hoje')==='1';
-const orders=(data?.rows??[]).filter(o=>!onlyToday||(o.due_on===today&&!['delivered','cancelled','unrepairable','declined'].includes(o.status)));
+const orders=(trash&&!data?.trash_enabled?[]:data?.rows??[]).filter(o=>!onlyToday||(o.due_on===today&&!['delivered','cancelled','unrepairable','declined'].includes(o.status)));
 const quick=[['Todas',''],['Hoje','hoje=1'],['Atrasadas','late=1'],['Aguardando aprovação','status=waiting_approval'],['Prontas','status=ready']];
 const quickLink=(filter:string)=>{
  const params=new URLSearchParams(query);
@@ -36,18 +50,23 @@ viewQuery.set('view',board ? 'list' : 'kanban');
 <StaffLayout title="Ordens de serviço">
 
   <header class="topline">
-    <h1>Ordens de serviço</h1>
-    <a class="button-secondary" href={'/painel/ordens?' + viewQuery}>
+    <h1>{trash?'Lixeira':'Ordens de serviço'}</h1>
+    {data?.trash_enabled&&owner&&<a class="button-secondary" href={trash?'/painel/ordens':'?lixeira=1'}>{trash?'Voltar às ordens':'Lixeira'}</a>}
+    {!trash&&<a class="button-secondary" href={'/painel/ordens?' + viewQuery}>
       <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d={board?'M2 4h16M2 10h16M2 16h16':'M4 2v16M10 2v10M16 2v13'} /></svg>
       {board ? 'Lista' : 'Kanban'}
-    </a>
+    </a>}
     <a class="button-primary" href="/painel/ordens/nova"><span aria-hidden="true">＋</span> Nova OS</a>
   </header>
-  <nav class="quick" aria-label="Filtros rápidos">{quick.map(([title,filter])=><a href={quickLink(filter)} aria-current={quickLink(filter)===quickLink(onlyToday?'hoje=1':onlyOverdue?'late=1':filterStatus?'status='+filterStatus:'')?'page':undefined}>{title}</a>)}</nav>
+  {notice&&<p role="alert">{notice}</p>}
+  {trash&&<p>Restaure em até 30 dias. Ordens com vínculos protegidos ficam retidas para revisão.</p>}
+  {query.get('feito')==='trash'&&<p role="status">OS movida para a lixeira. <a href="?lixeira=1">Ver lixeira</a></p>}
+  {query.get('feito')==='restore'&&<p role="status">OS restaurada. Gere um novo QR Code se necessário.</p>}
+  {!trash&&<nav class="quick" aria-label="Filtros rápidos">{quick.map(([title,filter])=><a href={quickLink(filter)} aria-current={quickLink(filter)===quickLink(onlyToday?'hoje=1':onlyOverdue?'late=1':filterStatus?'status='+filterStatus:'')?'page':undefined}>{title}</a>)}</nav>}
   <form class="staff-card filters" method="get" role="search">
-    {onlyToday&&<input type="hidden" name="hoje" value="1"/>}{board && <input type="hidden" name="view" value="kanban" />}
+    {trash&&<input type="hidden" name="lixeira" value="1"/>}{onlyToday&&<input type="hidden" name="hoje" value="1"/>}{board && <input type="hidden" name="view" value="kanban" />}
     <input name="q" type="search" aria-label="Buscar por OS, cliente ou equipamento" placeholder="OS, cliente ou equipamento" value={search} maxlength="120" />
-    <select name="status" aria-label="Status"><option value="">Todos os status</option>
+    <select hidden={trash} disabled={trash} name="status" aria-label="Status"><option value="">Todos os status</option>
       {data?.statuses.map(s => <option value={s.code} selected={s.code===filterStatus}>{s.label}</option>)}
     </select>
     <select name="priority" aria-label="Prioridade">
@@ -60,7 +79,7 @@ viewQuery.set('view',board ? 'list' : 'kanban');
   </form>
   {error && <p role="alert">Não foi possível consultar as ordens.</p>}
   {!error && orders.length === 0 && <p>Nenhuma ordem encontrada.</p>}
-  {board ? (
+  {board && !trash ? (
     <div class="order-board">
       {groups.map(items => (
         <section class="column status-column" data-color={items[0].color}>
@@ -76,7 +95,7 @@ viewQuery.set('view',board ? 'list' : 'kanban');
     <section class="listing" aria-label="Resultados da busca">
       <div class="row labels"><span>OS</span><span>Cliente</span><span>Equipamento</span><span>Técnico</span>{showValue&&<span>Valor aprovado</span>}<span>Prazo</span><span>Status</span></div>
       {orders.map(o => (
-        <a class="row item" data-os={o.id} href={'/painel/ordens/'+o.id}>
+        <div class="order-row"><a class="row item" data-os={o.id} href={'/painel/ordens/'+o.id}>
           <strong>{o.number} {o.number.startsWith("BLING-")&&<small class="imported">Importada</small>}</strong>
           <span class="customer">{o.customer_name}</span>
           <span class="device">{equipmentLabel(o.equipment)}</span>
@@ -86,13 +105,55 @@ viewQuery.set('view',board ? 'list' : 'kanban');
             {o.overdue && <b>Vencido </b>}{o.due_on ? o.due_on.split('-').reverse().join('/') : '—'}
           </span>
           <span class="state os-chip" data-status={o.status} data-color={o.status==='delivered'?'green':o.color}>{o.status_label}</span>
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
         </a>
+        <button type="button" class="more" aria-label={'Ações da OS '+o.number} data-actions={o.id} aria-haspopup="dialog">⋮</button>
+        <dialog id={'actions-'+o.id} aria-label={'Ações da OS '+o.number}>
+          <header><strong>{o.number}</strong><form method="dialog"><button aria-label="Fechar">×</button></form></header>
+          {trash?<p>{o.blocked?'Retida para revisão': 'Exclusão prevista em '+new Date(o.expires!).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}</p>:<>
+            <a href={'/painel/ordens/comprovante?os='+o.id+'&qr=1'}><Icon name="print"/> Imprimir com QR Code</a>
+            <a href={'/painel/ordens/whatsapp?os='+o.id} target="_blank" rel="noreferrer"><Icon name="chat"/> Enviar pelo WhatsApp Web ↗</a>
+            <a href={'/painel/ordens/nova?clonar='+o.id}><Icon name="clone"/> Clonar OS</a>
+          </>}
+          {owner&&data?.trash_enabled&&<details>
+            <summary><Icon name={trash?"restore":"trash"}/> {trash?'Restaurar OS':'Apagar OS'}</summary>
+            <p>{trash?'Voltar à lista com o status anterior?':'Mover para a lixeira? O QR Code será revogado. Após 30 dias, a exclusão é definitiva, salvo vínculos protegidos.'}</p>
+            <form method="post">
+              <input type="hidden" name="os" value={o.id}/><input type="hidden" name="revision" value={o.revision}/>
+              <button class="button-primary" name="operation" value={trash?'restore':'trash'}>{trash?'Confirmar restauração':'Mover para a lixeira'}</button>
+            </form>
+          </details>}
+        </dialog></div>
       ))}
     </section>
   )}
 </StaffLayout>
+<script>
+ document.querySelectorAll<HTMLButtonElement>('[data-actions]').forEach(btn=>{
+   const box=document.getElementById('actions-'+btn.dataset.actions) as HTMLDialogElement;
+   btn.onclick=()=>{
+     box.querySelector('details')?.removeAttribute('open');
+     box.showModal();
+     const rect=btn.getBoundingClientRect();
+     box.style.left=Math.max(8,rect.right-box.offsetWidth)+'px';
+     box.style.top=Math.max(8,Math.min(rect.top,innerHeight-box.offsetHeight-120))+'px';
+   };
+   box.onclick=e=>{if(e.target===box)box.close()};
+ });
+</script>
 <style>
+  .order-row{position:relative}
+  .labels{padding-right:3.5rem}
+  .order-row .item{padding-right:3.5rem}
+  .more,dialog header button{background:transparent;color:inherit;border:0;font-size:1.5rem;width:44px;height:44px;cursor:pointer}
+  .more{position:absolute;right:4px;top:calc(50% - 22px);border-radius:10px}
+  .more:hover,dialog a:hover{color:var(--color-accent);background:var(--color-background)}
+  dialog{position:fixed;margin:0;inset:auto;padding:.75rem;width:min(19rem,94vw);max-height:80dvh;overflow:auto;background:var(--color-surface);color:var(--color-text-primary);border:1px solid var(--color-border);border-radius:14px;box-shadow:0 12px 36px #0006}
+  dialog::backdrop{background:#0005}
+  dialog header,dialog a,dialog summary{display:flex;gap:.65rem;align-items:center;padding:0 .65rem;min-height:44px;font-size:.93rem;cursor:pointer;text-decoration:none;color:inherit}
+  dialog header{justify-content:space-between;border-bottom:1px solid var(--color-border);color:var(--color-accent)}
+  dialog summary{border-top:1px solid var(--color-border);color:var(--ui-danger)}
+  dialog details[open]{padding-bottom:.4rem}
+  dialog p{font-size:.88rem;margin:.5rem}
   .topline,.topline a,.filters label,.state {display:flex;align-items:center;gap:.5rem}
   .topline {flex-wrap:wrap}
   .topline h1 {margin:0 auto 0 0}
@@ -102,7 +163,7 @@ viewQuery.set('view',board ? 'list' : 'kanban');
   .filters label {white-space:nowrap;cursor:pointer;min-height:44px}
   .filters input[type=checkbox] {width:1rem;height:1rem}
   .listing,.ticket,.column {border:1px solid var(--color-border);border-radius:.85rem;background:var(--color-surface)}
-  .row {display:grid;grid-template-columns:1.15fr 1.3fr 1.2fr 1fr 1fr 1.1fr 1rem;align-items:center;gap:1rem;padding:.95rem 1.15rem;font-size:.94rem;overflow-wrap:anywhere}
+  .row {display:grid;grid-template-columns:1.15fr 1.3fr 1.2fr 1fr 1fr 1.1fr;align-items:center;gap:1rem;padding:.95rem 1.15rem;font-size:.94rem;overflow-wrap:anywhere}
   .labels,.device,.due,.ticket span {color:var(--color-text-secondary)}
   .labels {font-size:.82rem;font-weight:600;background:color-mix(in srgb,currentColor 5%,transparent)}
   .item,.ticket {text-decoration:none;color:var(--color-text-primary)}
@@ -134,7 +195,7 @@ viewQuery.set('view',board ? 'list' : 'kanban');
   @media(max-width:55rem){
     .labels,.item svg {display:none}
     .item {grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:.4rem .75rem;padding:1rem}
-    .item:first-of-type {border:0}
+    .order-row:first-of-type .item {border:0}
     .customer,.device {grid-column:1}
     .customer {font-weight:600}
     .state,.due {grid-column:2;justify-self:end;max-width:9rem;text-align:right}

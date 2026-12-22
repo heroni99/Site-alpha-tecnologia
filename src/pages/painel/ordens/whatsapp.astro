@@ -1,0 +1,24 @@
+---
+export const prerender=false;
+import StaffLayout from '../../../layouts/StaffLayout.astro';
+import {orderSource} from '../../../lib/server/order-source';
+const source=await orderSource(Astro.locals.staffClient!,Astro.url.searchParams.get('os')??'','contact');
+const phone=source?.phone?.replace(/\D/g,'')??'';
+const valid=source&&/^[1-9]\d{9,14}$/.test(phone);
+if(!valid)Astro.response.status=404;
+const text='Olá! Aqui é a Alpha Tecnologia. Acompanhe sua OS '+source?.number+' em '+Astro.url.origin+'/acompanhar usando o código do comprovante. Se precisar de ajuda, responda por aqui.';
+const url=new URL('https://web.whatsapp.com/send');
+url.searchParams.set('phone',phone);
+url.searchParams.set('text',text);
+---
+<StaffLayout title="Enviar pelo WhatsApp">
+ <h1>WhatsApp Web</h1>
+ {valid?<section class="staff-card">
+  <h2>{source?.number} · Telefone 1</h2>
+  <p>Confira o destinatário com final {phone.slice(-4)}.</p>
+  <blockquote>{text}</blockquote>
+  <a class="button-primary" rel="noreferrer" href={url.href}>Abrir conversa no WhatsApp Web</a>
+  <small>Revise e envie na conversa. Para incluir o PDF, anexe a via do cliente manualmente.</small>
+ </section>:<p role="alert">Não foi possível confirmar o contato. Confira a ficha e suas permissões.</p>}
+ <a href="/painel/ordens">Voltar às ordens</a>
+</StaffLayout>

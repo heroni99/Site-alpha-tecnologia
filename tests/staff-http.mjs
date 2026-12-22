@@ -118,9 +118,14 @@ globalThis.fetch = async (input, init) => {
         demand:[{category:'Notebook',total:8},{category:'Console',total:4},{category:'Celular',total:2}],technicians:[{technician:'Equipe teste',completed:8}]});
     }
     case '/rest/v1/rpc/alpha_search_serial':return Response.json([{id:user.id,number:'SERIE-TESTE'}]);
+    case '/rest/v1/rpc/alpha_order_action':{
+      const {target,operation}=await req.json();
+      if(!['trash','restore','clone','contact'].includes(operation)||target!==user.id)return Response.json({code:'42501'},{status:403});
+      return Response.json({customer:user.id,device:user.id,number:'TESTE-001',phone:'5518000000000',issue:'Teste de cópia',condition:'Sem avarias',accessories:'Cabo',priority:'normal',months:3});
+    }
     case '/rest/v1/rpc/alpha_order_board':
-      return Response.json({statuses:[{code:'delivered',label:'Entregue'}],rows:[
-        {id:user.id,number:'ALPHA-2026-000001',customer_name:'Ana Teste',equipment:'Asus Asus',status:'received',status_label:'Equipamento recebido',sort_order:1,color:'amber',due_on:'2026-12-10',overdue:true,priority:'high'},
+      return Response.json({trash_enabled:true,statuses:[{code:'delivered',label:'Entregue'}],rows:[
+        {id:user.id,revision:1,expires:'2027-01-21',number:'ALPHA-2026-000001',customer_name:'Ana Teste',equipment:'Asus Asus',status:'received',status_label:'Equipamento recebido',sort_order:1,color:'amber',due_on:'2026-12-10',overdue:true,priority:'high'},
         {id:'teste-2',number:'TESTE-02',customer_name:'Bruno Teste',equipment:'Não informada Controle PS5',status:'delivered',status_label:'Entregue',sort_order:2,color:'green',due_on:null}
       ]});
     case '/rest/v1/rpc/alpha_find_orders':
@@ -174,7 +179,7 @@ globalThis.fetch = async (input, init) => {
       return Response.json({id:user.id,customer:user.id});
     }
     case '/rest/v1/rpc/alpha_intake_plan':return Response.json(null);
-    case '/rest/v1/rpc/alpha_reception_options':return Response.json({categories:[{code:'notebook',label:'Notebook'}],devices:[]});
+    case '/rest/v1/rpc/alpha_reception_options':return Response.json({categories:[{code:'notebook',label:'Notebook'}],devices:[{id:user.id,brand:'Teste',model:'Modelo'}]});
     case '/rest/v1/rpc/alpha_agenda':{
       const {action,payload}=await req.json();
       const service={id:'service',label:'Limpeza preventiva',days:3,minutes:90,cents:14900,revision:1,category:'notebook'};
@@ -304,6 +309,15 @@ assert.doesNotMatch(await (await request('/acompanhar')).text(),/Notebook de tes
 const listHtml=await view('ordens');
 assert.match(listHtml,/10\/12\/2026/);
 assert.match(listHtml,/Vencido/);
+for(const title of ['Imprimir com QR Code','Enviar pelo WhatsApp Web','Clonar OS','Apagar OS'])assert.ok(listHtml.includes(title),title);
+assert.ok((await view('ordens?lixeira=1')).includes('Restaurar OS'));
+assert.equal((await post('/painel/ordens',{os:user.id,revision:'1',operation:'trash'},cookie)).status,303);
+assert.equal((await post('/painel/ordens?lixeira=1',{os:user.id,revision:'2',operation:'restore'},cookie)).status,303);
+const clone=await view('ordens/nova?clonar='+user.id);
+assert.ok(clone.includes('Teste de cópia')&&clone.includes('Cópia de TESTE-001'));
+const whats=await view('ordens/whatsapp?os='+user.id);
+assert.ok(whats.includes('https://web.whatsapp.com/send?phone=5518000000000'));
+assert.equal((await request('/painel/ordens/whatsapp?os='+user.id)).status,303);
 assert.match(listHtml,/Controle PS5/);
 assert.doesNotMatch(listHtml,/Asus Asus|Não informada Controle/);
 assert.match(await view('ordens?view=kanban&late=1'),/status-column/);

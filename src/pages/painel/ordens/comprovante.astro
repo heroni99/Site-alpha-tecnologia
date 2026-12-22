@@ -12,12 +12,12 @@ import { orderIdentifier } from '../../../lib/server/order-photos';
 const target = Astro.url.searchParams.get('os');
 if (!target || !orderIdentifier.test(target)) return new Response('Ordem não encontrada.',{status:404});
 const form = Astro.request.method === 'POST' ? await Astro.request.formData() : null;
-const preparePrint = form?.get('action') === 'print-tracking';
-const issue = form !== null && !preparePrint;
+const preparePrint = form?.get('action') === 'print-tracking'||form?.get('action')==='issue-qr';
+const issue = form !== null && (!preparePrint||form.get('action')==='issue-qr');
 const client = Astro.locals.staffClient!;
 const {data,error} = await client.rpc('alpha_order_receipt',{target,issue_document:issue});
 if (!data) return new Response('Comprovante indisponível.',{status:error?.code === '42501' ? 403 : 503});
-if (issue && data.document) return Astro.redirect('/painel/ordens/comprovante?os=' + target,303);
+if (issue && !preparePrint && data.document) return Astro.redirect('/painel/ordens/comprovante?os=' + target,303);
 const doc = data.document;
 const [agenda,quotes,operations]=doc ? await Promise.all([
   client.rpc('alpha_agenda',{action:'list',payload:{start:localDay(),target}}),
@@ -115,7 +115,7 @@ const date = new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateS
   ) : (
     <>
       <p>O comprovante registra os dados e as condições do equipamento na primeira emissão.</p>
-      {data.can_issue && <form class="staff-card" method="post"><button class="button-primary">Emitir comprovante</button></form>}
+      {data.can_issue && <form class="staff-card" method="post">{Astro.url.searchParams.get('qr')==='1'?<><p>Gerar um novo QR Code invalida o acesso anterior.</p><button class="button-primary" name="action" value="issue-qr">Emitir e preparar impressão com QR Code</button></>:<button class="button-primary">Emitir comprovante</button>}</form>}
     </>
   )}
 </StaffLayout>

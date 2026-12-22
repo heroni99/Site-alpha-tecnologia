@@ -6,7 +6,13 @@ const client = Astro.locals.staffClient!;
 import ScheduleFields from '../../../components/ScheduleFields.astro';
 import {localDay,appointmentFields} from '../../../lib/agenda';
 const isPost = Astro.request.method === 'POST';
-const form = isPost ? await Astro.request.formData().catch(() => null) : null;
+import {orderSource} from '../../../lib/server/order-source';
+const cloneId=!isPost&&Astro.url.searchParams.get('clonar');
+const source=cloneId?await orderSource(client,cloneId,'clone'):null;
+if(cloneId&&!source)return new Response('Não foi possível confirmar o cliente desta OS.',{status:404});
+const form = isPost ? await Astro.request.formData().catch(() => null) : source?new FormData():null;
+if(source&&form)for(const key of ['customer','device','issue','accessories','condition','priority','months'] as const)
+ form.set(key,String(source[key]??''));
 const fields = (key: string) => {
   const value = form?.get(key);
   return typeof value === 'string' ? value.trim() : '';
@@ -24,6 +30,7 @@ if(customer&&!uuid.test(customer))return new Response('Cliente inválido.',{stat
 const { data: options, error } = await client.rpc('alpha_reception_options', { customer });
 if (!options) return new Response('Recebimento indisponível.', { status: error?.code === '42501' ? 403 : 503 });
 
+if(source&&!options.devices.some(d=>d.id===source.device))return new Response('Equipamento indisponível para esta cópia.',{status:409});
 if(fields('lookup')==='devices')return Response.json(options.devices);
 const {data:customers}=await client.rpc('alpha_find_customers',{search_text:fields('search').slice(0,120)});
 if(fields('lookup')==='customers')return Response.json(customers??[],{status:customers?200:503});
@@ -38,6 +45,20 @@ const lines=Array.from(form?.getAll('line')??[],(label,i)=>{
 const {data: definitions} = await client.rpc('alpha_reception_fields');
 const {data:schedule}=await client.rpc('alpha_agenda',{action:'options',payload:{}});
 const catalog=schedule?.services?.filter(s=>s.days!==null&&s.cents!==null)??[];
+const review:string[]=[];
+if(source&&form&&cloneId){
+ const {data:plan}=await client.rpc('alpha_intake_plan',{target:cloneId});
+ if(plan?.service){
+   const found=catalog.filter(s=>s.label===plan.service);
+   if(found.length===1)form.set('service',found[0].id+':'+found[0].revision);else review.push(plan.service);
+ }
+ for(const l of plan?.lines??[]){
+   const found=catalog.filter(s=>s.label===l.label);
+   const item=l.kind==='Serviço'&&found.length===1?found[0]:null;
+   if(l.kind==='Serviço'&&!item)review.push(l.label);
+   lines.push({reference:item?item.id+':'+item.revision:'',kind:l.kind,label:l.label,qty:String(l.qty),price:((item?.cents??l.cents)/100).toFixed(2).replace('.',','),minutes:String(item?.minutes??l.minutes??0)});
+ }
+}
 let message = '';
 const opened = Astro.url.searchParams.get('aberta') ?? '';
 const requestId = fields('request');
@@ -118,7 +139,9 @@ if (isPost) {
    </header>
   {uuid.test(opened) && <p class="staff-success" role="status">Ordem aberta. <a href={'/painel/ordens/' + opened}>Ver ordem anterior</a></p>}
   {message && <p role="alert">{message}</p>}
-  <form class="staff-card intake" method="post" id="reception-form">
+  {review.length>0&&<p role="alert">Selecione novamente no catálogo: {review.join(', ')}</p>}
+  {source&&<p role="status">Cópia de {source.number}. Confira o equipamento, os serviços, os valores atuais e o novo prazo. A nova OS só será criada ao salvar.</p>}
+  <form class="staff-card intake" method="post" action="/painel/ordens/nova" id="reception-form">
     <input type="hidden" name="request" value={uuid.test(requestId) ? requestId : randomUUID()} />
     <fieldset class="reception-grid"><legend>01 · Cliente e equipamento</legend>
     <div class="customer-search"><label>Buscar cliente<input type="search" id="lookup" autocomplete="off" placeholder="Digite o nome ou telefone" role="combobox" aria-autocomplete="list" aria-controls="matches" aria-expanded="false" /></label>

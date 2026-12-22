@@ -95,10 +95,14 @@ export type StaffDatabase = {
       alpha_take_auth_attempt: { Args: { operation: string; fingerprint: string }; Returns: boolean };
       alpha_staff_history: { Args: Record<never, never>; Returns: StaffEvent[] };
       alpha_agenda: { Args:{ action:string; payload:Record<string,unknown> }; Returns:import('../agenda').AgendaResult };
+      alpha_order_action: {
+        Args:{target:string;operation:string;expected:number};
+        Returns:{customer:string;device:string;phone:string;number:string;issue:string;accessories:string;condition:string;priority:string;months:number};
+      };
       alpha_order_board: {
         Args: { search_text: string; filter_status: string; filter_priority: string; only_overdue: boolean };
         Returns: {
-          rows: { id: string; number: string; customer_name: string; equipment: string; status: string;
+          trash_enabled?:boolean; rows: { revision:number;expires?:string;blocked?:boolean;id: string; number: string; customer_name: string; equipment: string; status: string;
             status_label: string; color: string; sort_order: number; due_on: string | null; priority: string; overdue: boolean | null }[];
           statuses: { code: string; label: string }[];
         };
