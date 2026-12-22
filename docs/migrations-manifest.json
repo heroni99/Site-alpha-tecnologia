@@ -301,5 +301,12 @@
     "remote_name": "alpha_receipt_a4",
     "sha256": "cc45115345fc632af7319e925770c29f3a0c7505e461c3c8399b9c39b4ec9fd8",
     "production_version": "20261215105228"
+  },
+  {
+    "file": "20261222222047_order_trash_actions.sql",
+    "remote_version": null,
+    "remote_name": "order_trash_actions",
+    "sha256": "6c9de3f265eef3f3669a5c4858484263340fb562efc2d618eda68b07c5efac07",
+    "production_version": "20261222222356"
   }
 ]
