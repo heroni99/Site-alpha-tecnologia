@@ -24,13 +24,15 @@ const search = (query.get('q') ?? '').slice(0, 120);
 const filterStatus = (query.get('status') ?? '').slice(0,40);
 const priority = (query.get('priority') ?? '').slice(0,10);
 const onlyOverdue = query.get('late') === '1';
-const { data, error } = await client.rpc('alpha_order_board', {
-  search_text: search, filter_status: trash?'__trash':filterStatus, filter_priority: priority, only_overdue: onlyOverdue,
-});
-if (error) Astro.response.status = 503;
 const today=localDay();
 const showValue=false;
-const {data:agenda}=await client.rpc('alpha_agenda',{action:'list',payload:{start:today}});
+const [{ data, error }, { data: agenda }] = await Promise.all([
+  client.rpc('alpha_order_board', {
+    search_text: search, filter_status: trash?'__trash':filterStatus, filter_priority: priority, only_overdue: onlyOverdue,
+  }),
+  client.rpc('alpha_agenda', { action: 'list', payload: { start: today } }),
+]);
+if (error) Astro.response.status = 503;
 const tech=new Map(agenda?.rows?.map(o=>[o.id,o.technician]));
 const onlyToday=query.get('hoje')==='1';
 const orders=(trash&&!data?.trash_enabled?[]:data?.rows??[]).filter(o=>!onlyToday||(o.due_on===today&&!['delivered','cancelled','unrepairable','declined'].includes(o.status)));

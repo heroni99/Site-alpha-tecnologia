@@ -25,8 +25,10 @@ let creations=0,edits=0,canEdit=true,revision=0;
 let profileFields={};
 let recovered = false;
 let verified = false;
+const calls = [];
 let menuCalls = 0;
 let userCalls = 0;
+let orderRevision = 0;
 let expired = false;
 const techId='10000000-0000-4000-8000-000000000002';
 const technician=makeToken('aal1',techId);
@@ -41,6 +43,7 @@ globalThis.fetch = async (input, init) => {
     return Response.json({logradouro:'Rua de teste',localidade:'Cidade fictícia',uf:'SP'});
   }
   assert.equal(url.origin, api);
+  calls.push(url.pathname.split('/').at(-1));
   if (url.pathname === '/auth/v1/token') {
     return Response.json({ access_token: token, refresh_token: 'mock-refresh', token_type: 'bearer', expires_in: 3600, user });
   }
@@ -138,8 +141,15 @@ globalThis.fetch = async (input, init) => {
         starts_on:day(left-90),ends_on:day(left),terms:'Cobertura fictícia'
       }))});
     }
+    case '/rest/v1/rpc/alpha_order_term': {
+      const { expected, target } = await req.json();
+      assert.equal(target,user.id);
+      if (expected !== orderRevision) return Response.json({code:'PT409'},{status:409});
+      orderRevision++;
+      return new Response(null,{status:204});
+    }
     case '/rest/v1/rpc/alpha_order_operations':
-      return Response.json({history:[],transitions:[],technicians:[],revision:0,can_set_term:true,warranty_months:3});
+      return Response.json({history:[],transitions:[],technicians:[],revision:orderRevision,can_set_term:true,warranty_months:3});
     case '/rest/v1/rpc/alpha_order_device_fields':
     case '/rest/v1/rpc/alpha_diagnostic_for_order':return Response.json([]);
     case '/rest/v1/rpc/alpha_quotes_for_order':return Response.json({versions:[{version:1,state:'approved',total:24000,analysis_credit:0,items:[{description:'Troca de analógicos TMR',quantity:2,unit_material:4000,unit_total:12000}]}]});
@@ -363,6 +373,39 @@ for(const kind of ['unit','pair']){
 assert.equal((await post('/painel/servicos',{label:'Troca de analógico TMR K-Silver',variant:'pair',category:'controller',price:'145,00',days:1,minutes:60,revision:0},cookie)).status,303);
 const draft={customer:'new',name:'Teste de entrada',phone:'5518000000000',request:user.id,category:'notebook',brand:'Teste',model:'Exemplo',issue:'Dobradiça',priority:'normal',line:'Peça teste',kind:'Peça',unit:'12,34',qty:'2',discount:'1'};
 assert.equal((await post('/painel/ordens/nova',draft,cookie)).status,303);
+const enhancedPost = (path, fields, source = origin) => request(path, {
+  method: 'POST', headers: { cookie, origin: source, 'X-Alpha-Form': '1' }, body: new URLSearchParams(fields),
+});
+const savePath = '/painel/ordens/nova';
+const statusPath = '/painel/ordens/'+user.id;
+const progress = {revision:'0',operation:'status',months:'6'};
+const beforeChange = calls.length;
+const changed = await enhancedPost(statusPath,progress);
+assert.equal(changed.status,200);
+assert.equal(changed.headers.get('x-alpha-order'),'confirmed');
+assert.match(await changed.text(), /name="revision"[^>]*value="1"/);
+assert.equal(calls.slice(beforeChange).filter(name=>name==='alpha_diagnostic_for_order').length,1);
+assert.equal(calls.slice(beforeChange).filter(name=>name==='alpha_business_capabilities').length,1);
+const conflict = await enhancedPost(statusPath,progress);
+assert.equal(conflict.status,409);
+assert.match((await conflict.json()).message,/OS mudou/);
+assert.equal(orderRevision,1);
+const fallback = await post(statusPath,{...progress,revision:'1'},cookie);
+assert.equal(fallback.status,303);
+assert.equal(fallback.headers.get('location'),statusPath);
+assert.equal(orderRevision,2);
+const startSave = calls.length;
+const confirmed = await enhancedPost(savePath, draft);
+assert.equal(confirmed.status, 200);
+assert.equal(confirmed.headers.get('cache-control'), 'private, no-store');
+assert.deepEqual(await confirmed.json(), {location:'/painel/ordens/'+user.id});
+assert.deepEqual(calls.slice(startSave), ['user','alpha_current_staff','alpha_owner_mfa_required','alpha_reception_options','alpha_reception_fields','alpha_intake']);
+const secondDevice = await enhancedPost(savePath, {...draft, next:'another'});
+assert.equal((await secondDevice.json()).location, savePath+'?cliente='+user.id+'&aberta='+user.id);
+assert.equal((await enhancedPost(savePath, draft, 'https://other.example.invalid')).status,403);
+const rejectedSave = await enhancedPost(savePath, {...draft, unit:'-3'});
+assert.equal(rejectedSave.status,400);
+assert.match((await rejectedSave.json()).message,/valores/);
 assert.equal((await post('/painel/ordens/nova',{...draft,unit:'-3'},cookie)).status,400);
 assert.equal((await request('/painel/api/cep?cep=12345678')).status,303);
 assert.equal((await request('/painel/api/cep?cep=abc',{headers:{cookie}})).status,400);

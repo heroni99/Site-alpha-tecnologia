@@ -5,6 +5,8 @@ import {decimalInput} from '../../lib/pricing-fields';
 import {duration} from '../../lib/agenda';
 import {brl} from '../../lib/server/business';
 if(!Astro.locals.staff?.owner)return new Response('Acesso restrito.',{status:403});
+import { menuAccess } from '../../lib/server/staff';
+if (Astro.request.method === 'GET') void menuAccess(Astro.locals);
 const client=Astro.locals.staffClient!;
 const {data}=await client.rpc('alpha_agenda',{action:'options',payload:{}});
 if(!data?.manage)return new Response('Cadastro de serviços indisponível.',{status:503});

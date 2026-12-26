@@ -32,19 +32,37 @@ if (!options) return new Response('Recebimento indisponível.', { status: error?
 
 if(source&&!options.devices.some(d=>d.id===source.device))return new Response('Equipamento indisponível para esta cópia.',{status:409});
 if(fields('lookup')==='devices')return Response.json(options.devices);
-const {data:customers}=await client.rpc('alpha_find_customers',{search_text:fields('search').slice(0,120)});
-if(fields('lookup')==='customers')return Response.json(customers??[],{status:customers?200:503});
-if(customer&&customers&&!customers.some(c=>c.id===customer)){
- const {data:profile}=await client.rpc('alpha_customer_profile',{target:customer});
- if(profile&&!profile.archived)customers.unshift({id:customer,display_name:profile.name,whatsapp:profile.whatsapp});
+const enhanced = isPost && Astro.request.headers.get('x-alpha-form') === '1';
+const findCustomers = () => client.rpc('alpha_find_customers', { search_text: fields('search').slice(0,120) });
+if (fields('lookup') === 'customers') {
+  const { data } = await findCustomers();
+  return Response.json(data ?? [], { status: data ? 200 : 503 });
+}
+async function customerOptions() {
+  const { data } = await findCustomers();
+  if (customer && data && !data.some(c => c.id === customer)) {
+    const { data: profile } = await client.rpc('alpha_customer_profile', { target: customer });
+    if (profile && !profile.archived) data.unshift({ id: customer, display_name: profile.name, whatsapp: profile.whatsapp });
+  }
+  return data;
 }
 const lines=Array.from(form?.getAll('line')??[],(label,i)=>{
  const col=(key:string)=>String(form?.getAll(key)[i]??'').trim();
  return {reference:col('reference'),label:String(label).trim(),kind:col('kind'),qty:col('qty'),price:col('unit'),minutes:col('minutes')};
 });
-const {data: definitions} = await client.rpc('alpha_reception_fields');
-const {data:schedule}=await client.rpc('alpha_agenda',{action:'options',payload:{}});
-const catalog=schedule?.services?.filter(s=>s.days!==null&&s.cents!==null)??[];
+// A lista de clientes só é necessária para renderizar o formulário. No envio,
+// as definições validam equipamento novo e o catálogo valida serviços adicionais.
+const loadDefinitions = () => client.rpc('alpha_reception_fields');
+const loadSchedule = () => client.rpc('alpha_agenda', { action: 'options', payload: {} });
+const needsDefinitions = !isPost || !fields('device');
+const needsSchedule = !isPost || lines.some(line => line.kind === 'Serviço' || line.reference);
+let [customers, definitionsResult, scheduleResult] = await Promise.all([
+  isPost ? null : customerOptions(),
+  needsDefinitions ? loadDefinitions() : null,
+  needsSchedule ? loadSchedule() : null,
+]);
+const serviceOptions = () => scheduleResult?.data?.services?.filter(s => s.days !== null && s.cents !== null) ?? [];
+let catalog = serviceOptions();
 const review:string[]=[];
 if(source&&form&&cloneId){
  const {data:plan}=await client.rpc('alpha_intake_plan',{target:cloneId});
@@ -91,7 +109,7 @@ if (isPost) {
   } else {
     const customValues: Record<string,string> = {};
     if (!device) {
-      for (const field of definitions?.find(item => item.code === category)?.fields ?? []) {
+      for (const field of definitionsResult?.data?.find(item => item.code === category)?.fields ?? []) {
         const value = fields('custom-' + field.id);
         if (field.active && value) customValues[field.id] = value;
       }
@@ -121,18 +139,27 @@ if (isPost) {
       lines:selectedLines
     }});
     const created=result.data?.id;
-    if (created) {
+    if (created && uuid.test(created) && (fields('next') !== 'another' || uuid.test(result.data!.customer))) {
       const target = fields('next') === 'another'
         ? '/painel/ordens/nova?cliente=' + result.data!.customer + '&aberta=' + created
         : '/painel/ordens/' + created;
-      return Astro.redirect(target, 303);
+      return enhanced ? Response.json({ location: target }) : Astro.redirect(target, 303);
     }
     const code = result.error?.code ?? '';
     Astro.response.status = code === '42501' ? 403 : code==='PT409'?409:code.startsWith('22') || code.startsWith('23') ? 400 : 503;
     message = code==='23505'?'Cadastro duplicado. Selecione o cliente existente.':code==='42501'?'Seu perfil não permite esta operação.':code==='PT409'?'A estimativa mudou. Atualize e confira o valor antes de abrir a OS.':'Confira o cadastro, a categoria do serviço e o prazo de entrega.';
     }catch(err){Astro.response.status=400;message=err instanceof Error&&err.message==='profile'?'Conclua o cadastro do cliente antes de salvar a OS.':err instanceof Error&&err.message==='catalog'?'Selecione novamente o serviço do catálogo e confira o valor.':'Confira os valores em reais e use até duas casas decimais.';}
   }
+  if (Astro.response.status === 503) message = 'Não foi possível confirmar a gravação. Confira a lista de ordens antes de reenviar.';
+  if (enhanced) return Response.json({ message }, { status: Astro.response.status });
+  // Sem JavaScript, repor somente as opções faltantes em caso de erro.
+  [customers, definitionsResult, scheduleResult] = await Promise.all([
+    customerOptions(), definitionsResult ?? loadDefinitions(), scheduleResult ?? loadSchedule(),
+  ]);
+  catalog = serviceOptions();
 }
+const definitions = definitionsResult?.data;
+const schedule = scheduleResult?.data;
 ---
 <StaffLayout title="Nova ordem de serviço">
   <header class="bar"><h1>Nova ordem de serviço</h1><a href="/painel/ordens">Cancelar</a>
@@ -227,6 +254,7 @@ if (isPost) {
     <div class="staff-actions">
       <label><input type="checkbox" name="next" value="another"/> Receber outro equipamento depois</label>
       <button type="submit" class="button-primary">Salvar OS</button>
+      <span id="save-feedback" role="alert"></span>
     </div>
   </form>
 </StaffLayout>
@@ -511,7 +539,50 @@ if (isPost) {
       }
     }
   });
-  root.addEventListener('submit',event=>{if(!inline.hidden)event.preventDefault()});
+  const submit = root.querySelector<HTMLButtonElement>('button[type=submit]')!;
+  const saveFeedback = root.querySelector<HTMLElement>('#save-feedback')!;
+  function unlock() {
+    root.inert = false;
+    root.removeAttribute('aria-busy');
+    submit.disabled = false;
+    submit.textContent = 'Salvar OS';
+  }
+  window.addEventListener('pageshow', event => { if (event.persisted) unlock(); });
+  root.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!inline.hidden || submit.disabled) return;
+    const body = new URLSearchParams();
+    for (const [key, value] of new FormData(root)) body.append(key, String(value));
+    saveFeedback.textContent = '';
+    root.setAttribute('aria-busy', 'true');
+    root.inert = true;
+    submit.disabled = true;
+    submit.textContent = 'Salvando...';
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 30000);
+    try {
+      const response = await fetch(root.action, {
+        method: 'POST', body, signal: controller.signal, headers: { 'X-Alpha-Form': '1' }, redirect: 'manual',
+      });
+      if (response.type === 'opaqueredirect') {
+        saveFeedback.textContent = 'Sessão expirada. Entre novamente antes de reenviar.';
+      } else if (response.headers.get('content-type')?.includes('application/json')) {
+        const result = await response.json();
+        if (response.ok && typeof result.location === 'string' &&
+            /^\/painel\/ordens\/(?:[a-f0-9-]{36}|nova\?cliente=[a-f0-9-]{36}&aberta=[a-f0-9-]{36})$/i.test(result.location)) {
+          location.assign(result.location);
+          return;
+        }
+        if (!response.ok && typeof result.message === 'string') saveFeedback.textContent = result.message;
+      }
+    } catch {
+      // Uma falha de transporte pode ocorrer depois do commit. Manter o request_id.
+    } finally {
+      window.clearTimeout(timeout);
+    }
+    if (!saveFeedback.textContent) saveFeedback.textContent = 'Gravação não confirmada. Confira a lista de ordens antes de reenviar.';
+    unlock();
+  });
   inline.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();closeDrawer(true)}else if(event.key==='Enter'&&event.target instanceof HTMLInputElement){event.preventDefault();root.querySelector<HTMLButtonElement>('#confirm-customer')!.click()}});
   sync();
   if(customer.value==='new'){search.value=name.value;create.click();}

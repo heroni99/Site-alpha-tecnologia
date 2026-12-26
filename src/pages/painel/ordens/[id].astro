@@ -6,23 +6,17 @@ import StaffLayout from '../../../layouts/StaffLayout.astro';
 const id = Astro.params.id;
 if (!id || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) return new Response('Ordem não encontrada.', { status: 404 });
 const client = Astro.locals.staffClient!;
-const { data, error } = await client.rpc('alpha_find_orders', { search_text: '', order_id: id });
-const order = data?.[0];
+const findOrder = (target: string) => client.rpc('alpha_find_orders', { search_text: '', order_id: target });
+const { data, error } = await findOrder(id);
+let order = data?.[0];
 if (!order) return new Response(error ? 'Consulta indisponível.' : 'Ordem não encontrada.', { status: error ? 503 : 404 });
-const [{data:operations},{data:deviceFields},{data:diagnostic}] = await Promise.all([
- client.rpc('alpha_order_operations',{target:id}),
- client.rpc('alpha_order_device_fields',{target:id}),
- client.rpc('alpha_diagnostic_for_order',{target:id}),
-]);
-const [{data:quotes},{data:analysis}] = await Promise.all([
- client.rpc('alpha_quotes_for_order',{target:id}),
- client.rpc('alpha_analysis_for_order',{target:id}),
-]);
-const {data: tracking} = await client.rpc('alpha_tracking_admin',{target:id,operation:'read',token_hash:'',code_hash:'',days:90,allow_receipt:false});
-const {data:plan}=await client.rpc('alpha_intake_plan',{target:id});
 import {brl} from '../../../lib/server/business';
+import { menuAccess } from '../../../lib/server/staff';
 let feedback = '';
-if (Astro.request.method === 'POST') {
+const enhanced = Astro.request.method === 'POST' && Astro.request.headers.get('x-alpha-form') === '1';
+const before = Astro.request.method === 'POST' ? await client.rpc('alpha_order_operations', { target: id }) : null;
+if (before) {
+  const { data: operations } = before;
   const form = await Astro.request.formData().catch(() => null);
   const expected = form?.get('revision');
   const operation = form?.get('operation');
@@ -44,19 +38,48 @@ if (Astro.request.method === 'POST') {
       next_status: typeof status === 'string' ? status : '',
       reason: typeof reason === 'string' ? reason : '',
     });
-    if (!result.error) return Astro.redirect('/painel/ordens/' + id, 303);
-    const code = result.error.code;
-    Astro.response.status = code === 'PT409' ? 409 : code === '42501' ? 403 : 400;
-    feedback = code === 'PT409' ? 'A OS mudou. Confira os dados atuais antes de tentar novamente.'
-      : code === '42501' ? 'Seu acesso não permite essa mudança.'
-      : 'Confira o técnico, o status e o motivo informado.';
+    if (!result.error) {
+      if (!enhanced || operation !== 'status') return Astro.redirect('/painel/ordens/' + id, 303);
+      // As RPCs de escrita retornam void. Revalidar visibilidade e ler o estado confirmado.
+      void menuAccess(Astro.locals);
+      const updated = await findOrder(id);
+      if (!updated.data?.[0]) return new Response(null, { status: 503 });
+      order = updated.data[0];
+    } else {
+      const code = result.error.code;
+      if (enhanced && (!code || result.status >= 500)) return new Response(null, { status: 503 });
+      Astro.response.status = code === 'PT409' ? 409 : code === '42501' ? 403 : 400;
+      feedback = code === 'PT409' ? 'A OS mudou. Atualize a página e confira os dados antes de tentar novamente.'
+        : code === '42501' ? 'Seu acesso não permite essa mudança.'
+        : 'Confira o técnico, o status e o motivo informado.';
+    }
   }
+  if (enhanced && feedback) return Response.json({ message: feedback }, { status: Astro.response.status });
+}
+// Todas as leituras abaixo dependem apenas da OS já autorizada.
+const [
+  { data: operations }, { data: deviceFields }, { data: diagnostic },
+  { data: quotes }, { data: analysis }, { data: tracking }, { data: plan },
+] = await Promise.all([
+  before && feedback ? before : client.rpc('alpha_order_operations', { target: id }),
+  client.rpc('alpha_order_device_fields', { target: id }),
+  client.rpc('alpha_diagnostic_for_order', { target: id }),
+  client.rpc('alpha_quotes_for_order', { target: id }),
+  client.rpc('alpha_analysis_for_order', { target: id }),
+  client.rpc('alpha_tracking_admin', {
+    target: id, operation: 'read', token_hash: '', code_hash: '', days: 90, allow_receipt: false,
+  }),
+  client.rpc('alpha_intake_plan', { target: id }),
+]);
+if (enhanced) {
+  if (!operations) return new Response(null, { status: 503 });
+  Astro.response.headers.set('X-Alpha-Order', 'confirmed');
 }
 const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
 ---
 <StaffLayout title={order.number}>
   <a href="/painel/ordens">Ordens de serviço</a>
-  <header class="order-header">
+  <header class="order-header" data-revision={operations?.revision}>
     <div class="order-title"><h1>{order.number}</h1>{order.number.startsWith("BLING-")&&<span>Importada</span>}<span class="os-chip" data-status={order.status}>{order.status_label}</span></div>
     <p>{equipmentLabel(order.equipment)} · {order.customer_name}</p>
   </header>
@@ -97,7 +120,8 @@ const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', d
         {operations.transitions.map(item => <option value={item.code}>{item.label}{item.reason_required ? ' (exige motivo)' : ''}</option>)}
       </select></label>
       <label>Motivo <textarea name="reason" maxlength="500"></textarea></label>
-      <button class="button-primary"><Icon name="check"/> Salvar andamento</button>
+      <button class="button-primary"><Icon name="check"/> <span>Salvar andamento</span></button>
+      <span id="status-feedback" role="alert"></span>
     </form>
   )}
   {Boolean(operations?.transitions.length)&&<div class="status-bar"><a href="#progress" class="button-primary"><Icon name="edit"/> Mudar status</a></div>}
@@ -178,15 +202,70 @@ const date = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', d
  @media(max-width:560px){.receipt dl{grid-template-columns:1fr}}
 </style>
 <script>
- const links=document.querySelector<HTMLDetailsElement>('#order-links')!;
- const narrow=matchMedia('(max-width:700px)');
- const sync=()=>{links.open=!narrow.matches};
- sync();narrow.addEventListener('change',sync);
- document.querySelector('.status-bar a')?.addEventListener('click',event=>{
+ const main = document.querySelector<HTMLElement>('#main-content')!;
+ const narrow = matchMedia('(max-width:700px)');
+ const sync = () => { main.querySelector<HTMLDetailsElement>('#order-links')!.open = !narrow.matches; };
+ sync();
+ narrow.addEventListener('change', sync);
+ main.addEventListener('click', event => {
+   if (!(event.target instanceof Element) || !event.target.closest('.status-bar a')) return;
    event.preventDefault();
-   const status=document.querySelector<HTMLSelectElement>('#progress select')!;
-   status.focus({preventScroll:true});
-   status.scrollIntoView({block:'center'});
+   const status = main.querySelector<HTMLSelectElement>('#progress select')!;
+   status.focus({ preventScroll: true });
+   status.scrollIntoView({ block: 'center' });
+ });
+ main.addEventListener('submit', async event => {
+   const form = event.target;
+   if (!(form instanceof HTMLFormElement) || form.id !== 'progress') return;
+   event.preventDefault();
+   if (form.inert) return;
+   const body = new URLSearchParams();
+   for (const [key, value] of new FormData(form)) body.append(key, String(value));
+   const message = form.querySelector<HTMLElement>('#status-feedback')!;
+   const button = form.querySelector('button')!;
+   const caption = button.querySelector('span')!;
+   const controller = new AbortController();
+   const timeout = window.setTimeout(() => controller.abort(), 30000);
+   message.textContent = '';
+   form.inert = true;
+   form.setAttribute('aria-busy', 'true');
+   button.disabled = true;
+   caption.textContent = 'Salvando...';
+   try {
+     const response = await fetch(location.pathname, {
+       method: 'POST', body, headers: { 'X-Alpha-Form': '1' }, redirect: 'manual', signal: controller.signal,
+     });
+     if (!form.isConnected) return;
+     if (response.type === 'opaqueredirect') {
+       message.textContent = 'Sessão expirada. Entre novamente e confira a OS.';
+       return;
+     }
+     if (!response.ok && response.headers.get('content-type')?.includes('application/json')) {
+       const result = await response.json();
+       if (result.message) { message.textContent = result.message; return; }
+     }
+     if (!response.ok || response.headers.get('X-Alpha-Order') !== 'confirmed') throw Error();
+     // Substituir o detalhe inteiro, inclusive histórico, ações e revisões de atribuição.
+     const documentOS = new DOMParser().parseFromString(await response.text(), 'text/html');
+     const updated = documentOS.querySelector<HTMLElement>('#main-content');
+     const revision = updated?.querySelector<HTMLElement>('.order-header')?.dataset.revision;
+     if (!updated || !revision || Number(revision) < Number(body.get('revision')) ||
+         !updated.querySelector('.os-chip') || !updated.querySelector('#order-links')) throw Error();
+     if (!form.isConnected || main.querySelector<HTMLElement>('.order-header')?.dataset.revision !== body.get('revision')) return;
+     updated.querySelector<HTMLDetailsElement>('#order-links')!.open = main.querySelector<HTMLDetailsElement>('#order-links')!.open;
+     main.replaceChildren(...updated.childNodes);
+     const chip = main.querySelector<HTMLElement>('.os-chip')!;
+     chip.tabIndex = -1;
+     chip.focus();
+   } catch {
+     message.textContent = 'Não foi possível confirmar o andamento. Atualize a página antes de repetir.';
+   } finally {
+     window.clearTimeout(timeout);
+     form.inert = false;
+     form.removeAttribute('aria-busy');
+     button.disabled = false;
+     caption.textContent = 'Salvar andamento';
+   }
  });
 </script>
 <style>
