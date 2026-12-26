@@ -55,7 +55,7 @@ const lines=Array.from(form?.getAll('line')??[],(label,i)=>{
 const loadDefinitions = () => client.rpc('alpha_reception_fields');
 const loadSchedule = () => client.rpc('alpha_agenda', { action: 'options', payload: {} });
 const needsDefinitions = !isPost || !fields('device');
-const needsSchedule = !isPost || lines.some(line => line.kind === 'Serviço' || line.reference);
+const needsSchedule = !isPost || Boolean(fields('service')) || lines.some(line => line.kind === 'Serviço' || line.reference);
 let [customers, definitionsResult, scheduleResult] = await Promise.all([
   isPost ? null : customerOptions(),
   needsDefinitions ? loadDefinitions() : null,

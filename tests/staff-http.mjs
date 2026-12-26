@@ -453,7 +453,8 @@ for(const bad of [{reference:''},{reference:'hinge:2'},{unit:''},{unit:'-1'},{du
  assert.equal((await post('/painel/ordens/nova',{...hinge,...bad},cookie)).status,400);
 }
 const principal={...hinge,service:'hinge:1',manual_price:'317,50',reference:'',kind:'Peça',line:'',unit:'',minutes:'',discount:'1'};
-assert.equal((await post('/painel/ordens/nova',principal,cookie)).status,303);
+const principalResponse=await post('/painel/ordens/nova',principal,cookie);
+assert.equal(principalResponse.status,303,(await principalResponse.text()).match(/role="alert"[^>]*>([^<]+)/)?.[1]);
 assert.equal((await post('/painel/ordens/nova',{...principal,manual_price:''},cookie)).status,400);
 assert.equal((await post('/painel/ordens/nova',{...principal,manual_price:'-1'},cookie)).status,400);
 const matches=await post('/painel/ordens/nova',{lookup:'customers',search:'Ana'},cookie);
