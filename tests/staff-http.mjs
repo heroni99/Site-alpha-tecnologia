@@ -182,7 +182,7 @@ globalThis.fetch = async (input, init) => {
       assert.equal(payload.customer,null);
       assert.equal(payload.months,'3');
       if(payload.lines[0].kind==='Serviço'){
-        assert.deepEqual(payload.lines[0],{kind:'Serviço',label:'Reparo da dobradiça',cents:24000,qty:'1',minutes:120,service_id:'hinge',estimate_revision:1,days:7});
+        assert.deepEqual(payload.lines[0],{kind:'Serviço',label:'Reparo da dobradiça',cents:31750,qty:'1',minutes:120,service_id:'hinge',estimate_revision:1,days:7});
         assert.equal(payload.service,null);
       }else assert.equal(payload.lines[0].cents,1234);
       assert.equal(payload.discount,100);
@@ -447,11 +447,15 @@ assert.equal(profileFields.address,'Rua Teste, 12, Centro, SP');
 assert.equal((await post(pathCustomer,update,cookie)).status,409);
 assert.equal(creations,1);
 console.log('PASS: cadastro, perfil completo, permissão, repetição e conflito');
-const hinge={...draft,kind:'Serviço',line:'Dobradiça',reference:'hinge:1',qty:'1',minutes:'1',unit:'240,00',service:''};
+const hinge={...draft,kind:'Serviço',line:'Dobradiça',reference:'hinge:1',qty:'1',minutes:'1',unit:'317,50',service:''};
 assert.equal((await post('/painel/ordens/nova',hinge,cookie)).status,303);
-for(const bad of [{reference:''},{reference:'hinge:2'},{unit:'0,01'},{due_on:'2020-01-01'},{due_on:'2030-02-30'}]){
+for(const bad of [{reference:''},{reference:'hinge:2'},{unit:''},{unit:'-1'},{due_on:'2020-01-01'},{due_on:'2030-02-30'}]){
  assert.equal((await post('/painel/ordens/nova',{...hinge,...bad},cookie)).status,400);
 }
+const principal={...hinge,service:'hinge:1',manual_price:'317,50',reference:'',kind:'Peça',line:'',unit:'',minutes:'',discount:'1'};
+assert.equal((await post('/painel/ordens/nova',principal,cookie)).status,303);
+assert.equal((await post('/painel/ordens/nova',{...principal,manual_price:''},cookie)).status,400);
+assert.equal((await post('/painel/ordens/nova',{...principal,manual_price:'-1'},cookie)).status,400);
 const matches=await post('/painel/ordens/nova',{lookup:'customers',search:'Ana'},cookie);
 assert.equal((await matches.json()).length,1);
 const intake=await view('ordens/nova');

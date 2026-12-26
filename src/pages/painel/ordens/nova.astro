@@ -126,13 +126,23 @@ if (isPost) {
     const selectedLines=lines.filter(l=>l.label||l.price||Number(l.minutes)||l.kind==='Serviço'||l.reference).map(l=>{
       if(l.kind==='Peça'&&!l.reference)return {kind:l.kind,label:l.label,cents:money(l.price),qty:l.qty,minutes:l.minutes||0};
       const entry=catalog.find(s=>s.id+':'+s.revision===l.reference);
-      if(!entry||l.kind!=='Serviço'||entry.cents!==money(l.price))throw new Error('catalog');
-      return {kind:l.kind,label:entry.label,cents:entry.cents,qty:l.qty,minutes:entry.minutes??0,
+      if(!entry||l.kind!=='Serviço'||!l.price.trim())throw new Error('catalog');
+      return {kind:l.kind,label:entry.label,cents:money(l.price),qty:l.qty,minutes:entry.minutes??0,
         service_id:entry.id,estimate_revision:entry.revision,days:entry.days};
     });
     const extended=inline&&(pj||fields('phone2')||Object.keys(profile).length>0);
     if(extended)throw new Error('profile');
-    const result=await client.rpc('alpha_intake',{payload:{...reception,...extra,
+    const main=catalog.find(s=>s.id+':'+s.revision===fields('service'));
+    if(fields('service')&&!main)throw new Error('catalog');
+    if(main){
+      if(!fields('manual_price'))throw new Error('manual');
+      selectedLines.unshift({kind:'Serviço',label:main.label,cents:money(fields('manual_price')),qty:'1',minutes:main.minutes??0,
+        service_id:main.id,estimate_revision:main.revision,days:main.days});
+    }
+    if(selectedLines.length>30)throw new Error('manual');
+    // O contrato atual soma o preço cadastrado quando service é enviado.
+    // Registrar o serviço como item manual preserva o preço escolhido pela equipe.
+    const result=await client.rpc('alpha_intake',{payload:{...reception,...extra,service:null,estimate_revision:null,
 
       name:fields('name'),phone:fields('phone'),months:fields('months')||'3',
       note:fields('note'),payment:fields('payment'),freight:money(fields('freight')),discount:money(fields('discount')),
@@ -148,7 +158,7 @@ if (isPost) {
     const code = result.error?.code ?? '';
     Astro.response.status = code === '42501' ? 403 : code==='PT409'?409:code.startsWith('22') || code.startsWith('23') ? 400 : 503;
     message = code==='23505'?'Cadastro duplicado. Selecione o cliente existente.':code==='42501'?'Seu perfil não permite esta operação.':code==='PT409'?'A estimativa mudou. Atualize e confira o valor antes de abrir a OS.':'Confira o cadastro, a categoria do serviço e o prazo de entrega.';
-    }catch(err){Astro.response.status=400;message=err instanceof Error&&err.message==='profile'?'Conclua o cadastro do cliente antes de salvar a OS.':err instanceof Error&&err.message==='catalog'?'Selecione novamente o serviço do catálogo e confira o valor.':'Confira os valores em reais e use até duas casas decimais.';}
+    }catch(err){Astro.response.status=400;message=err instanceof Error&&err.message==='profile'?'Conclua o cadastro do cliente antes de salvar a OS.':err instanceof Error&&err.message==='manual'?'Informe o valor do serviço e confira a quantidade de itens.':err instanceof Error&&err.message==='catalog'?'Selecione novamente o serviço do catálogo e confira o valor.':'Confira os valores em reais e use até duas casas decimais.';}
   }
   if (Astro.response.status === 503) message = 'Não foi possível confirmar a gravação. Confira a lista de ordens antes de reenviar.';
   if (enhanced) return Response.json({ message }, { status: Astro.response.status });
@@ -249,7 +259,7 @@ const schedule = scheduleResult?.data;
     <label>Pagamento previsto<input name="payment" maxlength="100" value={fields('payment')} placeholder="A combinar"/></label>
     </fieldset>
     <label>Observações internas<textarea name="note" maxlength="1500">{fields('note')}</textarea></label>
-    <div class="sum">Estimativa interna <output id="sum" aria-live="polite"></output></div>
+    <div class="sum">Total informado <output id="sum" aria-live="polite"></output></div>
     <small>Valores base não incluem peças. Esta estimativa não gera orçamento, cobrança ou baixa de estoque.</small>
     <div class="staff-actions">
       <label><input type="checkbox" name="next" value="another"/> Receber outro equipamento depois</label>
@@ -642,7 +652,7 @@ const schedule = scheduleResult?.data;
     root.dispatchEvent(new Event('estimate'));
     const data=new FormData(root);
     const service=root.querySelector<HTMLSelectElement>('[name=service]')?.selectedOptions[0];
-    let sum=Number(service?.dataset.cents||0)+amount(String(data.get('freight')))-amount(String(data.get('discount')));
+    let sum=amount(service?.value?String(data.get('manual_price')||'0'):'0')+amount(String(data.get('freight')))-amount(String(data.get('discount')));
     items.querySelectorAll('.line').forEach((row,i)=>{
       const cents=amount(String(data.getAll('unit')[i]))*Number(data.getAll('qty')[i]);
       row.querySelector('output')!.textContent=Number.isFinite(cents)?format.format(cents/100):'—';
@@ -678,18 +688,33 @@ const schedule = scheduleResult?.data;
     picker.parentElement!.hidden=!linked;
     picker.required=linked;
     if(!linked)picker.value='';
-    if(linked||unit.readOnly){
+    if(linked||minutes.readOnly){
       const option=picker.selectedOptions[0];
       label.value=picker.value?option.text.split(' · ').slice(0,-1).join(' · '):'';
-      unit.value=picker.value?(Number(option.dataset.cents)/100).toFixed(2).replace('.',','):'';
       minutes.value=option.dataset.min??'';
     }
-    unit.readOnly=minutes.readOnly=linked;
+    unit.required=linked;
+    minutes.readOnly=linked;
+  }
+  const mainPrice=root.querySelector<HTMLInputElement>('[name=manual_price]');
+  const mainPicker=root.querySelector<HTMLSelectElement>('[name=service]');
+  if(mainPrice&&mainPicker){
+    let last=mainPicker.value;
+    mainPrice.required=Boolean(last);
+    mainPicker.addEventListener('change',()=>{
+      if(last!==mainPicker.value)mainPrice.value='';
+      last=mainPicker.value;mainPrice.required=Boolean(last);totals();
+    });
   }
   items.querySelectorAll('.line').forEach(bind);
   items.addEventListener('change',e=>{
     const input=e.target as HTMLInputElement;
-    if(['kind','reference'].includes(input.name))bind(input.closest('.line')!);
+    if(['kind','reference'].includes(input.name)){
+      const row=input.closest('.line')!;
+      row.querySelector<HTMLInputElement>('[name=unit]')!.value='';
+      bind(row);
+      totals();
+    }
   });
   root.addEventListener('input',totals);
   root.addEventListener('change',totals);

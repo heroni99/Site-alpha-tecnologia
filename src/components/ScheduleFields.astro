@@ -16,11 +16,12 @@ const text=(cents:number|null,days:number|null,minutes:number|null)=>((cents===0
   <select name="service">
    <option value="">Selecione</option>
    {item?.service_id&&<option value={item.service_id+':0'} selected data-info={text(item.cents,item.days,item.minutes)}>{item.label} · valor da OS</option>}
-   {services.map(s=><option value={s.id+':'+s.revision} data-category={s.category} data-cents={s.cents} data-days={s.days} data-info={text(s.cents,s.days,s.minutes)} selected={selected('service')===s.id+':'+s.revision}>{s.label}</option>)}
+   {services.map(s=><option value={s.id+':'+s.revision} data-category={s.category} data-cents={s.cents} data-days={s.days} data-info={"Referência "+text(s.cents,s.days,s.minutes)} selected={selected('service')===s.id+':'+s.revision}>{s.label}</option>)}
   </select>
  </label></div>
  <output aria-live="polite"></output>
- <small>Estimativa interna. O orçamento continua sujeito à aprovação.</small>
+ {!item&&<label>Valor do serviço principal (R$)<input name="manual_price" inputmode="decimal" placeholder="Digite o valor" value={selected('manual_price')}/></label>}
+ <small>Preço do catálogo apenas para consulta. O orçamento continua sujeito à aprovação.</small>
  {options.manage&&<a href="/painel/servicos" target="_blank" rel="noopener noreferrer">Gerenciar serviços</a>}
  <div>
   <label>Entrega prevista<input min={!item?today:undefined} name="due_on" type="date" value={selected('due_on',item?.due_on)}/></label>
